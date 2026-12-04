@@ -63,11 +63,12 @@ DELETING = " (deleting)"
 BEFORE_RESTORE = "(before restore)"
 BEFORE_RENAME = "(before rename)"
 BEFORE_COPY = "(before copy)"
+BEFORE_MOVE = "(before move)"
 HASH_CHUNK = 1 << 20
 RETRIES = 5
 RETRY_SECONDS = 0.5
 _BACKUP_NAME = re.compile(
-    r"^Backup (\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2})(?: \((\d+)\))?(?: (\(before (?:restore|rename|copy)\)))?$"
+    r"^Backup (\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2})(?: \((\d+)\))?(?: (\(before (?:restore|rename|copy|move)\)))?$"
 )
 
 
@@ -443,7 +444,7 @@ def describe_size(size: int) -> str:
 class BackupInfo:
     folder: Path
     when: datetime
-    label: str                          # "", BEFORE_RESTORE, BEFORE_RENAME or BEFORE_COPY
+    label: str                          # "", BEFORE_RESTORE, BEFORE_RENAME, BEFORE_COPY or BEFORE_MOVE
     file_count: int
     total_bytes: int
     players: dict[int, str]             # slot -> player name, for the slots it holds
