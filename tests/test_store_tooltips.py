@@ -63,7 +63,10 @@ class StoreTooltipTests(unittest.TestCase):
         zero = emu.thunk()
         emu.hook(zero, lambda e: 0, 0)                                   # every companion's "owned": 0
         emu.hook_import("GetModuleHandleW", lambda e: 0x6D000000, 4)    # every companion DLL is there
-        emu.hook_import("GetProcAddress", lambda e: zero, 8)
+        price = emu.thunk()
+        emu.hook(price, lambda e: e.arg(0), 4)                           # Difficulty Sliders' FtfpStorePrice at 1x
+        emu.hook_import("GetProcAddress", lambda e: price if e.arg(1) > 0xFFFF
+                        and e.cstring(e.arg(1)) == b"FtfpStorePrice" else zero, 8)
         for name, pop in (("GetActiveWindow", 0), ("GetForegroundWindow", 0)):
             emu.hook_import(name, emu.record(name), pop)
         emu.hook(0x0044A580, emu.record("sound"), 4)
