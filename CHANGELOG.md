@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.30
+
+- **Copy Player Slot can now Move and Delete a slot, as in the Virtual Villagers Fun Patcher.** Move takes a player, with its name, to another slot together with every file tied to its slot (saves, the patcher's own files and their `.previous`/`.tmp`/`.unreadable` copies, the `Names <slot>.dat` sidecar) and updates the player list; the source slot is left empty. It lists every file first, backs the folder up first (`(before move)`), keeps an occupied target's files in `Backups\Replaced by move <date> - Player <n> - <name>` and rolls back if anything fails. Delete sends every file of a slot, including its files inside each backup, to the Recycle Bin (never a permanent delete, pictures stay, no new backup) after a list and a second question. Both games.
+
 ## v1.0.29
 
 - **The pruning zoom always opens in the same place,** centred on the greenhouse benches (as in the iOS version), whichever pot is clicked. The zoomed plant is centred in it as before, and cuts map to the real plant exactly as before.

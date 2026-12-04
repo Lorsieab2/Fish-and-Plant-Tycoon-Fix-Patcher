@@ -750,3 +750,253 @@ def copy_slot(game_id: str, folder: Path, source: int, target: int, new_name: st
             "removed": [path.name for path, _dest in moved],
             "set_aside": str(aside) if moved else None,
             "replaced": replaced, "backup": str(backup)}
+
+
+# ----------------------------------------------------------------------------- move and delete a slot
+#
+# Port of the Virtual Villagers Fun Patcher's Move and Delete choices of Copy Player Slot. A slot's files
+# are its saves "<Game><n>.ldw" (n = slot, +20, +40) and the patcher's per-slot files in "<Game> Fix
+# Patcher Data" ("<what> <n>.dat" and their ".previous", ".tmp" and ".unreadable-..." copies; the
+# "Names <slot>.dat" long-names sidecar included). The slot is in each file's NAME only (n = slot + 0, 20
+# or 40); no file of either game records its own slot number inside, so a move renames and nothing is
+# rewritten but the player list's entry in "<Game>0.ldw". Pictures are never part of a slot.
+
+PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".html", ".htm")
+
+
+def _check_slots(fmt: SaveFormat, *slots: int) -> None:
+    for slot in slots:
+        if not 1 <= slot <= fmt.slots:
+            raise SaveToolError(f"Slot must be 1-{fmt.slots}.")
+
+
+def _is_picture(path: Path) -> bool:
+    return path.suffix.casefold() in PICTURE_SUFFIXES
+
+
+def slot_files(game_id: str, folder: Path, slot: int) -> list[Path]:
+    """Every file of `slot` in the save folder (never in Backups, never a picture), sorted."""
+    import save_backup
+    fmt = FORMATS[game_id]
+    found = [folder / f"{fmt.title}{slot + extra}.ldw" for extra in fmt.slot_file_offsets]
+    data = _data_folder(fmt, folder)
+    if data.is_dir():
+        found += [path for path in data.rglob("*")
+                  if path.is_file() and not _is_picture(path)
+                  and save_backup.file_slot(game_id, path.relative_to(folder)) == slot]
+    return sorted((path for path in found if path.is_file()), key=lambda p: str(p).casefold())
+
+
+def _renumbered(name: str, difference: int) -> str:
+    """A side file's name with its slot number (slot + 0, 20 or 40) moved by `difference`."""
+    import save_backup
+    match = save_backup._SIDE_FILE_SLOT.search(name)
+    if not match:
+        return name
+    return name[:match.start(1)] + str(int(match.group(1)) + difference) + name[match.end(1):]
+
+
+def _destination(fmt: SaveFormat, path: Path, source: int, target: int) -> Path:
+    if path.suffix.casefold() == ".ldw":
+        return path.with_name(f"{fmt.title}{int(path.stem[len(fmt.title):]) + target - source}.ldw")
+    return path.with_name(_renumbered(path.name, target - source))
+
+
+@dataclass
+class MovePlan:
+    game_id: str
+    folder: Path
+    source: int
+    target: int
+    name: str
+    replaced: str | None            # the player in the target (None: it is empty)
+    moves: list[tuple[Path, Path]]  # (file now, where it goes)
+    aside: list[Path]               # the target's files, set aside
+
+    def signature(self) -> tuple:
+        """What the player was shown (the paths and sizes), to refuse a move whose files changed since."""
+        def size(path: Path) -> int:
+            try:
+                return path.stat().st_size
+            except OSError:
+                return -1
+        return (tuple((str(a), str(b), size(a)) for a, b in self.moves),
+                tuple((str(p), size(p)) for p in self.aside))
+
+    def preview(self) -> list[str]:
+        lines = [f"{a.relative_to(self.folder)}  ->  {b.relative_to(self.folder)}" for a, b in self.moves]
+        lines.append(f"(the player list: {self.name} moves to slot {self.target}; slot {self.source} "
+                     f"becomes {EMPTY_SLOT_NAME})")
+        lines += [f"Kept in Backups\\Replaced by move <date>:  {p.relative_to(self.folder)}" for p in self.aside]
+        return lines
+
+
+def plan_move(game_id: str, folder: Path, source: int, target: int, overwrite: bool = False) -> MovePlan:
+    """What a move would do, checked before anything is written."""
+    fmt = FORMATS[game_id]
+    _check_slots(fmt, source, target)
+    if source == target:
+        raise SaveToolError("Choose a different slot to move to.")
+    names = read_slot_names(game_id, folder)
+    listed = player_name(game_id, folder, source, names[source - 1])
+    if not slot_is_active(game_id, folder, source, listed):
+        raise SaveToolError(f"Slot {source} has no saved game to move.")
+    replaced = None
+    if slot_is_active(game_id, folder, target, names[target - 1]):
+        if not overwrite:
+            raise SaveToolError(f"Slot {target} holds a saved game; move only to an empty slot.")
+        replaced = full_name(game_id, folder, target,
+                             player_name(game_id, folder, target, names[target - 1]))
+    aside = slot_files(game_id, folder, target)
+    moves = [(path, _destination(fmt, path, source, target)) for path in slot_files(game_id, folder, source)]
+    free = {str(p).casefold() for p in aside}
+    for _path, dest in moves:
+        if dest.exists() and str(dest).casefold() not in free:
+            raise SaveToolError(f"{dest.name} is already there and is not slot {target}'s; nothing was moved.")
+    return MovePlan(game_id, folder, source, target, full_name(game_id, folder, source, listed),
+                    replaced, moves, aside)
+
+
+def move_slot(game_id: str, folder: Path, source: int, target: int, processes=None, overwrite: bool = False,
+              expected: tuple | None = None) -> dict:
+    """Move player slot `source` and every file tied to it to slot `target`, leaving `source` empty, with
+    the game closed. The folder is backed up first ("Backup <date> (before move)"); the target's own files
+    are set aside in "Backups\\Replaced by move <date> - Player <n> - <name>", never deleted; the player
+    list's entry goes with the player. Any failure puts every file and the player list back. `expected`:
+    a MovePlan.signature() the player was shown; the move is refused when the files changed since."""
+    import save_backup
+    fmt = FORMATS[game_id]
+    plan = plan_move(game_id, folder, source, target, overwrite)
+    if save_backup.game_running(folder, processes):
+        raise SaveToolError(f"{save_backup.game_exe_name(folder)} is running. Quit the game first; nothing was changed.")
+    if expected is not None and plan.signature() != expected:
+        raise SaveToolError("The slot's files changed after you were shown them, so nothing was moved.")
+    settings_path = _settings_path(fmt, folder)
+    before = settings_path.read_bytes()
+    settings = bytearray(before)
+    names_at = lambda slot: fmt.names_offset + (slot - 1) * fmt.name_stride            # noqa: E731
+    source_field = bytes(settings[names_at(source): names_at(source) + fmt.name_stride])
+    settings[names_at(target): names_at(target) + fmt.name_stride] = source_field
+    settings[names_at(source): names_at(source) + fmt.name_stride] = EMPTY_SLOT_NAME.encode().ljust(
+        fmt.name_stride, b"\0")
+    settings[fmt.started_offset + target - 1] = settings[fmt.started_offset + source - 1] or 1
+    settings[fmt.started_offset + source - 1] = 0
+    backup = save_backup.copy_save_folder(folder, suffix=save_backup.BEFORE_MOVE).backup_folder
+    gone = re.sub(r'[\\/:*?"<>|]', "_", (plan.replaced or EMPTY_SLOT_NAME).strip() or EMPTY_SLOT_NAME)
+    gone = gone.rstrip(". ")[:80].rstrip(". ")
+    aside = folder / save_backup.BACKUPS_FOLDER / (
+        f"Replaced by move {datetime.now():%Y-%m-%d %H-%M-%S} - Player {target} - {gone}")
+    base, count = aside, 1
+    while aside.exists():
+        count += 1
+        aside = base.with_name(f"{base.name} ({count})")
+    done: list[tuple[Path, Path]] = []            # (from, to) of every rename made, undone in reverse
+    try:
+        for path in plan.aside:
+            dest = aside / path.relative_to(folder)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            path.replace(dest)
+            done.append((path, dest))
+        for path, dest in plan.moves:
+            sizes = path.stat().st_size
+            path.replace(dest)
+            done.append((path, dest))
+            if dest.stat().st_size != sizes or path.exists():
+                raise SaveToolError(f"{dest.name} did not read back after the move.")
+        temp = settings_path.with_name(settings_path.name + ".tmp")
+        temp.write_bytes(bytes(settings))
+        temp.replace(settings_path)
+        if read_slot_fields(game_id, folder)[target - 1] != source_field.split(b"\0", 1)[0] \
+                or slot_is_active(game_id, folder, source, EMPTY_SLOT_NAME):
+            raise SaveToolError("The player list does not read back as written.")
+    except BaseException:
+        settings_path.with_name(settings_path.name + ".tmp").unlink(missing_ok=True)
+        for path, dest in reversed(done):
+            dest.replace(path)
+        settings_path.write_bytes(before)
+        raise
+    return {"source": source, "target": target, "name": plan.name, "replaced": plan.replaced,
+            "moved": [dest.name for _path, dest in plan.moves],
+            "removed": [path.name for path in plan.aside],
+            "set_aside": str(aside) if plan.aside else None, "backup": str(backup)}
+
+
+@dataclass
+class DeletePlan:
+    game_id: str
+    folder: Path
+    slot: int
+    name: str
+    files: list[Path]               # the slot's files here, then its files inside each backup
+
+    def signature(self) -> tuple:
+        return tuple(str(p) for p in self.files)
+
+    def preview(self) -> list[str]:
+        return [str(p.relative_to(self.folder)) for p in self.files]
+
+
+def backup_files(game_id: str, folder: Path, slot: int) -> list[Path]:
+    """The slot's files inside every folder of "Backups" (the dated backups, the files set aside by a
+    copy or move): the same files as in the save folder, never a picture."""
+    import save_backup
+    root = folder / save_backup.BACKUPS_FOLDER
+    found: list[Path] = []
+    if root.is_dir():
+        for path in root.rglob("*"):
+            try:
+                inside = path.relative_to(root)
+            except ValueError:
+                continue
+            if len(inside.parts) < 2 or not path.is_file() or _is_picture(path) or save_backup._is_link(path):
+                continue
+            if save_backup.file_slot(game_id, inside.relative_to(inside.parts[0])) == slot:
+                found.append(path)
+    return sorted(found, key=lambda p: str(p).casefold())
+
+
+def deletable_slots(game_id: str, folder: Path) -> list[tuple[int, str]]:
+    """(slot, name) of each slot that has any file in the save folder, a player or leftovers."""
+    names = read_slot_names(game_id, folder)
+    found = []
+    for slot in range(1, FORMATS[game_id].slots + 1):
+        if slot_files(game_id, folder, slot):
+            name = player_name(game_id, folder, slot, names[slot - 1])
+            found.append((slot, full_name(game_id, folder, slot, name) if _is_player_name(name) else ""))
+    return found
+
+
+def plan_delete(game_id: str, folder: Path, slot: int) -> DeletePlan:
+    fmt = FORMATS[game_id]
+    _check_slots(fmt, slot)
+    files = slot_files(game_id, folder, slot) + backup_files(game_id, folder, slot)
+    if not files:
+        raise SaveToolError(f"Slot {slot} has no files to delete.")
+    name = player_name(game_id, folder, slot, read_slot_names(game_id, folder)[slot - 1])
+    return DeletePlan(game_id, folder, slot, full_name(game_id, folder, slot, name) if _is_player_name(name) else "",
+                      files)
+
+
+def delete_slot(game_id: str, folder: Path, slot: int, processes=None, *, confirmed_list: bool = False,
+                confirmed_final: bool = False, expected: tuple | None = None, recycle=None) -> dict:
+    """Send every file of `slot` to the Recycle Bin (the save folder's and its files in each backup; never a
+    picture, never a permanent delete, no new backup). Only after BOTH questions were answered Yes:
+    `confirmed_list` (the list of files) and `confirmed_final`. `recycle`: a replacement for
+    translations.recycle (the Windows shell's Recycle Bin), for tests."""
+    import save_backup
+    if not (confirmed_list and confirmed_final):
+        raise SaveToolError("Deleting a slot needs both confirmations; nothing was deleted.")
+    plan = plan_delete(game_id, folder, slot)
+    if save_backup.game_running(folder, processes):
+        raise SaveToolError(f"{save_backup.game_exe_name(folder)} is running. Quit the game first; nothing was changed.")
+    if expected is not None and plan.signature() != expected:
+        raise SaveToolError("The slot's files changed after you were shown them, so nothing was deleted.")
+    if recycle is None:
+        import translations
+        recycle = translations.recycle
+    recycled: list[Path] = []
+    for start in range(0, len(plan.files), 200):
+        batch = plan.files[start:start + 200]
+        recycle(batch)
+        recycled += batch
+    return {"slot": slot, "name": plan.name, "recycled": [str(p) for p in recycled]}
