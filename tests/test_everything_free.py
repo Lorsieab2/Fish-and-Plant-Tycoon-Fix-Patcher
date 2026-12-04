@@ -171,9 +171,9 @@ class GuiTests(unittest.TestCase):
                     app._set_selection(game, gui.preset_selection(preset, game))
                     self.assertFalse(var.get(), f"{preset} leaves the cheat off")
                     # (both keep Render Unicode with In-Game Fonts and so leave Use Unicode Font,
-                    # which excludes it, off)
+                    # which excludes it, off, and keep the blue dead colour and so leave the red off)
                     left_off = {SETTING} | (gui.OWNERS_DEFAULTS_OFF if preset == "owners_defaults"
-                                            else {"unicode_system_font"})
+                                            else {"unicode_system_font", "red_dead"})
                     others = [v.get() for sid, v in app.patch_vars[game].items() if sid not in left_off]
                     self.assertTrue(all(others), f"{preset} still turns every other setting on")
                 app._set_selection(game, gui.preset_selection("default_patches", game))
