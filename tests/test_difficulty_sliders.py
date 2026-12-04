@@ -31,10 +31,7 @@ try:
 except ImportError:          # Unicorn is not installed
     E = None
 
-try:
-    from ldw_paths import VANILLA_GAMES
-except ImportError:          # before tests/ldw_paths.py: the old place
-    VANILLA_GAMES = E.VANILLA if E is not None else Path()
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 import build_release  # noqa: E402
 import difficulty_sliders as sliders  # noqa: E402
