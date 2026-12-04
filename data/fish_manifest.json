@@ -70871,6 +70871,90 @@
           }
         ]
       }
+    },
+    {
+      "id": "slider_fish_sale_prices",
+      "name": "0.1-10x Sale Prices",
+      "summary": "Every fish you sell pays this many times its price.",
+      "description": "When a customer buys a fish, the money you get (and Money Earned) is its price times the slider, rounded down to the dollar. Your asking prices, and so how fast fish sell, stay as they are; a treated fish's highest price (DS Store Items) is multiplied too. Runs as a companion DLL the game loads at start; saves are unchanged.",
+      "category": "main",
+      "default": false,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/fish_tycoon_sliders",
+        "loader_tail": "Difficulty Sliders.dll",
+        "files": [
+          {
+            "path": "Difficulty Sliders.dll",
+            "destination": "Fish Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
+            "size": 92160,
+            "sha256": "B15D813A0B69ABDED13CDEBDF0F5DB947EE1F50A25A9D312B34E6577D4083967"
+          }
+        ]
+      }
+    },
+    {
+      "id": "slider_fish_growth_speed",
+      "name": "0.1-10x Growth Speed",
+      "summary": "Fish age this many times as fast.",
+      "description": "One age step takes the speed setting's time divided by the slider, so babies grow up, mothers give birth and every step's health, sickness and food checks come that many times as often. Time away and the Time Warp count the same way. Runs as a companion DLL the game loads at start; saves are unchanged.",
+      "category": "main",
+      "default": false,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/fish_tycoon_sliders",
+        "loader_tail": "Difficulty Sliders.dll",
+        "files": [
+          {
+            "path": "Difficulty Sliders.dll",
+            "destination": "Fish Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
+            "size": 92160,
+            "sha256": "B15D813A0B69ABDED13CDEBDF0F5DB947EE1F50A25A9D312B34E6577D4083967"
+          }
+        ]
+      }
+    },
+    {
+      "id": "slider_fish_sickness",
+      "name": "0.1-10x Sickness Chance",
+      "summary": "Adult fish get sick this many times as often.",
+      "description": "Each age step's chance of a fish getting sick is multiplied by the slider, after everything else that changes it (rarity, research, difficulty, the Plant of Curing and the Cleaning Snail, sick fish nearby, age). It never goes past always. Runs as a companion DLL the game loads at start; saves are unchanged.",
+      "category": "main",
+      "default": false,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/fish_tycoon_sliders",
+        "loader_tail": "Difficulty Sliders.dll",
+        "files": [
+          {
+            "path": "Difficulty Sliders.dll",
+            "destination": "Fish Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
+            "size": 92160,
+            "sha256": "B15D813A0B69ABDED13CDEBDF0F5DB947EE1F50A25A9D312B34E6577D4083967"
+          }
+        ]
+      }
+    },
+    {
+      "id": "slider_fish_hunger",
+      "name": "0.1-10x Hunger",
+      "summary": "Fish lose this many times as much food each age step.",
+      "description": "Whenever a fish would lose 1 food in an age step (always with Fish Food research level 1, less often at levels 2 and 3), it loses the slider's number instead; a part (0.5 food) is lost that share of the time. Feeding still gives +50. Runs as a companion DLL the game loads at start; saves are unchanged.",
+      "category": "main",
+      "default": false,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/fish_tycoon_sliders",
+        "loader_tail": "Difficulty Sliders.dll",
+        "files": [
+          {
+            "path": "Difficulty Sliders.dll",
+            "destination": "Fish Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
+            "size": 92160,
+            "sha256": "B15D813A0B69ABDED13CDEBDF0F5DB947EE1F50A25A9D312B34E6577D4083967"
+          }
+        ]
+      }
     }
   ],
   "patches": [

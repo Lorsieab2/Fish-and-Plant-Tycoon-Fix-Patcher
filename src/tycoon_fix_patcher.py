@@ -12,6 +12,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Iterable
 
+import difficulty_sliders
 import fish_patcher
 import plant_patcher
 
@@ -301,9 +302,11 @@ def _namespace(
     dry_run: bool,
     unicode_font: str | None = None,
     unicode_font_file: str | None = None,
+    sliders: dict | None = None,
 ) -> argparse.Namespace:
     spec = game_spec(game_id)
     return argparse.Namespace(
+        sliders=dict(sliders or {}),
         unicode_font=unicode_font,
         unicode_font_file=unicode_font_file,
         game_dir=str(Path(vanilla_dir).expanduser()),
@@ -325,9 +328,10 @@ def run_game(
     dry_run: bool,
     unicode_font: str | None = None,
     unicode_font_file: str | None = None,
+    sliders: dict | None = None,
 ) -> dict:
     spec = game_spec(game_id)
-    args = _namespace(game_id, vanilla_dir, output_dir, enabled, dry_run, unicode_font, unicode_font_file)
+    args = _namespace(game_id, vanilla_dir, output_dir, enabled, dry_run, unicode_font, unicode_font_file, sliders)
     try:
         result = int(spec.engine.apply_manifest(args))
     except Exception as exc:
@@ -362,6 +366,7 @@ def run_games(
                 dry_run=True,
                 unicode_font=config.get("unicode_font"),
                 unicode_font_file=config.get("unicode_font_file"),
+                sliders=config.get("sliders"),
             )
         )
     if dry_run:
@@ -379,6 +384,7 @@ def run_games(
                 dry_run=False,
                 unicode_font=config.get("unicode_font"),
                 unicode_font_file=config.get("unicode_font_file"),
+                sliders=config.get("sliders"),
             )
         )
     return results
@@ -412,6 +418,18 @@ def restore_game(
     return stream.getvalue()
 
 
+def slider_arguments(items) -> dict:
+    """--slider ID=N, each: {id: number}; an unknown id or a number out of 0.1-10 is an error."""
+    values = {}
+    for item in items or ():
+        setting_id, _, text = str(item).partition("=")
+        value = difficulty_sliders.parse_multiplier(text)
+        if setting_id.strip() not in difficulty_sliders.BY_ID or value is None or difficulty_sliders.clamp(value) != value:
+            raise SystemExit(f"--slider {item}: give a slider id and a number from 0.1 to 10 in tenths")
+        values[setting_id.strip()] = value
+    return values
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="Fish & Plant Tycoon Fix Patcher")
     parser.add_argument("--game", choices=tuple(GAMES), required=True)
@@ -421,6 +439,9 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--unicode-font", help="Use Unicode Font: the Windows font family (default Segoe UI)")
     parser.add_argument("--unicode-font-file", help="Use Unicode Font: a .ttf, .otf or .ttc font file")
+    parser.add_argument("--slider", action="append", default=[], metavar="ID=N",
+                        help="a Difficulty Slider's number, 0.1 to 10 (1 the normal game), e.g. "
+                             "slider_fish_sickness=0.5; the slider's row must be enabled too")
     return parser
 
 
@@ -436,6 +457,7 @@ def main(argv: list[str] | None = None) -> int:
                     "enabled": args.enable,
                     "unicode_font": args.unicode_font,
                     "unicode_font_file": args.unicode_font_file,
+                    "sliders": slider_arguments(args.slider),
                 }
             },
             dry_run=not args.apply,

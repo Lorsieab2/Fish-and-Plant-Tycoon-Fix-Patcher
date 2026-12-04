@@ -19,6 +19,7 @@ import tempfile
 from typing import Any
 from datetime import datetime, timezone
 
+import difficulty_sliders
 import ds_fish_loader
 import translations
 
@@ -810,6 +811,8 @@ def apply_manifest(args: argparse.Namespace) -> int:
             translations.write_choice_into(staging, "fish")
         report["companion_files"] += install_unicode_ini(manifest, enabled, staging, getattr(args, "unicode_font", None),
                                                          getattr(args, "unicode_font_file", None))
+        report["companion_files"] += difficulty_sliders.install_ini("fish", manifest, enabled, staging,
+                                                                    getattr(args, "sliders", None))
         report["backup_dir"] = str(long_paths.plain(backup_dir))
         report["output_exe"] = str(output_dir / output_exe_name)
         write_json(staging / ".fish_tycoon_bug_fix_output.json", {

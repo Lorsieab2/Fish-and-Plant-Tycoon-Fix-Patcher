@@ -214,6 +214,10 @@ AGES = (
     Fact(
         "From an egg (age 1) to adult (20) is 19 steps: 95, 190 or 285 real-time minutes at 2x "
         "speed, Normal and 1/2 speed.",
+        patched=(("slider_fish_growth_speed", "one step is 600 x speed / (slider x 10) real-time seconds instead "
+                  "of 60 x speed (0x41FFE9, 0x42006C), so steps come the slider's times as often, with their "
+                  "health, sickness, food, pregnancy and birth checks; the catch-up caps on real time are "
+                  "unchanged, and the Time Warp's hours give the slider's times as many steps."),),
     ),
     Fact(
         "Only adults get sick, count as magic fish, breed, sell, or reveal their species. Growth "
@@ -297,6 +301,9 @@ SICKNESS = (
             "included.",
             "Age above 600: +15.",
         ),
+        patched=(("slider_fish_sickness", "X (with every part above, the Snail and Curing halving included) is "
+                  "multiplied by the slider at the roll (0x41E2A8): Random(10000) < X x N, the part of a whole "
+                  "rolled by the DLL's own numbers, so 10x can reach always."),),
     ),
     Fact(
         "Example: a rare-bodied adult with no Food research on Medium is sick on Random(10000) < 30, "
@@ -408,6 +415,9 @@ FOOD = (
     Fact(
         "Each age step a fish loses food by Fish Food research level: L1 always -1, "
         f"L2 -1 on {at_most(100, 60)}, L3 -1 on {at_most(100, 30)}.",
+        patched=(("slider_fish_hunger", "when the fish loses food it loses the slider's number instead of 1 "
+                  "(0x420527, 0x420542, 0x42054E); a part (0.5) is lost that share of the time, by the DLL's "
+                  "own numbers. The game's roll is the same."),),
     ),
     Fact(
         "Starving: at food 2 or less, food drops to 0 and the fish loses 1 health per step.",
@@ -1139,7 +1149,10 @@ SELLING = (
          patched=(("ds_store", "a fish treated with the Radioactive Growth Hormone is paid its species' "
                    "highest selling price, 2B - 1 with B after both Advertising levels, instead of P (never "
                    "less than P), from the Sale Tank and from Tanks 4-6 alike; its chance to sell each "
-                   "real-time second is still P's, as above. " + RADIOACTIVE_PRICE),)),
+                   "real-time second is still P's, as above. " + RADIOACTIVE_PRICE),
+                  ("slider_fish_sale_prices", "the money (and Money Earned) is the price paid, P or the treated "
+                   "price, times the slider, rounded down, never above $2,147,483,647 (0x424044, 0x42406D); "
+                   "the asking price and so the sale odds are unchanged."),)),
     Fact(
         "Every quarter real-time second (0.26 s in practice), each customer standing inside first "
         f"leaves on {below(100, 3)}; otherwise it walks over to the tanks on Random(100) < k, with "

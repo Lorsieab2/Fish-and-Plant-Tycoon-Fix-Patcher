@@ -10740,6 +10740,90 @@
           }
         ]
       }
+    },
+    {
+      "id": "slider_plant_sale_prices",
+      "name": "0.1-10x Sale Prices",
+      "summary": "Every plant a visitor buys pays this many times its price.",
+      "description": "When a visitor buys a plant, the cash you get (and Money Earned) is the price paid times the slider, rounded down to the dollar. Your asking prices, and so how fast plants sell, stay as they are; a treated plant's highest price (Store Upgrades and Items) is multiplied too. Runs as a companion DLL the game loads at start; saves are unchanged.",
+      "category": "main",
+      "default": false,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/plant_tycoon_sliders",
+        "loader_tail": "Difficulty Sliders.dll",
+        "files": [
+          {
+            "path": "Difficulty Sliders.dll",
+            "destination": "Plant Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
+            "size": 92160,
+            "sha256": "9B82F32E6966C5E56ED38F1B3494C2BA70BCE980A85DAC7828E4B620AFBA6310"
+          }
+        ]
+      }
+    },
+    {
+      "id": "slider_plant_growth_speed",
+      "name": "0.1-10x Growth Speed",
+      "summary": "Plants age this many times as fast.",
+      "description": "The real time between plant updates counts the slider's times over, so plants flower, ripen seeds and grow old that many times as fast, and need water and get pests per age unit as usual. Time away and the Time Warp count the same way. Runs as a companion DLL the game loads at start; saves are unchanged.",
+      "category": "main",
+      "default": false,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/plant_tycoon_sliders",
+        "loader_tail": "Difficulty Sliders.dll",
+        "files": [
+          {
+            "path": "Difficulty Sliders.dll",
+            "destination": "Plant Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
+            "size": 92160,
+            "sha256": "9B82F32E6966C5E56ED38F1B3494C2BA70BCE980A85DAC7828E4B620AFBA6310"
+          }
+        ]
+      }
+    },
+    {
+      "id": "slider_plant_infestation",
+      "name": "0.1-10x Infestation Chance",
+      "summary": "Plants get pests this many times as often.",
+      "description": "Each age unit's chance of a clean plant becoming infested is multiplied by the slider, after everything else that changes it (class, water, difficulty, too much water, the Fruit of Life). It never goes past always. Runs as a companion DLL the game loads at start; saves are unchanged.",
+      "category": "main",
+      "default": false,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/plant_tycoon_sliders",
+        "loader_tail": "Difficulty Sliders.dll",
+        "files": [
+          {
+            "path": "Difficulty Sliders.dll",
+            "destination": "Plant Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
+            "size": 92160,
+            "sha256": "9B82F32E6966C5E56ED38F1B3494C2BA70BCE980A85DAC7828E4B620AFBA6310"
+          }
+        ]
+      }
+    },
+    {
+      "id": "slider_plant_thirst",
+      "name": "0.1-10x Thirst",
+      "summary": "Plants use this many times as much water each age unit.",
+      "description": "The water a plant loses each age unit (6 plus the difficulty, less for better water and the cacti) is multiplied by the slider; a part is lost that share of the time. Watering still adds the same. Runs as a companion DLL the game loads at start; saves are unchanged.",
+      "category": "main",
+      "default": false,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/plant_tycoon_sliders",
+        "loader_tail": "Difficulty Sliders.dll",
+        "files": [
+          {
+            "path": "Difficulty Sliders.dll",
+            "destination": "Plant Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
+            "size": 92160,
+            "sha256": "9B82F32E6966C5E56ED38F1B3494C2BA70BCE980A85DAC7828E4B620AFBA6310"
+          }
+        ]
+      }
     }
   ],
   "patches": [

@@ -12,6 +12,7 @@ from tkinter import filedialog, messagebox, ttk
 import webbrowser
 
 import cheat
+import difficulty_sliders as sliders
 import experimental
 import tools_tab
 
@@ -137,6 +138,23 @@ PATCH_HELP = {
         ],
     ),
 }
+
+
+# A Difficulty Slider row's Settings window (the Virtual Families and Virtual Villagers patchers': a patch's options
+# sit behind a button on its row): its button beside the row's "?", and the words in the window.
+PATCH_SETTINGS_BUTTON = "Settings..."
+SLIDER_SETTINGS_INTRO = (
+    "The slider reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, in the middle, the normal game. Drag "
+    "it or type a number in the box (0.5 and -2 both mean half). It is used only while this patch is ticked. Patch "
+    "the game again after changing it.")
+for _slider in sliders.BY_ID.values():
+    PATCH_HELP["slider:" + _slider.setting_id] = (_slider.name, list(_slider.guide))
+
+
+def load_slider_settings(data: dict) -> dict[str, int | float]:
+    """The sliders' numbers a settings file keeps ("difficulty_sliders": {id: number}), each kept within 0.1-10; a
+    missing or unreadable one is 1, the normal game."""
+    return sliders.clean_values(data.get("difficulty_sliders") if isinstance(data, dict) else None)
 
 
 def with_requirements(game_id: str, ids) -> set[str]:
@@ -283,6 +301,9 @@ class App(tk.Tk):
         self.busy_controls: list[tk.Widget] = []
         # The Breeding Guide's options (Show Spoilers), remembered with the rest.
         self.breeding_settings: dict = {"show_spoilers": False}
+        # The Difficulty Sliders' numbers, by setting id (1, the normal game, until set).
+        self.slider_values: dict[str, int | float] = sliders.clean_values(None)
+        self._slider_windows: dict[str, tk.Toplevel] = {}
         self._load_settings()
         self._build_ui()
         self.protocol("WM_DELETE_WINDOW", self._close)
@@ -586,6 +607,9 @@ class App(tk.Tk):
         """One of the four preset buttons: replaces the ticks in both games."""
         for game_id in GAMES:
             self._set_selection(game_id, preset_selection(preset, game_id))
+        if preset == "owners_defaults":
+            # The owner (2026-12-03): Owner's Defaults ticks the sliders at 1x.
+            self.set_slider_values(sliders.clean_values(None))
         self._save_settings()
         self.status_var.set(f"{PRESET_TITLES[preset]}: set in both games.")
 
@@ -805,6 +829,10 @@ class App(tk.Tk):
                 variable=self.patch_vars[game_id][setting_id],
                 command=self._save_settings,
             ).pack(side="left")
+            if setting_id in sliders.BY_ID:
+                self._patch_help_button(header, "slider:" + setting_id).pack(side="left", padx=(6, 0))
+                ttk.Button(header, text=PATCH_SETTINGS_BUTTON,
+                           command=lambda sid=setting_id: self.open_slider_settings(sid)).pack(side="left", padx=(6, 0))
             # The owner's label for the settings that change how much the game
             # holds (src/experimental.py): beside the name, in every tab.
             experimental_setting = experimental.is_experimental(setting)
@@ -1170,6 +1198,7 @@ class App(tk.Tk):
                 "enabled": self._selected_settings(game_id),
                 "unicode_font": chosen_unicode_font(self),
                 "unicode_font_file": chosen_unicode_font_file(self),
+                "sliders": {s.setting_id: self.slider_number(s.setting_id) for s in sliders.game_sliders(game_id)},
             }
         return configs
 
@@ -1336,6 +1365,8 @@ class App(tk.Tk):
             self.unicode_font.set(str(data.get("unicode_font", "")).strip() or DEFAULT_UNICODE_FONT)
         if "unicode_font_file" in vars(self):
             self.unicode_font_file.set(str(data.get("unicode_font_file", "")).strip())
+        if "slider_values" in vars(self):
+            self.slider_values = load_slider_settings(data)
         breeding = data.get("breeding_guide")
         if isinstance(breeding, dict):
             self.breeding_settings = {"show_spoilers": bool(breeding.get("show_spoilers", False))}
@@ -1364,6 +1395,83 @@ class App(tk.Tk):
                     for setting_id, variable in self.patch_vars[game_id].items():
                         if setting_id in known:
                             variable.set(setting_id in enabled)
+
+    # ------------------------------------------------------------------ the Difficulty Sliders
+
+    def slider_number(self, setting_id: str) -> int | float:
+        """A slider's number now, kept within 0.1-10 (1 when unset)."""
+        return sliders.saved_value(vars(self).get("slider_values", {}).get(setting_id))
+
+    def set_slider_values(self, values: dict) -> None:
+        self.slider_values = sliders.clean_values(values)
+        for window in list(vars(self).get("_slider_windows", {}).values()):
+            if window.winfo_exists():
+                window.show_number()
+
+    def open_slider_settings(self, setting_id: str) -> tk.Toplevel:
+        """A slider's Settings window (one per slider; a second click brings it forward): its name, what the
+        numbers mean, and the slider (label, track, number box and "?"), as the Virtual Families 1 patcher's."""
+        existing = self._slider_windows.get(setting_id)
+        if existing is not None and existing.winfo_exists():
+            existing.deiconify()
+            existing.lift()
+            existing.focus_set()
+            return existing
+        slider = sliders.BY_ID[setting_id]
+        dialog = tk.Toplevel(self)
+        dialog.title(f"{slider.name} - {PATCH_SETTINGS_BUTTON.rstrip('.')}")
+        dialog.transient(self)
+        dialog.resizable(False, False)
+        self._slider_windows[setting_id] = dialog
+        frame = ttk.Frame(dialog, padding=16)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text=slider.name, font=("Segoe UI", 10, "bold"), wraplength=560,
+                  justify="left").pack(anchor="w")
+        ttk.Label(frame, text=SLIDER_SETTINGS_INTRO, wraplength=560, justify="left").pack(anchor="w", pady=(4, 8))
+        line = ttk.Frame(frame)
+        line.pack(fill="x", anchor="w")
+        ttk.Label(line, text=slider.name + ":").pack(side="left", padx=(0, 4))
+        position = tk.IntVar(master=dialog, value=sliders.slider_position(self.slider_number(setting_id)))
+        text = tk.StringVar(master=dialog)
+
+        def show_number() -> None:
+            value = self.slider_number(setting_id)
+            text.set(sliders.multiplier_label(value))
+            if sliders.slider_value(position.get()) != value:
+                position.set(sliders.slider_position(value))
+
+        def store(value) -> None:
+            if value != self.slider_number(setting_id):
+                self.slider_values[setting_id] = value
+                self._save_settings()
+            show_number()
+
+        def moved(_value) -> None:
+            store(sliders.slider_value(position.get()))
+
+        def commit(_event=None) -> None:
+            value = sliders.typed_value(text.get())
+            if value is None:
+                show_number()
+            else:
+                store(value)
+
+        ttk.Label(line, text=sliders.multiplier_label(0.1)).pack(side="left")
+        scale = tk.Scale(line, variable=position, orient="horizontal", from_=0, to=sliders.SLIDER_STEPS,
+                         resolution=1, length=160, showvalue=False, command=moved)
+        scale.pack(side="left")
+        ttk.Label(line, text=sliders.multiplier_label(10)).pack(side="left")
+        box = ttk.Entry(line, textvariable=text, width=5, justify="right")
+        box.pack(side="left", padx=(6, 0))
+        box.bind("<Return>", commit)
+        box.bind("<KP_Enter>", commit)
+        box.bind("<FocusOut>", commit)
+        self._patch_help_button(line, "slider:" + setting_id).pack(side="left", padx=(4, 0))
+        show_number()
+        ttk.Button(frame, text="Close", command=dialog.destroy).pack(anchor="e", pady=(14, 0))
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        dialog.show_number, dialog.scale, dialog.box, dialog.commit = show_number, scale, box, commit
+        return dialog
 
     def _unicode_font_row(self, parent: tk.Widget) -> None:
         """Use Unicode Font's font picker: the installed font families, Segoe UI by default. A letter
@@ -1400,6 +1508,7 @@ class App(tk.Tk):
             "breeding_guide": {"show_spoilers": bool(getattr(self, "breeding_settings", {}).get("show_spoilers", False))},
             "unicode_font": chosen_unicode_font(self),
             "unicode_font_file": chosen_unicode_font_file(self),
+            "difficulty_sliders": sliders.clean_values(vars(self).get("slider_values")),
         }
         try:
             SETTINGS_PATH.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")

@@ -141,6 +141,7 @@ FILES = [
     "docs/translations.md",
     "src/experimental.py",
     "src/cheat.py",
+    "src/difficulty_sliders.py",
     "src/tycoon_fix_patcher.py",
     "src/tycoon_fix_patcher_gui.py",
 ]
