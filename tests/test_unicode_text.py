@@ -790,7 +790,7 @@ class PatcherTests(unittest.TestCase):
             # Translations is a loader tail too (loaded after this one), and Copy and Paste in Text Boxes
             # ships this same DLL: left out here.
             tails = {SETTING, "translations", "copy_paste_text_boxes", "greenhouse_click_deselect", "snail_curing_stack", "disable_c_cheat",
-                     "prune_zoom"}
+                     "prune_zoom", "blue_dead"}
             for others in (defaults - tails, {"fix_vanilla_bugs"}, set()):
                 with self.subTest(game=game, others=sorted(others)):
                     enabled = others | {SETTING}

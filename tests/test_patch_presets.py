@@ -32,7 +32,7 @@ from tycoon_fix_patcher import patch_settings  # noqa: E402
 # that adds new content to the game (besides the stuff I explicitly mentioned to turn off) stays ON
 # by default." Off: the cheats and anything free.
 DEFAULT_OFF = {"everything_free", "free_upgrades", "add_money", "golden_seahorse_repurchase",
-               "optimize_prices", "unicode_system_font"}
+               "optimize_prices", "unicode_system_font", "blue_dead"}
 DEFAULTS = {
     "fish": {
         "fix_vanilla_bugs", "crimson_comet_20_percent_cure", "unknown_chemical_three_uses",
