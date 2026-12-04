@@ -107,7 +107,7 @@ HELP = {
             "Move (the \"Do:\" choice) takes the player itself, keeping its name, to another slot with every "
             "file tied to its slot (its saves, the patcher's own files for it and its Names file) and leaves "
             "its slot empty. It lists every file first (No is the default), backs the folder up first (\"before "
-            "move\"), keeps the files of a player in the slot it moves to in Backups\Replaced by move <date> "
+            "move\"), keeps the files of a player in the slot it moves to in Backups\\Replaced by move <date> "
             "(never deleted) and puts everything back if anything fails.",
             "Delete sends every file of a slot to the Recycle Bin: its saves, the patcher's own files for it "
             "and its files inside every backup. Pictures stay and no new backup is made. It lists the files "
