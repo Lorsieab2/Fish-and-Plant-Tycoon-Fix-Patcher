@@ -28,9 +28,10 @@ import breeding_guide as bg  # noqa: E402
 import breeding_pictures as bpx  # noqa: E402
 import breeding_plant as bp  # noqa: E402
 from test_breeding_guide import make_documents, tk_root  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 VANILLA = Path(os.environ.get("TYCOON_VANILLA_GAMES", str(
-    Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games")))
+    VANILLA_GAMES)))
 
 
 def png(width: int, height: int, rgba=(200, 40, 40, 255)) -> bytes:

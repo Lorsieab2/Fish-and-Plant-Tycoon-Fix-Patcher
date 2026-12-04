@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 import picture_image as pi  # noqa: E402
 import pictures_plant as pp  # noqa: E402
 import pictures_plant_data as D  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 try:
     import store_emulator as E
@@ -33,7 +34,7 @@ try:
 except ImportError:          # Unicorn is not installed
     E = None
 
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games" / "Plant Tycoon"
+VANILLA = VANILLA_GAMES / "Plant Tycoon"
 PLANT_EXE = VANILLA / "Plant Tycoon.exe"
 HAVE_EXE = PLANT_EXE.is_file() and (VANILLA / "Images").is_dir()
 needs_game = unittest.skipUnless(E is not None and HAVE_EXE, "needs Unicorn and the vanilla Plant Tycoon")

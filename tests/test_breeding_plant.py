@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 import breeding_plant as B  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 try:
     import store_emulator as E
@@ -30,7 +31,7 @@ try:
 except ImportError:          # Unicorn is not installed
     E = None
 
-PLANT_EXE = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games" / "Plant Tycoon" / "Plant Tycoon.exe"
+PLANT_EXE = VANILLA_GAMES / "Plant Tycoon" / "Plant Tycoon.exe"
 FLOWERS_DLL = ROOT / "assets" / "plant_tycoon_flowers" / "Unused Flowers.dll"
 RANDOM, CLOCK, MEMSET = 0x004033B0, 0x00403430, 0x00451280
 STOCK = [(f, fl) for f in range(1, 24) for fl in range(1, 24)]

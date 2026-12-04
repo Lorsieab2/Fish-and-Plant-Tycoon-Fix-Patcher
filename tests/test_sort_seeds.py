@@ -16,11 +16,12 @@ import json
 from pathlib import Path
 import sys
 import unittest
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 HARNESS_OUTPUT = ROOT / "build" / "ftfp_sort_seeds" / "logic.txt"
 MANIFEST = ROOT / "data" / "plant_manifest.json"
-VANILLA = (Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games" / "Plant Tycoon"
+VANILLA = (VANILLA_GAMES / "Plant Tycoon"
            / "Plant Tycoon.exe")
 sys.path.insert(0, str(ROOT / "src"))
 

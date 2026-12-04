@@ -31,10 +31,11 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 import breeding_fish as bf  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 VANILLA = Path(os.environ.get(
     "FISH_TYCOON_VANILLA",
-    str(Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games" / "Fish Tycoon")))
+    str(VANILLA_GAMES / "Fish Tycoon")))
 EXE = VANILLA / "Fish Tycoon.exe"
 RANDOM = 0x00403240
 HARNESS_OUTPUT = ROOT / "build" / "ftfp_ds_fish" / "logic.txt"

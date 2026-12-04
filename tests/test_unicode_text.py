@@ -33,6 +33,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from picture_image import Image  # noqa: E402
 import text_maker as tm  # noqa: E402
 import unicode_data  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 try:
     import store_emulator as E
@@ -40,7 +41,7 @@ try:
 except ImportError:          # no Unicorn
     E = fde = None
 
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA = VANILLA_GAMES
 EXES = {"fish": VANILLA / "Fish Tycoon" / "Fish Tycoon.exe", "plant": VANILLA / "Plant Tycoon" / "Plant Tycoon.exe"}
 ASSETS = {"fish": ROOT / "assets" / "fish_tycoon_unicode", "plant": ROOT / "assets" / "plant_tycoon_unicode"}
 PROJECTS = {"fish": "ftfp_fish_unicode", "plant": "ftfp_plant_unicode"}

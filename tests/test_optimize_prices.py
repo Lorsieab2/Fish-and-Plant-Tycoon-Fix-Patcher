@@ -33,6 +33,7 @@ import breeding_plant as BP  # noqa: E402
 import ds_fish_loader  # noqa: E402
 import fish_patcher  # noqa: E402
 import plant_patcher  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 try:
     import store_emulator as E
@@ -44,7 +45,7 @@ FISH_MANIFEST = ROOT / "data" / "fish_manifest.json"
 PLANT_MANIFEST = ROOT / "data" / "plant_manifest.json"
 FISH_DLL = ROOT / "assets" / "fish_tycoon_optimize_prices" / "Optimize Prices.dll"
 PLANT_DLL = ROOT / "assets" / "plant_tycoon_optimize_prices" / "Optimize Prices.dll"
-VANILLA = E.VANILLA if E else Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA = E.VANILLA if E else VANILLA_GAMES
 FISH_EXE = VANILLA / "Fish Tycoon" / "Fish Tycoon.exe"
 PLANT_EXE = VANILLA / "Plant Tycoon" / "Plant Tycoon.exe"
 

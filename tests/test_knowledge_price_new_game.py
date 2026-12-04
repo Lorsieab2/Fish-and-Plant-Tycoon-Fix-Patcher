@@ -35,6 +35,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 import game_mechanics as gm  # noqa: E402
 import plant_patcher  # noqa: E402
 import tycoon_fix_patcher as combined  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 try:
     import store_emulator as E
@@ -42,7 +43,7 @@ try:
 except ImportError:          # Unicorn is not installed
     E = None
 
-VANILLA_ROOT = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA_ROOT = VANILLA_GAMES
 PLANT_EXE = VANILLA_ROOT / "Plant Tycoon" / "Plant Tycoon.exe"
 FISH_EXE = VANILLA_ROOT / "Fish Tycoon" / "Fish Tycoon.exe"
 

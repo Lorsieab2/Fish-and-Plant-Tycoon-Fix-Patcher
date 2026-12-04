@@ -35,13 +35,14 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import pin_plant_vanilla_fixes as pin  # noqa: E402
 import plant_patcher  # noqa: E402
 import tycoon_fix_patcher as combined  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 try:
     import store_emulator as E
 except ImportError:          # Unicorn is not installed
     E = None
 
-PLANT_EXE = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games" / "Plant Tycoon" / "Plant Tycoon.exe"
+PLANT_EXE = VANILLA_GAMES / "Plant Tycoon" / "Plant Tycoon.exe"
 SETTING = "fix_vanilla_bugs"
 STATE_SIZE = 0x63E64
 SAVE_BODY = 0x53FB0                     # the save after its 0x18-byte header is state + 8 .. + 0x53FB8

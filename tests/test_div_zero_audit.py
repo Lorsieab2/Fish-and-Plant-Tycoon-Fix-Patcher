@@ -56,6 +56,7 @@ import json
 import struct
 import unittest
 from pathlib import Path
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 try:
     import capstone
@@ -69,7 +70,7 @@ except ImportError:
     Uc = None
 
 ROOT = Path(__file__).resolve().parents[1]
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA = VANILLA_GAMES
 FISH = VANILLA / "Fish Tycoon" / "Fish Tycoon.exe"
 PLANT = VANILLA / "Plant Tycoon" / "Plant Tycoon.exe"
 

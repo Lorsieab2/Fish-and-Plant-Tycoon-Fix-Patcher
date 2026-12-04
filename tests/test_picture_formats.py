@@ -23,8 +23,9 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 import picture_formats as F  # noqa: E402
 import libjpeg_emulator as L  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA = VANILLA_GAMES
 FISH_DAT = VANILLA / "Fish Tycoon" / "Assets" / "ft.dat"
 PLANT_IMAGES = VANILLA / "Plant Tycoon" / "Images"
 

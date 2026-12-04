@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 import game_mechanics as gm  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 VAGUE = re.compile(r"\b(etc\.?|some effect|not worked out|somehow|various|roughly)\b", re.IGNORECASE)
 
@@ -134,7 +135,7 @@ class MaxPricesEntryTests(unittest.TestCase):
             self.assertIn(f"{BP.shop_max_price(v, True)}", fact.text)
 
 
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA = VANILLA_GAMES
 
 
 class SpeciesCountTests(unittest.TestCase):

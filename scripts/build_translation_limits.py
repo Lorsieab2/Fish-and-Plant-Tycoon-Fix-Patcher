@@ -54,6 +54,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 import translation_strings as ts  # noqa: E402
 import translation_format as tfmt  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 DATA = ROOT / "data" / "translation_limits.json"
 HEADER = ROOT / "native" / "ftfp_translations" / "translation_limits.h"
@@ -179,7 +180,7 @@ def box_room(read32, read8, box: int) -> tuple[int, str]:
     return 0, "?"
 
 
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA = VANILLA_GAMES
 FOLDERS = {"fish": VANILLA / "Fish Tycoon", "plant": VANILLA / "Plant Tycoon"}
 
 _COMPOSERS: dict = {}
