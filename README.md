@@ -1044,6 +1044,20 @@ folder never fails with "path too long".
   without its file is empty even when the player list still names someone,
   and a slot whose file holds a player is that player even when the list says
   "NEW PLAYER" (all the tools list players this way).
+  The same window has two more choices, as in the Virtual Villagers Fun
+  Patcher. **Move** takes the player itself, keeping its name, to another
+  slot, with every file tied to its slot (its saves, the patcher's own files
+  for it and their `.previous`, `.tmp` and `.unreadable` copies, and the
+  `Names <slot>.dat` long-names sidecar), and leaves its slot empty; the player
+  list entry goes with it. No file records its slot inside, so the files are
+  renamed to the new slot number. It shows every file first (No is the
+  default), backs the save folder up first (`(before move)`), keeps an
+  occupied target's files in `Backups\Replaced by move <date> - Player <n> -
+  <name>` (never deleted) and puts everything back if anything fails.
+  **Delete** sends every file of a slot to the Recycle Bin (never a permanent
+  delete): its saves, the patcher's own files for it and its files inside each
+  backup and set-aside folder. Pictures are never touched, no new backup is
+  made, and it lists the files and asks twice (No is the default both times).
 - **Game Mechanics.** A read-only page, with a tab for each game, on how the
   games really work underneath, read from their code:
   - time away, health, food, sickness, pests, breeding, seeds, the store,
