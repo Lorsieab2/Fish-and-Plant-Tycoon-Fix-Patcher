@@ -31,10 +31,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 import fish_patcher  # noqa: E402
 
-try:
-    from ldw_paths import VANILLA_GAMES  # noqa: E402
-except ImportError:                       # before tests/ldw_paths.py: the old place
-    VANILLA_GAMES = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 SETTING = "sharp_picture"
 DLL_NAME = "Sharp Picture.dll"
