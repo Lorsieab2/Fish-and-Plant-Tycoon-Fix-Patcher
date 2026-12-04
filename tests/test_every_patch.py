@@ -121,7 +121,9 @@ def configurations(game: str) -> dict[str, set[str]]:
     every = {s["id"] for s in m["settings"]}
     ticked = {s["id"] for s in m["settings"] if cheat.in_enable_all(s)}
     # The two Unicode settings exclude each other: Select All and Owner's Defaults keep the
-    # default one (Render Unicode with In-Game Fonts); Use Unicode Font is built on its own.
+    # default one (Render Unicode with In-Game Fonts); Use Unicode Font is built on its own. The two
+    # dead colours exclude each other too: Select All keeps blue; red is built alone.
+    ticked -= {"red_dead"}
     enable_all = ticked - {"unicode_system_font"}
     configs = {
         "Select All Patches": enable_all,
@@ -679,6 +681,15 @@ class World:
             self.last_error = e.arg(0)
             return 0
 
+        def exchange(e) -> int:        # InterlockedExchange (SDL2.dll's spin locks)
+            old = e.read32(e.arg(0))
+            e.write32(e.arg(0), e.arg(1))
+            return old
+
+        def no_variable(e) -> int:     # GetEnvironmentVariableA: SDL2.dll's SDL_DYNAMIC_API is not set
+            self.last_error = 203       # ERROR_ENVVAR_NOT_FOUND
+            return 0
+
         def tick(e) -> int:
             self.tick += 16
             return self.tick
@@ -717,6 +728,8 @@ class World:
             "GetCurrentThreadId": ok(0, 0x5678),
             "GetLastError": (last_error, 0),
             "SetLastError": (set_last_error, 4),
+            "InterlockedExchange": (exchange, 8),
+            "GetEnvironmentVariableA": (no_variable, 12),
             "GetTickCount": (tick, 0),
             "QueryPerformanceCounter": (counter, 4),
             "QueryPerformanceFrequency": (frequency, 4),
@@ -735,6 +748,7 @@ class World:
             "FindNextFileW": ok(8, 0),
             "FindClose": ok(4),
             "GetPrivateProfileIntW": (self._profile_int, 16),
+            "GetPrivateProfileStringW": (self._profile_string, 24),
             "WritePrivateProfileStringW": (self._write_profile, 16),
             "lstrcmpiW": (lambda e: self._compare(e.wstring(e.arg(0)).lower(), e.wstring(e.arg(1)).lower()), 8),
             "lstrcmpiA": (lambda e: self._compare(e.cstring(e.arg(0)).lower(), e.cstring(e.arg(1)).lower()), 8),
@@ -941,6 +955,23 @@ class World:
 
     def _profile_int(self, e) -> int:
         section, key, default, path = e.wstring(e.arg(0)), e.wstring(e.arg(1)), e.arg(2), e.wstring(e.arg(3))
+        value = self._profile_value(path, section, key)
+        try:
+            return int(value) & 0xFFFFFFFF if value is not None else default
+        except ValueError:
+            return 0
+
+    def _profile_string(self, e) -> int:
+        # (single section/key lookups only: no companion DLL asks for a whole section)
+        section, key = e.wstring(e.arg(0)), e.wstring(e.arg(1))
+        default, target, room, path = e.wstring(e.arg(2)) if e.arg(2) else "", e.arg(3), e.arg(4), e.wstring(e.arg(5))
+        value = self._profile_value(path, section, key)
+        text = (default if value is None else value)[:max(room - 1, 0)]
+        if room:
+            e.uc.mem_write(target, text.encode("utf-16-le") + bytes(2))
+        return len(text)
+
+    def _profile_value(self, path: str, section: str, key: str):
         value = self.ini.get((path.lower(), section.lower(), key.lower()))
         if value is None:
             text = (self._contents(path) or b"").decode("latin-1")
@@ -953,10 +984,7 @@ class World:
                     name, _, found = line.partition("=")
                     if name.strip().lower() == key.lower():
                         value = found.strip()
-        try:
-            return int(value) & 0xFFFFFFFF if value is not None else default
-        except ValueError:
-            return 0
+        return value
 
     def _write_profile(self, e) -> int:
         section, key, path = e.wstring(e.arg(0)), e.wstring(e.arg(1)), e.wstring(e.arg(3))
@@ -980,8 +1008,10 @@ class World:
         return len(out)
 
     def log(self, dll: str) -> str | None:
-        """What a companion wrote to "<its name>.log" beside it."""
-        path = str(self.build.dll_folder / (dll[:-4] + ".log")).lower()
+        """What a companion wrote to "<its name>.log" beside it (one DLL serves both dead colours and
+        logs to "Blue Dead.log")."""
+        name = "Blue Dead.log" if dll.startswith("Blue Dead ") else dll[:-4] + ".log"
+        path = str(self.build.dll_folder / name).lower()
         return bytes(self.files[path][1]).decode("latin-1") if path in self.files else None
 
     # ---------------------------------------------------------- startups and writes
