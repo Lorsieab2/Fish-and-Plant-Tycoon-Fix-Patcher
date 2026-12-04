@@ -109,6 +109,8 @@ PATCH_HELP = {
             "Cheats and anything free stay off until you tick them: every setting that makes prices "
             "$0 (Free upgrades and Everything is Free), Add Money, Buy Multiple Golden Seahorses "
             "and the Optimize Prices button.",
+            "Sharp Full Screen Picture (4K Filter) stays off too, as in the Virtual Villagers patcher; "
+            "Owner's Defaults ticks it.",
             "It replaces the current ticks; any row can still be changed by hand afterwards.",
         ],
     ),
@@ -137,6 +139,37 @@ PATCH_HELP = {
         ],
     ),
 }
+
+
+# Sharp Full Screen Picture (4K Filter)'s Settings window (Plant Tycoon's row): black bars or stretch, as in
+# the Virtual Villagers and Virtual Families patchers. Fish Tycoon's always keeps the picture's shape: it draws
+# in Maximizable window's rectangle, whose mouse mapping is for its black bars.
+SHARP_PICTURE_SETTING = "sharp_picture"
+SHARP_PICTURE_FITS = ("bars", "stretch")
+SHARP_PICTURE_SETTINGS_TITLE = "Sharp Full Screen Picture (4K Filter)"
+SHARP_PICTURE_SETTINGS_INTRO = "How the sharp picture fills a screen wider than the game. Patch again after a change."
+SHARP_PICTURE_BARS_LABEL = "Keep the picture's shape: black bars at the sides"
+SHARP_PICTURE_STRETCH_LABEL = "Stretch the picture to fill the whole screen"
+# The "?" guides of the patch rows' own Settings windows.
+SETTING_HELP = {
+    "sharp_picture_fit": (
+        "Black bars or stretch",
+        [
+            "Sharp Full Screen Picture (4K Filter): how the picture fills a screen wider than the game.",
+            "Black bars (the default) keep the picture's shape, with bars at the sides.",
+            "Stretch fills the whole screen; everything looks a little wider.",
+            "The mouse is not changed either way: every click lands where it did.",
+            "Plant Tycoon only: Fish Tycoon's sharp picture always keeps its shape.",
+            "Patch again after a change.",
+        ],
+    ),
+}
+
+
+def chosen_sharp_picture_fit(app) -> str:
+    variable = vars(app).get("sharp_picture_fit")
+    value = variable.get() if variable is not None else ""
+    return value if value in SHARP_PICTURE_FITS else "bars"
 
 
 def with_requirements(game_id: str, ids) -> set[str]:
@@ -255,6 +288,7 @@ class App(tk.Tk):
         # Use Unicode Font's font, one for both games (written into "Unicode Text.ini")
         self.unicode_font = tk.StringVar(master=self, value=DEFAULT_UNICODE_FONT)
         self.unicode_font_file = tk.StringVar(master=self, value="")   # the Unicode Font window's file
+        self.sharp_picture_fit = tk.StringVar(master=self, value="bars")   # its Settings window: bars or stretch
         self.path_vars = {
             game_id: {
                 "vanilla": tk.StringVar(master=self),
@@ -544,7 +578,7 @@ class App(tk.Tk):
         )
 
     def _patch_help_button(self, parent: tk.Widget, key: str) -> ttk.Button:
-        PATCH_HELP[key]  # a key with no guide fails while the window is built
+        PATCH_HELP[key] if key in PATCH_HELP else SETTING_HELP[key]  # a key with no guide fails here
         return ttk.Button(parent, text="?", width=2, command=lambda: self._show_patch_help(key))
 
     def _show_patch_help(self, key: str) -> tk.Toplevel:
@@ -555,7 +589,7 @@ class App(tk.Tk):
             window.deiconify()
             window.lift()
             return window
-        title, lines = PATCH_HELP[key]
+        title, lines = PATCH_HELP[key] if key in PATCH_HELP else SETTING_HELP[key]
         window = tk.Toplevel(self)
         window.title(f"How to use: {title}")
         window.transient(self)
@@ -805,6 +839,9 @@ class App(tk.Tk):
                 variable=self.patch_vars[game_id][setting_id],
                 command=self._save_settings,
             ).pack(side="left")
+            if setting_id == SHARP_PICTURE_SETTING and game_id == "plant":
+                ttk.Button(header, text="Settings...", command=self._open_sharp_picture_settings).pack(
+                    side="left", padx=(8, 0))
             # The owner's label for the settings that change how much the game
             # holds (src/experimental.py): beside the name, in every tab.
             experimental_setting = experimental.is_experimental(setting)
@@ -1170,6 +1207,7 @@ class App(tk.Tk):
                 "enabled": self._selected_settings(game_id),
                 "unicode_font": chosen_unicode_font(self),
                 "unicode_font_file": chosen_unicode_font_file(self),
+                "sharp_picture_fit": chosen_sharp_picture_fit(self),
             }
         return configs
 
@@ -1336,6 +1374,8 @@ class App(tk.Tk):
             self.unicode_font.set(str(data.get("unicode_font", "")).strip() or DEFAULT_UNICODE_FONT)
         if "unicode_font_file" in vars(self):
             self.unicode_font_file.set(str(data.get("unicode_font_file", "")).strip())
+        if "sharp_picture_fit" in vars(self):
+            self.sharp_picture_fit.set("stretch" if data.get("sharp_picture_fit") == "stretch" else "bars")
         breeding = data.get("breeding_guide")
         if isinstance(breeding, dict):
             self.breeding_settings = {"show_spoilers": bool(breeding.get("show_spoilers", False))}
@@ -1364,6 +1404,34 @@ class App(tk.Tk):
                     for setting_id, variable in self.patch_vars[game_id].items():
                         if setting_id in known:
                             variable.set(setting_id in enabled)
+
+    def _open_sharp_picture_settings(self) -> tk.Toplevel:
+        """Sharp Full Screen Picture (4K Filter)'s Settings window: black bars (the default) or stretch, saved at
+        once and written into "Sharp Picture.ini" by the next patch."""
+        existing = getattr(self, "_sharp_picture_dialog", None)
+        if existing is not None and existing.winfo_exists():
+            existing.deiconify()
+            existing.lift()
+            return existing
+        if "sharp_picture_fit" not in vars(self):
+            self.sharp_picture_fit = tk.StringVar(master=self, value="bars")
+        dialog = tk.Toplevel(self)
+        dialog.title(f"{SHARP_PICTURE_SETTINGS_TITLE} - Settings")
+        dialog.transient(self)
+        self._sharp_picture_dialog = dialog
+        frame = ttk.Frame(dialog, padding=16)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text=SHARP_PICTURE_SETTINGS_INTRO, wraplength=520, justify="left").pack(
+            anchor="w", pady=(0, 8))
+        for value, label in (("bars", SHARP_PICTURE_BARS_LABEL), ("stretch", SHARP_PICTURE_STRETCH_LABEL)):
+            ttk.Radiobutton(frame, text=label, value=value, variable=self.sharp_picture_fit,
+                            command=self._save_settings).pack(anchor="w", padx=(6, 0))
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x", pady=(12, 0))
+        self._patch_help_button(buttons, "sharp_picture_fit").pack(side="left")
+        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="right")
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        return dialog
 
     def _unicode_font_row(self, parent: tk.Widget) -> None:
         """Use Unicode Font's font picker: the installed font families, Segoe UI by default. A letter
@@ -1400,6 +1468,7 @@ class App(tk.Tk):
             "breeding_guide": {"show_spoilers": bool(getattr(self, "breeding_settings", {}).get("show_spoilers", False))},
             "unicode_font": chosen_unicode_font(self),
             "unicode_font_file": chosen_unicode_font_file(self),
+            "sharp_picture_fit": chosen_sharp_picture_fit(self),
         }
         try:
             SETTINGS_PATH.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")

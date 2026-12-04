@@ -243,6 +243,7 @@ PROJECTS = {
         "Tank Counts.dll": "ftfp_tank_counts", "Maximizable Window.dll": "ftfp_fish_window",
         "Unicode Text.dll": "ftfp_fish_unicode", "Translations.dll": "ftfp_translations",
         "Snail and Curing.dll": "ftfp_snail_curing", "No C Cheat.dll": "ftfp_no_c_cheat",
+        "Sharp Picture.dll": "ftfp_fish_sharp_picture",
     },
     "plant": {
         "Unused Flowers.dll": "ftfp_new_flowers", "Store Upgrades and Items.dll": "ftfp_plant_upgrades",
@@ -251,6 +252,7 @@ PROJECTS = {
         "Extra Greenhouses.dll": "ftfp_extra_greenhouses", "Extra Chemical Slots.dll": "ftfp_chem_slots",
         "Unicode Text.dll": "ftfp_plant_unicode", "Translations.dll": "ftfp_translations",
         "Click to Deselect.dll": "ftfp_greenhouse_deselect", "Prune Zoom.dll": "ftfp_prune_zoom",
+        "Sharp Picture.dll": "ftfp_plant_sharp_picture",
     },
 }
 
@@ -265,6 +267,9 @@ SOURCE_SITES = {
     "ftfp_prune_zoom": (("DRAW_SITE_VA", 5), ("MOUSE_SLOT_VA", 4), ("ACTIVATE_SLOT_VA", 4), ("SAVE_SLOT_VA", 4)),
     "ftfp_fish_window": (("SET_VIDEO_MODE_SLOT", 4), ("FLIP_SLOT", 4),
                          ("SCREENSAVER_FULLSCREEN_SITE", 5), ("SCREENSAVER_END_SITE", 5)),
+    "ftfp_fish_sharp_picture": (("FLIP_SLOT", 4),),
+    "ftfp_plant_sharp_picture": (("CREATE_WINDOW_SLOT", 4), ("UPDATE_TEXTURE_SLOT", 4), ("RENDER_CLEAR_SLOT", 4),
+                                 ("RENDER_COPY_SLOT", 4), ("RENDER_PRESENT_SLOT", 4)),
     "ftfp_fish_prices": (("SPECIES_VT_COMMAND", 4), ("SPECIES_VT_ACTIVATE", 4),
                          ("SALE_VT_COMMAND", 4), ("SALE_VT_ACTIVATE", 4)),
     "ftfp_plant_prices": (("SELL_VT_COMMAND", 4), ("SELL_VT_ACTIVATE", 4)),
@@ -1419,6 +1424,9 @@ CHAINS = {
         Chain(0x422062, 5, ("Multiple Ornaments.dll", "Extra Tanks.dll"),
               "the tank draw's equipment and ornaments (call 0x41EE60): Multiple Ornaments draws the "
               "ornament copies, Extra Tanks lends the extra tank's number for the draw"),
+        Chain(0x4401C8, 4, ("Maximizable Window.dll", "Sharp Picture.dll"),
+              "SDL_Flip's import slot: Maximizable Window draws the picture scaled with GDI, Sharp Picture (a "
+              "loader tail, which needs it) draws it with the 4K filter in the same rectangle, else calls it"),
         Chain(0x43F593, 5, (UNIVERSAL_SLOTS_PAYLOAD, "DS Store Items.dll"),
               "the Universal supply slots payload's use gate (jmp 0x43F5DE, written by the manifest): "
               "DS Store sends Exotic Eggs and its chemicals to their slots there and jumps on to it"),
@@ -1462,6 +1470,7 @@ EVIDENCE = {
         "Translations.dll": ("\xef\xbb\xbfTranslations: installed (", "FtfpTranslationsInstalled"),
         "Snail and Curing.dll": ("Snail and Curing: installed", "FtfpSnailCuringInstalled"),
         "No C Cheat.dll": ("No C Cheat: installed", "FtfpNoCCheatInstalled"),
+        "Sharp Picture.dll": ("Sharp Picture: installed", "FtfpSharpPictureInstalled"),
     },
     "plant": {
         "Unused Flowers.dll": ("New Flowers: installed (all sites)", "FtfpNewFlowersInstalled"),
@@ -1476,6 +1485,7 @@ EVIDENCE = {
         "Translations.dll": ("\xef\xbb\xbfTranslations: installed (", "FtfpTranslationsInstalled"),
         "Click to Deselect.dll": ("Click to Deselect: installed", "FtfpDeselectInstalled"),
         "Prune Zoom.dll": ("Prune Zoom: installed", "FtfpPruneZoomInstalled"),
+        "Sharp Picture.dll": ("Sharp Picture: installed", "FtfpSharpPictureInstalled"),
     },
 }
 

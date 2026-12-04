@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.30
+
+- **New setting: Sharp Full Screen Picture (4K Filter), in both games** (off by default, as in the Virtual Villagers patcher; on in Owner's Defaults). When the game's 800x600 picture is shown bigger (Plant Tycoon: full screen, maximized or resized; Fish Tycoon: a maximized or resized window or the screensaver, with Maximizable window, which it needs), it is drawn with the Virtual Villagers and Virtual Families patchers' filter: an edge-directed 2x scaler (twice, 4x, above twice the size) and a Catmull-Rom fit, on the graphics card (Direct3D 9Ex), stepping down to 2x by itself when the graphics cannot keep up, and back to the game's own drawing if Direct3D fails. Black bars keep the picture's shape; Plant Tycoon's row has a Settings... button to stretch it instead. The mouse is unchanged: every click lands where it did (Fish Tycoon draws in Maximizable window's own rectangle). At 800x600 nothing changes. It runs as the loader-tail companion `Sharp Picture.dll` in each game (import slots only, all or nothing), so no executable pin changes. Not yet seen in a running game.
+
 ## v1.0.29
 
 - **The pruning zoom always opens in the same place,** centred on the greenhouse benches (as in the iOS version), whichever pot is clicked. The zoomed plant is centred in it as before, and cuts map to the real plant exactly as before.

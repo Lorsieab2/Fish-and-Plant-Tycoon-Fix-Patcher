@@ -621,6 +621,9 @@ def apply_manifest(args: argparse.Namespace) -> int:
             translations.write_choice_into(staging, "plant")
         report["companion_files"] += fish_patcher.install_unicode_ini(
             manifest, enabled, staging, getattr(args, "unicode_font", None), getattr(args, "unicode_font_file", None))
+        # Sharp Full Screen Picture (4K Filter): black bars or stretch (its Settings window)
+        report["companion_files"] += fish_patcher.install_sharp_picture_ini(
+            manifest, enabled, staging, getattr(args, "sharp_picture_fit", None))
         report["backup_dir"] = str(long_paths.plain(backup_dir))
         report["output_exe"] = str(output_dir / output_exe_name)
         write_json(staging / ".plant_tycoon_fix_output.json", {

@@ -70871,6 +70871,30 @@
           }
         ]
       }
+    },
+    {
+      "id": "sharp_picture",
+      "name": "Sharp Full Screen Picture (4K Filter)",
+      "summary": "Draws the game's picture sharp at the window's own size, up to 4K: smooth, crisp edges and text instead of blurred, when the window is maximized, resized or shows the screensaver.",
+      "description": "Whenever Maximizable window shows the picture bigger or smaller than 800x600 (a maximized or resized window, the screensaver), the picture is drawn with the sharp filter instead of Windows' smoothing, in the same place with the same black bars, so every click lands where it did. Needs Maximizable window (full screen is a real 800x600 screen mode in Fish Tycoon, so it is not changed). A filter made for these games (not an AI upscale; no art is replaced), the one the Virtual Villagers and Virtual Families patchers use: an edge-directed 2x scaler (twice, 4x, when the picture is shown more than twice its size), then a Catmull-Rom fit to the window, drawn by the graphics card (Direct3D 9). When the computer's graphics cannot keep up, it switches to a lighter version of the filter by itself. If the graphics card cannot run it, the game draws its picture as before. At the game's own size, 800x600, nothing changes. Not yet seen in a running game (checked with the game's own drawing code and the filter's reference). Runs as a companion DLL the game loads at start, after the others; saves and game files are unchanged.",
+      "category": "main",
+      "default": false,
+      "separate_output": true,
+      "requires_settings": [
+        "maximizable_window"
+      ],
+      "companion": {
+        "source": "assets/fish_tycoon_sharp_picture",
+        "loader_tail": "Sharp Picture.dll",
+        "files": [
+          {
+            "path": "Sharp Picture.dll",
+            "destination": "Fish Tycoon Fix Patcher DLLs/Sharp Picture.dll",
+            "size": 107008,
+            "sha256": "8C94F90E4C2E320DE678B632712220B8332D9AA7D1B25D1B8474B69DBF432153"
+          }
+        ]
+      }
     }
   ],
   "patches": [
