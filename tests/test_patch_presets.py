@@ -33,6 +33,10 @@ from tycoon_fix_patcher import patch_settings  # noqa: E402
 # by default." Off: the cheats and anything free.
 DEFAULT_OFF = {"everything_free", "free_upgrades", "add_money", "golden_seahorse_repurchase",
                "optimize_prices", "unicode_system_font"}
+# The Difficulty Sliders (the owner, 2026-12-03): off for players, ticked by Owner's Defaults at 1x.
+DEFAULT_OFF |= {"slider_fish_sale_prices", "slider_fish_growth_speed", "slider_fish_sickness", "slider_fish_hunger",
+                "slider_plant_sale_prices", "slider_plant_growth_speed", "slider_plant_infestation",
+                "slider_plant_thirst"}
 DEFAULTS = {
     "fish": {
         "fix_vanilla_bugs", "crimson_comet_20_percent_cure", "unknown_chemical_three_uses",
@@ -186,6 +190,7 @@ class PriceZeroDefaultOffTests(unittest.TestCase):
 class HelpTextTests(unittest.TestCase):
     def test_every_button_has_a_guide(self) -> None:
         keys = [key for _text, key in gui.PRESET_BUTTONS] + ["patch_selection_settings"]
+        keys += ["slider:" + sid for sid in gui.sliders.BY_ID]      # each Difficulty Slider row's "?"
         self.assertEqual(sorted(gui.PATCH_HELP), sorted(keys))
         self.assertEqual([text for text, _k in gui.PRESET_BUTTONS],
                          ["Select All Patches", "Default Patches", "Owner's Defaults", "Deselect All Patches"])
