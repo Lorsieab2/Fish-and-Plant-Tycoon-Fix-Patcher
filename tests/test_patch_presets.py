@@ -32,7 +32,10 @@ from tycoon_fix_patcher import patch_settings  # noqa: E402
 # that adds new content to the game (besides the stuff I explicitly mentioned to turn off) stays ON
 # by default." Off: the cheats and anything free.
 DEFAULT_OFF = {"everything_free", "free_upgrades", "add_money", "golden_seahorse_repurchase",
-               "optimize_prices", "unicode_system_font"}
+               "optimize_prices", "unicode_system_font",
+               # Sharp Full Screen Picture (4K Filter): off for other players, as in the Virtual Villagers and
+               # Virtual Families patchers; Owner's Defaults ticks it (the owner, 2026-12-03).
+               "sharp_picture"}
 DEFAULTS = {
     "fish": {
         "fix_vanilla_bugs", "crimson_comet_20_percent_cure", "unknown_chemical_three_uses",
@@ -98,6 +101,15 @@ class PresetSetTests(unittest.TestCase):
             self.assertNotIn("everything_free", chosen)
             self.assertTrue({"free_upgrades", "add_money", "time_warp"} <= chosen, game)
         self.assertEqual(gui.OWNERS_DEFAULTS_OFF, {"everything_free", "unicode_system_font"})
+
+    def test_sharp_picture_is_off_by_default_and_on_in_owners_defaults(self) -> None:
+        for game in EVERY:
+            self.assertIs(patch_settings(game)["sharp_picture"]["default"], False, game)
+            self.assertNotIn("sharp_picture", gui.preset_selection("default_patches", game), game)
+            self.assertIn("sharp_picture", gui.preset_selection("owners_defaults", game), game)
+            self.assertIn("sharp_picture", gui.preset_selection("select_all", game), game)
+        # Fish Tycoon's needs Maximizable window, which comes with it.
+        self.assertIn("maximizable_window", gui.preset_selection("owners_defaults", "fish"))
 
     def test_presets_keep_requirements(self) -> None:
         for preset in EXPECTED:

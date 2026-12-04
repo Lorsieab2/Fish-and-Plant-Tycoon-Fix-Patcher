@@ -301,11 +301,13 @@ def _namespace(
     dry_run: bool,
     unicode_font: str | None = None,
     unicode_font_file: str | None = None,
+    sharp_picture_fit: str | None = None,
 ) -> argparse.Namespace:
     spec = game_spec(game_id)
     return argparse.Namespace(
         unicode_font=unicode_font,
         unicode_font_file=unicode_font_file,
+        sharp_picture_fit=sharp_picture_fit,
         game_dir=str(Path(vanilla_dir).expanduser()),
         manifest=str(spec.manifest_path),
         output_dir=str(Path(output_dir).expanduser()),
@@ -325,9 +327,11 @@ def run_game(
     dry_run: bool,
     unicode_font: str | None = None,
     unicode_font_file: str | None = None,
+    sharp_picture_fit: str | None = None,
 ) -> dict:
     spec = game_spec(game_id)
-    args = _namespace(game_id, vanilla_dir, output_dir, enabled, dry_run, unicode_font, unicode_font_file)
+    args = _namespace(game_id, vanilla_dir, output_dir, enabled, dry_run, unicode_font, unicode_font_file,
+                      sharp_picture_fit)
     try:
         result = int(spec.engine.apply_manifest(args))
     except Exception as exc:
@@ -362,6 +366,7 @@ def run_games(
                 dry_run=True,
                 unicode_font=config.get("unicode_font"),
                 unicode_font_file=config.get("unicode_font_file"),
+                sharp_picture_fit=config.get("sharp_picture_fit"),
             )
         )
     if dry_run:
@@ -379,6 +384,7 @@ def run_games(
                 dry_run=False,
                 unicode_font=config.get("unicode_font"),
                 unicode_font_file=config.get("unicode_font_file"),
+                sharp_picture_fit=config.get("sharp_picture_fit"),
             )
         )
     return results

@@ -565,6 +565,47 @@ def install_unicode_ini(manifest: dict[str, Any], enabled: set[str], staging: Pa
     return summary
 
 
+SHARP_PICTURE_SETTING = "sharp_picture"
+SHARP_PICTURE_DLL = "Sharp Picture.dll"
+SHARP_PICTURE_INI = "Sharp Picture.ini"
+SHARP_PICTURE_FITS = ("bars", "stretch")
+
+
+def sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], fit: str | None = None) -> tuple[str, bytes] | None:
+    """(destination, text) of the "Sharp Picture.ini" written beside Plant Tycoon's "Sharp Picture.dll" when
+    Sharp Full Screen Picture (4K Filter) is on: "Stretch=1" when the Settings window chose stretch, else
+    "Stretch=0" (black bars, the default). Always written with the DLL, so a copy patched again keeps no old
+    choice."""
+    if SHARP_PICTURE_SETTING not in enabled:
+        return None
+    companion = manifest_settings(manifest).get(SHARP_PICTURE_SETTING, {}).get("companion")
+    if not isinstance(companion, dict) or companion.get("loader_tail") != SHARP_PICTURE_DLL:
+        return None
+    dll = next((f for f in companion.get("files", [])
+                if Path(str(f.get("destination", ""))).name == SHARP_PICTURE_DLL), None)
+    if dll is None:
+        return None
+    folder = Path(str(dll["destination"])).parent.as_posix()
+    stretch = 1 if fit == "stretch" else 0
+    newline = chr(13) + chr(10)
+    text = (f"; Written by the patcher for Sharp Full Screen Picture (4K Filter).{newline}"
+            f"[Sharp Picture]{newline}Stretch={stretch}{newline}")
+    return f"{folder}/{SHARP_PICTURE_INI}", text.encode("utf-8")
+
+
+def install_sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], staging: Path,
+                              fit: str | None) -> list[dict[str, Any]]:
+    found = sharp_picture_ini(manifest, enabled, fit)
+    if found is None:
+        return []
+    destination, data = found
+    target = staging / Path(destination)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    replaced = target.exists()
+    target.write_bytes(data)
+    return [{"setting": SHARP_PICTURE_SETTING, "path": destination, "action": "replaced" if replaced else "added"}]
+
+
 def install_companion_files(plan: list[dict[str, Any]], staging: Path) -> list[dict[str, Any]]:
     """Copy each planned companion file into the staged output, read back."""
     summary: list[dict[str, Any]] = []
