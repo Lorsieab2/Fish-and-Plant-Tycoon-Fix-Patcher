@@ -203,7 +203,15 @@ __declspec(naked) static void stub_thirst(void) {
 static const unsigned char STORE_TOOL_STOCK[12] = {0x8B, 0x91, 0xE8, 0x06, 0x00, 0x00, 0x89, 0x96, 0x84, 0x00, 0x00, 0x00};
 static const unsigned char STORE_NURSERY_STOCK[12] = {0x8B, 0x90, 0xE8, 0x09, 0x00, 0x00, 0x89, 0x96, 0x84, 0x00, 0x00, 0x00};
 static const unsigned char STORE_CHEM_STOCK[6] = {0x89, 0x96, 0x84, 0x00, 0x00, 0x00};
-static unsigned char store_seed_stock[9][5];          /* call OPERATOR_NEW from each site */
+/* The stock bytes at each seed site, "call OPERATOR_NEW" (E8 rel32), read-only and only compared. */
+#define CALL_NEW_FROM(site) {0xE8, (unsigned char)((OPERATOR_NEW - ((site) + 5u)) & 0xFFu), \
+    (unsigned char)(((OPERATOR_NEW - ((site) + 5u)) >> 8) & 0xFFu), \
+    (unsigned char)(((OPERATOR_NEW - ((site) + 5u)) >> 16) & 0xFFu), \
+    (unsigned char)(((OPERATOR_NEW - ((site) + 5u)) >> 24) & 0xFFu)}
+static const unsigned char STORE_SEED_STOCK[9][5] = {
+    CALL_NEW_FROM(STORE_SEED_1_SITE_VA), CALL_NEW_FROM(STORE_SEED_2_SITE_VA), CALL_NEW_FROM(STORE_SEED_3_SITE_VA),
+    CALL_NEW_FROM(STORE_SEED_4_SITE_VA), CALL_NEW_FROM(STORE_SEED_5_SITE_VA), CALL_NEW_FROM(STORE_SEED_6_SITE_VA),
+    CALL_NEW_FROM(STORE_SEED_7_SITE_VA), CALL_NEW_FROM(STORE_SEED_8_SITE_VA), CALL_NEW_FROM(STORE_SEED_9_SITE_VA)};
 static const unsigned int STORE_SEED_SITES[9] = {
     STORE_SEED_1_SITE_VA, STORE_SEED_2_SITE_VA, STORE_SEED_3_SITE_VA, STORE_SEED_4_SITE_VA, STORE_SEED_5_SITE_VA,
     STORE_SEED_6_SITE_VA, STORE_SEED_7_SITE_VA, STORE_SEED_8_SITE_VA, STORE_SEED_9_SITE_VA};
@@ -276,10 +284,7 @@ __declspec(naked) static void stub_store_chem(void) {
 static int build_store(ftfp_site_write *w) {
     int i;
     for (i = 0; i < 9; ++i) {
-        unsigned int rel = OPERATOR_NEW - (STORE_SEED_SITES[i] + 5u);
-        store_seed_stock[i][0] = 0xE8;
-        memcpy(store_seed_stock[i] + 1, &rel, 4);
-        ftfp_site_branch(&w[i], STORE_SEED_SITES[i], 5, store_seed_stock[i], 0xE8, (const void *)stub_store_seed);
+        ftfp_site_branch(&w[i], STORE_SEED_SITES[i], 5, STORE_SEED_STOCK[i], 0xE8, (const void *)stub_store_seed);
     }
     ftfp_site_branch(&w[i++], STORE_TOOL_SITE_VA, 12, STORE_TOOL_STOCK, 0xE9, (const void *)stub_store_tool);
     ftfp_site_branch(&w[i++], STORE_NURSERY_SITE_VA, 12, STORE_NURSERY_STOCK, 0xE9, (const void *)stub_store_nursery);
