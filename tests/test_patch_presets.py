@@ -32,7 +32,7 @@ from tycoon_fix_patcher import patch_settings  # noqa: E402
 # that adds new content to the game (besides the stuff I explicitly mentioned to turn off) stays ON
 # by default." Off: the cheats and anything free.
 DEFAULT_OFF = {"everything_free", "free_upgrades", "add_money", "golden_seahorse_repurchase",
-               "optimize_prices", "unicode_system_font",
+               "optimize_prices", "unicode_system_font", "blue_dead",
                # Sharp Full Screen Picture (4K Filter): off for other players, as in the Virtual Villagers and
                # Virtual Families patchers; Owner's Defaults ticks it (the owner, 2026-12-03).
                "sharp_picture"}

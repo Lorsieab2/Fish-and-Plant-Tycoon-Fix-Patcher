@@ -10866,6 +10866,27 @@
           }
         ]
       }
+    },
+    {
+      "id": "blue_dead",
+      "name": "Dead fish and brown/dead plant parts are colored blue",
+      "summary": "Clearly denotes dead fish and plants with a bright blue overlay.",
+      "description": "In Plant Tycoon a dead branch or leaf, and every part of a dead plant, is drawn from the game's brown (dead) pictures. With this setting those pictures get a bright blue overlay that follows the shape of the sprite, in the greenhouses, the nursery, the selling screens, the pruning zoom and everywhere else they are drawn. Living parts look exactly as before. (The game draws no wilted flower or head differently: a dead plant draws no flowers at all.) Runs as a companion DLL the game loads at start; it changes nothing if the game's code is not the stock code, and saves are unchanged.",
+      "category": "main",
+      "default": false,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/plant_tycoon_blue_dead",
+        "loader_tail": "Blue Dead Plants.dll",
+        "files": [
+          {
+            "path": "Blue Dead Plants.dll",
+            "destination": "Plant Tycoon Fix Patcher DLLs/Blue Dead Plants.dll",
+            "size": 89088,
+            "sha256": "152906D4E438F2CB2A6CB4FC0F0C303F6382D1F4101464A3CFC3C5E86EEAD3DD"
+          }
+        ]
+      }
     }
   ],
   "patches": [

@@ -71000,6 +71000,27 @@
           }
         ]
       }
+    },
+    {
+      "id": "blue_dead",
+      "name": "Dead fish and brown/dead plant parts are colored blue",
+      "summary": "Clearly denotes dead fish and plants with a bright blue overlay.",
+      "description": "In Fish Tycoon a dead fish (a fish at health 0 stays in the tank until you throw it away) is drawn from the game's dead-fish pictures. With this setting those pictures get a bright blue overlay that follows the shape of the sprite, so a dead fish is easy to spot in every tank and everywhere else it is drawn. Living fish look exactly as before. Runs as a companion DLL the game loads at start; it changes nothing if the game's code is not the stock code, and saves are unchanged.",
+      "category": "main",
+      "default": false,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/fish_tycoon_blue_dead",
+        "loader_tail": "Blue Dead Fish.dll",
+        "files": [
+          {
+            "path": "Blue Dead Fish.dll",
+            "destination": "Fish Tycoon Fix Patcher DLLs/Blue Dead Fish.dll",
+            "size": 89088,
+            "sha256": "3C3BAC93838E4FC2DA2F87C4E4C2BFEBE520ADFF2C0C1EA36E39E15FDBA39B69"
+          }
+        ]
+      }
     }
   ],
   "patches": [

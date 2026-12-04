@@ -1,0 +1,4 @@
+LIBRARY "Blue Dead Plants"
+EXPORTS
+    FtfpStartup = _FtfpStartup@0
+    FtfpBlueDeadInstalled = _FtfpBlueDeadInstalled@0

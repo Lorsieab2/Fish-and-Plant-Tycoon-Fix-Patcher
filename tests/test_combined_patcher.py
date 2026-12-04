@@ -157,6 +157,7 @@ class CombinedPatcherTests(unittest.TestCase):
                 "slider_fish_sickness",
                 "slider_fish_hunger",
                 "slider_fish_store_prices",
+                "blue_dead",
             ],
         )
         self.assertEqual(
@@ -166,7 +167,8 @@ class CombinedPatcherTests(unittest.TestCase):
              "everything_free", "extra_greenhouses", "extra_nurseries", "extra_chemical_slots",
              "unicode_ingame_fonts", "translations", "unicode_system_font", "copy_paste_text_boxes",
              "greenhouse_click_deselect", "prune_zoom", "sharp_picture", "slider_plant_sale_prices",
-             "slider_plant_growth_speed", "slider_plant_infestation", "slider_plant_thirst", "slider_plant_store_prices"],
+             "slider_plant_growth_speed", "slider_plant_infestation", "slider_plant_thirst", "slider_plant_store_prices",
+             "blue_dead"],
         )
 
     def test_unknown_chemical_text_is_corrected_in_both_languages(self) -> None:

@@ -128,7 +128,7 @@ class ManifestTests(unittest.TestCase):
                                                                                     "extra_tanks", "extra_supply_slots",
                                                                                     "unicode_ingame_fonts", "translations", "unicode_system_font",
                                                                                     "copy_paste_text_boxes", "snail_curing_stack", "disable_c_cheat",
-                                                                                    "sharp_picture")]
+                                                                                    "sharp_picture", "blue_dead")]
         pins = self.manifest["patched_sha256_by_settings"]
         for count in range(len(others) + 1):
             for combo in itertools.combinations(others, count):
