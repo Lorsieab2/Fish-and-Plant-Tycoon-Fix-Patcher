@@ -21,8 +21,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import plant_patcher  # noqa: E402
 import pin_seed_refresh  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
-VANILLA = (Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games" / "Plant Tycoon"
+VANILLA = (VANILLA_GAMES / "Plant Tycoon"
            / "Plant Tycoon.exe")
 MANIFEST = ROOT / "data" / "plant_manifest.json"
 

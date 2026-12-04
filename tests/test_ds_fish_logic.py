@@ -25,13 +25,14 @@ import os
 from pathlib import Path
 import struct
 import unittest
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 HARNESS_OUTPUT = ROOT / "build" / "ftfp_ds_fish" / "logic.txt"
 LAYOUT = ROOT / "data" / "ds_fish_layout.json"
 GENES = list(range(21)) + list(range(23, 30))
 DS_DUMP = Path(os.environ.get("FISH_TYCOON_DS_DUMP", r"C:\Users\Owner\Downloads\Current Modded LDW Games and Dumps\Game Dumps\Fish Tycoon (USA) - Dump"))
-VANILLA = Path(os.environ.get("FISH_TYCOON_VANILLA", r"C:\Users\Owner\Downloads\Current Modded LDW Games and Dumps\Vanilla Games\Fish Tycoon"))
+VANILLA = Path(os.environ.get("FISH_TYCOON_VANILLA", str(VANILLA_GAMES / "Fish Tycoon")))
 
 
 def ds(gene: int) -> int:

@@ -24,6 +24,7 @@ import pictures_fish as pf  # noqa: E402
 from test_breeding_fish import make_save, make_settings  # noqa: E402
 from test_breeding_guide import tk_root  # noqa: E402
 from test_pictures_fish import fake_game_copy, put_fish  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 DISCOVERED = {(11, 11): 40, (13, 6): 30}
 
@@ -340,7 +341,7 @@ class WindowTests(unittest.TestCase):
                          ["From my save", "Make your own"])
 
 
-PLANT_VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games" / "Plant Tycoon"
+PLANT_VANILLA = VANILLA_GAMES / "Plant Tycoon"
 
 
 @unittest.skipUnless((PLANT_VANILLA / "Images").is_dir(), "needs the vanilla Plant Tycoon's pictures (read only)")

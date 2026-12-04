@@ -34,8 +34,9 @@ import pictures_fish as pf  # noqa: E402
 import pictures_fish_items as fi  # noqa: E402
 import pictures_plant as pp  # noqa: E402
 import pictures_plant_items as pit  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA = VANILLA_GAMES
 FISH = VANILLA / "Fish Tycoon"
 PLANT = VANILLA / "Plant Tycoon"
 

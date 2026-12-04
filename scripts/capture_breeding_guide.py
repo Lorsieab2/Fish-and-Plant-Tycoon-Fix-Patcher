@@ -25,10 +25,11 @@ from PIL import Image  # noqa: E402
 
 import breeding_guide as bg  # noqa: E402
 from test_breeding_guide import make_documents  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 OUT = ROOT / "docs" / "images"
 # Local game copies, only read (the picture tabs draw from their own images; none are shipped).
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA = VANILLA_GAMES
 
 
 class Chain:
