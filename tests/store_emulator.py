@@ -20,12 +20,13 @@ from typing import Callable
 
 from unicorn import UC_ARCH_X86, UC_HOOK_CODE, UC_MODE_32, Uc
 from unicorn import x86_const as X
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 MSVC = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231")
 SDK = Path(r"C:\Program Files (x86)\Windows Kits\10")
 SDK_VERSION = "10.0.26100.0"
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA = VANILLA_GAMES
 
 STACK, STACK_SIZE = 0x0F000000, 0x00100000
 HEAP, HEAP_SIZE = 0x20000000, 0x01000000

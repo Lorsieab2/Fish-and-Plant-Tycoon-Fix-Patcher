@@ -35,6 +35,7 @@ import experimental  # noqa: E402
 import fish_patcher  # noqa: E402
 import pin_everything_free as P  # noqa: E402
 import plant_patcher  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 try:
     import store_emulator as E
@@ -43,7 +44,7 @@ except ImportError:                     # Unicorn is not installed
 
 SETTING = "everything_free"
 TEXT = "Every store item and upgrade is free. Obviously a cheat mod, have fun!"
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA = VANILLA_GAMES
 EXES = {"fish": VANILLA / "Fish Tycoon" / "Fish Tycoon.exe", "plant": VANILLA / "Plant Tycoon" / "Plant Tycoon.exe"}
 PATCHERS = {"fish": fish_patcher, "plant": plant_patcher}
 

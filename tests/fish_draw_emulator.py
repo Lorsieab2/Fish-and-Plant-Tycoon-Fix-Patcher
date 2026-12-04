@@ -17,8 +17,9 @@ from pathlib import Path
 import struct
 
 from store_emulator import Emulator
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games" / "Fish Tycoon"
+VANILLA = VANILLA_GAMES / "Fish Tycoon"
 EXE = VANILLA / "Fish Tycoon.exe"
 SPRITE_TABLE, SPRITE_COUNT, SPRITE_STRIDE = 0x004552F0, 197, 0x24
 

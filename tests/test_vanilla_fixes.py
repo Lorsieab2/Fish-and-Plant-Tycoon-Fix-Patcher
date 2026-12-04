@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 import fish_patcher  # noqa: E402
 import tycoon_fix_patcher as combined  # noqa: E402
 import pin_vanilla_fixes  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 try:
     import store_emulator as E
@@ -27,7 +28,7 @@ try:
 except ImportError:          # Unicorn is not installed
     E = None
 
-VANILLA = (Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games" / "Fish Tycoon"
+VANILLA = (VANILLA_GAMES / "Fish Tycoon"
            / "Fish Tycoon.exe")
 
 SAVE_BODY = 0x1E3C8                     # the state from +8, as a save stores it after its 0x18-byte header

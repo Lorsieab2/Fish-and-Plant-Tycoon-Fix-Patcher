@@ -29,9 +29,10 @@ import breeding_guide as bg  # noqa: E402
 import breeding_pictures as bpx  # noqa: E402
 import breeding_plant as bp  # noqa: E402
 from test_breeding_fish import make_save, make_sidecar  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 VANILLA = Path(os.environ.get("LDW_VANILLA_GAMES", str(
-    Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games")))
+    VANILLA_GAMES)))
 FISH_EXE = Path(os.environ.get("FISH_TYCOON_VANILLA", str(VANILLA / "Fish Tycoon"))) / "Fish Tycoon.exe"
 PLANT_EXE = VANILLA / "Plant Tycoon" / "Plant Tycoon.exe"
 

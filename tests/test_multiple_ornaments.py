@@ -29,6 +29,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 import ds_fish_loader  # noqa: E402
 import fish_patcher  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 try:
     import store_emulator as E
@@ -42,7 +43,7 @@ SETTING = "multiple_ornaments"
 MSVC = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231")
 SDK = Path(r"C:\Program Files (x86)\Windows Kits\10")
 SDK_VERSION = "10.0.26100.0"
-VANILLA_EXE = (Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA_EXE = (VANILLA_GAMES
                / "Fish Tycoon" / "Fish Tycoon.exe")
 
 ORN_BASE, ORN_STRIDE, TANK_STRIDE = 0x5208, 0x2C, 0x51EC

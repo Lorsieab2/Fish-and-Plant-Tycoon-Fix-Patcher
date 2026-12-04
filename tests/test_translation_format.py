@@ -15,8 +15,9 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import translation_format as tf  # noqa: E402
 import translation_strings as ts  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA = VANILLA_GAMES
 EXES = {"fish": VANILLA / "Fish Tycoon" / "Fish Tycoon.exe", "plant": VANILLA / "Plant Tycoon" / "Plant Tycoon.exe"}
 
 ENTRIES = [

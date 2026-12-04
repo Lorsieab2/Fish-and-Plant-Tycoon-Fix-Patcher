@@ -12,8 +12,9 @@ from __future__ import annotations
 
 from pathlib import Path
 import struct
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games" / "Plant Tycoon"
+VANILLA = VANILLA_GAMES / "Plant Tycoon"
 DLL = VANILLA / "libjpeg-9.dll"
 
 STACK, STACK_SIZE = 0x0F000000, 0x00100000

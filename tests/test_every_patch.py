@@ -67,6 +67,7 @@ import fish_patcher  # noqa: E402
 import plant_patcher  # noqa: E402
 import translation_strings  # noqa: E402
 import tycoon_fix_patcher as combined  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 try:
     from capstone import CS_ARCH_X86, CS_MODE_32, Cs
@@ -76,7 +77,7 @@ try:
 except ImportError:          # Unicorn or Capstone is not installed
     E = None
 
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA = VANILLA_GAMES
 VANILLA_DIRS = {"fish": VANILLA / "Fish Tycoon", "plant": VANILLA / "Plant Tycoon"}
 PATCHERS = {"fish": fish_patcher, "plant": plant_patcher}
 PROFILES = {"fish": ds_fish_loader.fish_profile, "plant": ds_fish_loader.plant_profile}

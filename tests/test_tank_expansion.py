@@ -17,9 +17,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import fish_patcher  # noqa: E402
 import tycoon_fix_patcher as combined  # noqa: E402
 import pin_tank_expansion  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 SETTING = "bigger_tanks"
-VANILLA = (Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games" / "Fish Tycoon"
+VANILLA = (VANILLA_GAMES / "Fish Tycoon"
            / "Fish Tycoon.exe")
 
 # Every patched instruction, stock -> 30 fish (capstone text at the site's VA).

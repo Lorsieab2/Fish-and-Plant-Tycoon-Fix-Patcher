@@ -27,8 +27,10 @@ import unicodedata
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA = VANILLA_GAMES
 GAME_FOLDERS = {"fish": "Fish Tycoon", "plant": "Plant Tycoon"}
 STYLE_HEADERS = {"fish": ROOT / "native" / "ftfp_fish_unicode" / "unicode_styles.h",
                  "plant": ROOT / "native" / "ftfp_plant_unicode" / "unicode_styles.h"}

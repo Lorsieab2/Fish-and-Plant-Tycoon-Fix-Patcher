@@ -14,13 +14,14 @@ sys.path.insert(0, str(ROOT / "tests"))
 from picture_image import Image  # noqa: E402
 import text_maker as tm  # noqa: E402
 import text_raster  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 try:
     import font_draw_emulator as fde
 except ImportError:          # no Unicorn
     fde = None
 
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA = VANILLA_GAMES
 
 # Text each font really has (paddington lacks % * + < = > [ \ ] ^ _ { | } ~ and draws a box).
 SAMPLES = {
