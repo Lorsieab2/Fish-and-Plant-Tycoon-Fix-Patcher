@@ -261,10 +261,11 @@ HEALTH = (
             "If the fish is sick or its food is below 5, a positive total becomes 0; if it is sick, "
             "-1 more.",
         ),
-        patched=(("blue_dead", "a dead fish is drawn blue: the game's dead-fish pictures (the dead baby and teen "
-                  "sheet, the dead adult sheet, the DS fish's dead sheet) get a bright blue overlay as they load, "
-                  "following the shape of each sprite, wherever the fish is drawn. Living fish are drawn as "
-                  "before; saves and the fish's data are unchanged."),),
+        patched=(("blue_dead", "a dead fish is drawn pure blue: the game's dead-fish pictures (the dead baby and "
+                  "teen sheet, the dead adult sheet, the DS fish's dead sheet) have every visible pixel set to "
+                  "exactly RGB(0,0,255) as they load (alpha kept, so the shape stays), wherever the fish is "
+                  "drawn. Living fish are drawn as before; saves and the fish's data are unchanged."),
+                 ("red_dead", "the same, in pure red RGB(255,0,0) (the two settings exclude each other)."),),
     ),
     Fact(
         f"Common genes are {genes_named((0, 4, 8, 12, 16, 20))}; half-rare genes are "

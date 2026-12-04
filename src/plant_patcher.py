@@ -625,6 +625,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
         # Sharp Full Screen Picture (4K Filter): black bars or stretch (its Settings window)
         report["companion_files"] += fish_patcher.install_sharp_picture_ini(
             manifest, enabled, staging, getattr(args, "sharp_picture_fit", None))
+        report["companion_files"] += fish_patcher.install_dead_colour_ini(manifest, enabled, staging)
         report["companion_files"] += difficulty_sliders.install_ini("plant", manifest, enabled, staging,
                                                                     getattr(args, "sliders", None))
         report["backup_dir"] = str(long_paths.plain(backup_dir))

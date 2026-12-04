@@ -76,7 +76,7 @@ PRESET_TITLES = {key: text for text, key in PRESET_BUTTONS}
 # Money are therefore ticked by it. The owner (2026-11-01): "For Owner's Defaults,
 # I'd like to have the ingame fonts toggled on." So Render Unicode with In-Game
 # Fonts is on and Use Unicode Font (which excludes it) stays off.
-OWNERS_DEFAULTS_OFF = frozenset({"everything_free", "unicode_system_font"})
+OWNERS_DEFAULTS_OFF = frozenset({"everything_free", "unicode_system_font", "red_dead"})
 # The owner (2026-11-01): "anything that sets prices to 0 is DEFAULT OFF".
 # Every setting that makes a price $0; tests pin them off by default and out
 # of Default Patches.
@@ -252,12 +252,13 @@ def preferred_order(game_id: str, ids) -> list[str]:
     """`ids` in the order to tick them so that, of two that exclude each other, the default one
     (the one a fresh install has on) is ticked last and so stays on."""
     settings = patch_settings(game_id)
-    return sorted(ids, key=lambda sid: (bool(settings.get(sid, {}).get("default", False)), sid))
+    return sorted(ids, key=lambda sid: (bool(settings.get(sid, {}).get("default", False)), sid == "blue_dead", sid))
 
 
 def resolve_conflicts(game_id: str, ids) -> set[str]:
     """`ids` with at most one of each set of settings that exclude each other: the default one
-    is kept (Select All Patches ticks "Render Unicode with In-Game Fonts", not "Use Unicode Font")."""
+    is kept (Select All Patches ticks "Render Unicode with In-Game Fonts", not "Use Unicode Font", and the
+    blue dead colour, not the red)."""
     chosen: set[str] = set()
     clash = conflicts(game_id)
     for sid in reversed(preferred_order(game_id, ids)):

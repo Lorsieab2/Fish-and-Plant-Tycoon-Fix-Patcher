@@ -5,9 +5,10 @@
    Plant Tycoon's <foliage>_dead.png (every part of a dead plant and every dead branch is drawn from
    one). Nothing else is drawn from them. When the game has loaded such a sheet and turned it into
    its drawing format, the loader's last step (hooked by each game's DLL) hands the surface here
-   and its pixels get a bright blue overlay: each colour moves two thirds of the way to blue, the
-   pixel's alpha is left as it is, so the overlay follows the sprite's own shape and shading, and a
-   pixel with no alpha stays as it was. Every draw of the sheet -- tanks, greenhouses, the nursery,
+   and its pixels get a bright overlay: every pixel with any alpha becomes exactly the chosen colour,
+   pure blue RGB(0,0,255) or pure red RGB(255,0,0) (the patcher's "Dead Colour.ini" beside the DLL
+   says which; missing or unreadable means blue), the pixel's alpha is left as it is, so the overlay
+   follows the sprite's own shape, and a pixel with no alpha stays as it was. Every draw of the sheet -- tanks, greenhouses, the nursery,
    the selling screens, the pruning zoom -- then shows it blue; living fish and parts are other
    sheets and are never touched. */
 #ifndef FTFP_BLUE_DEAD_H
@@ -15,10 +16,8 @@
 
 #include <string.h>
 
-#define FTFP_BLUE_R 0u
-#define FTFP_BLUE_G 110u
-#define FTFP_BLUE_B 255u
-#define FTFP_BLUE_WEIGHT 170u        /* of 256 */
+#define FTFP_DEAD_BLUE 0x0000FFu     /* 0xRRGGBB */
+#define FTFP_DEAD_RED 0xFF0000u
 
 /* The name ends with the suffix, whatever the case. */
 static int ftfp_name_ends(const char *name, const char *suffix) {
@@ -40,13 +39,13 @@ static int ftfp_mask_shift(unsigned int mask) {      /* the shift of an 8-bit ch
     return mask == 0xFFu ? shift : -1;
 }
 
-/* One colour channel: two thirds of the way to the blue. */
-static unsigned int ftfp_blue_mix(unsigned int c, unsigned int blue) {
-    return (c * (256u - FTFP_BLUE_WEIGHT) + blue * FTFP_BLUE_WEIGHT + 128u) >> 8;
+/* The colour named by the ini's text: "red" (any case) is red, anything else blue. */
+static unsigned int ftfp_dead_colour(const char *text) {
+    return text != NULL && ftfp_name_ends(text, "red") ? FTFP_DEAD_RED : FTFP_DEAD_BLUE;
 }
 
-/* Tint a 32-bit surface's pixels in place; anything else is left alone. */
-static void ftfp_blue_pixels(unsigned char *pixels, int width, int height, int pitch,
+/* Paint a 32-bit surface's visible pixels in place with `colour` (0xRRGGBB); anything else is left alone. */
+static void ftfp_dead_pixels(unsigned char *pixels, int width, int height, int pitch, unsigned int colour,
                              unsigned int rmask, unsigned int gmask, unsigned int bmask, unsigned int amask) {
     int rs = ftfp_mask_shift(rmask), gs = ftfp_mask_shift(gmask), bs = ftfp_mask_shift(bmask);
     int as = ftfp_mask_shift(amask), x, y;
@@ -58,10 +57,8 @@ static void ftfp_blue_pixels(unsigned char *pixels, int width, int height, int p
         for (x = 0; x < width; ++x) {
             unsigned int p = row[x];
             if (((p & amask) >> as) == 0) continue;
-            p = (p & amask)
-                | (ftfp_blue_mix((p & rmask) >> rs, FTFP_BLUE_R) << rs)
-                | (ftfp_blue_mix((p & gmask) >> gs, FTFP_BLUE_G) << gs)
-                | (ftfp_blue_mix((p & bmask) >> bs, FTFP_BLUE_B) << bs);
+            p = (p & amask) | (((colour >> 16) & 255u) << rs) | (((colour >> 8) & 255u) << gs)
+                | ((colour & 255u) << bs);
             row[x] = p;
         }
     }

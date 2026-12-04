@@ -2,7 +2,8 @@
 
 Each DLL hooks one call in its game's image loader (the conversion of a loaded sheet to the drawing
 format) and gives the surfaces of the dead sheets -- Fish Tycoon's *dead_Grid.png, Plant Tycoon's
-*_dead.png -- a bright blue overlay (native/common/blue_dead.h). Run in Unicorn on the vanilla
+*_dead.png -- a pure blue (0,0,255) or pure red (255,0,0) overlay, alpha kept, as "Dead Colour.ini" beside
+the DLL says (native/common/blue_dead.h). Run in Unicorn on the vanilla
 executables: the loader's real last steps run with the DLL's hook in place, on real pixels of the
 vanilla art, and the game's own fish draw (tests/fish_draw_emulator.py) shows a dead fish is drawn from
 a dead sheet and a live one never. Skipped without Unicorn, the pinned MSVC toolset or the vanilla games.
@@ -35,7 +36,9 @@ import picture_image as pi  # noqa: E402
 from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 SETTING = "blue_dead"
+RED = "red_dead"
 NAME = "Dead fish and brown/dead plant parts are colored blue"
+RED_NAME = "Dead fish and brown/dead plant parts are colored red"
 GAMES = {
     "fish": dict(
         exe=VANILLA_GAMES / "Fish Tycoon" / "Fish Tycoon.exe", project="ftfp_blue_dead_fish",
@@ -55,17 +58,12 @@ GAMES = {
 ALLOC_FORMAT, FREE_FORMAT = 0x44E726, 0x44E720            # Plant's loader, around the conversion
 
 
-def mix(c: int, blue: int) -> int:
-    """native/common/blue_dead.h: two thirds of the way to the blue (170 of 256)."""
-    return (c * 86 + blue * 170 + 128) >> 8
-
-
-def tint_rgba(data: bytes) -> bytes:
-    """The overlay on straight RGBA pixels: a pixel with alpha 0 stays, the rest move to blue."""
+def tint_rgba(data: bytes, colour: tuple[int, int, int] = (0, 0, 255)) -> bytes:
+    """The overlay on straight RGBA pixels: a pixel with alpha 0 stays, the rest become exactly `colour`."""
     out = bytearray(data)
     for i in range(0, len(out), 4):
         if out[i + 3]:
-            out[i], out[i + 1], out[i + 2] = mix(out[i], 0), mix(out[i + 1], 110), mix(out[i + 2], 255)
+            out[i], out[i + 1], out[i + 2] = colour
     return bytes(out)
 
 
@@ -96,28 +94,76 @@ def vanilla_sheet(game: str, name: str, rows: int = 40) -> pi.Image | None:
 
 
 class SettingTests(unittest.TestCase):
-    def test_the_setting_is_an_off_by_default_loader_tail_in_each_game(self) -> None:
+    def test_the_two_settings_are_off_by_default_loader_tails_that_exclude_each_other(self) -> None:
         import fish_patcher
         import tycoon_fix_patcher_gui as gui
         for game, g in GAMES.items():
+            m = manifest(game)
+            for sid, name, colour, other in ((SETTING, NAME, "blue", RED), (RED, RED_NAME, "red", SETTING)):
+                with self.subTest(game=game, setting=sid):
+                    setting = next(s for s in m["settings"] if s["id"] == sid)
+                    self.assertEqual(setting["name"], name)
+                    self.assertEqual(setting["summary"],
+                                     f"Clearly denotes dead fish and plants with a bright {colour} overlay.")
+                    self.assertFalse(setting["default"])
+                    self.assertEqual(setting["conflicts_settings"], [other])
+                    self.assertEqual(setting["companion"]["loader_tail"], g["name"])
+                    entry = setting["companion"]["files"][0]
+                    data = g["dll"].read_bytes()
+                    self.assertEqual(entry["size"], len(data))
+                    self.assertEqual(entry["sha256"], hashlib.sha256(data).hexdigest().upper())
+                    self.assertIn(sid, fish_patcher.loader_tail_dlls(m, {sid}))
+                    self.assertNotIn(sid, fish_patcher.pin_settings(m, {sid, "fix_vanilla_bugs"}))
+            self.assertEqual(gui.conflicts(game)[SETTING], {RED})
+
+    def test_presets(self) -> None:
+        import tycoon_fix_patcher_gui as gui
+        self.assertIn(RED, gui.OWNERS_DEFAULTS_OFF)
+        self.assertNotIn(SETTING, gui.OWNERS_DEFAULTS_OFF)
+        for game in GAMES:
             with self.subTest(game=game):
-                m = manifest(game)
-                setting = next(s for s in m["settings"] if s["id"] == SETTING)
-                self.assertEqual(setting["name"], NAME)
-                self.assertEqual(setting["summary"], "Clearly denotes dead fish and plants with a bright blue overlay.")
-                self.assertFalse(setting["default"])
-                self.assertEqual(setting["companion"]["loader_tail"], g["name"])
-                entry = setting["companion"]["files"][0]
-                data = g["dll"].read_bytes()
-                self.assertEqual(entry["size"], len(data))
-                self.assertEqual(entry["sha256"], hashlib.sha256(data).hexdigest().upper())
-                self.assertIn(SETTING, fish_patcher.loader_tail_dlls(m, {SETTING}))
-                self.assertNotIn(SETTING, fish_patcher.pin_settings(m, {SETTING, "fix_vanilla_bugs"}))
-                self.assertNotIn(SETTING, gui.preset_selection("default_patches", game))
-                self.assertIn(SETTING, gui.preset_selection("select_all", game))
-                # Owner's Defaults ticks everything but OWNERS_DEFAULTS_OFF, which is left as it was
-                self.assertNotIn(SETTING, gui.OWNERS_DEFAULTS_OFF)
-                self.assertIn(SETTING, gui.preset_selection("owners_defaults", game))
+                default = gui.preset_selection("default_patches", game)
+                self.assertTrue(SETTING not in default and RED not in default)
+                owner = gui.preset_selection("owners_defaults", game)
+                self.assertIn(SETTING, owner)
+                self.assertNotIn(RED, owner)
+                everything = gui.preset_selection("select_all", game)
+                self.assertIn(SETTING, everything)
+                self.assertNotIn(RED, everything)
+                self.assertTrue(SETTING not in gui.preset_selection("deselect_all", game))
+
+    def test_asking_for_both_is_refused_and_one_turns_the_other_off(self) -> None:
+        import argparse
+        import fish_patcher
+        for game in GAMES:
+            m = manifest(game)
+            with self.subTest(game=game):
+                with self.assertRaises(fish_patcher.PatchError):
+                    fish_patcher.check_setting_requirements(m, {SETTING, RED})
+                fish_patcher.check_setting_requirements(m, {RED})
+                both = argparse.Namespace(enable=[SETTING, RED], disable=[], disable_all=True)
+                with self.assertRaises(fish_patcher.PatchError):
+                    fish_patcher.enabled_settings(m, both)
+                for ask, other in ((RED, SETTING), (SETTING, RED)):
+                    one = argparse.Namespace(enable=[ask], disable=[], disable_all=False)
+                    got = fish_patcher.enabled_settings(m, one)
+                    self.assertIn(ask, got)
+                    self.assertNotIn(other, got)
+
+    def test_the_ini_is_written_per_choice(self) -> None:
+        import fish_patcher
+        for game, g in GAMES.items():
+            m = manifest(game)
+            folder = f"{'Fish' if game == 'fish' else 'Plant'} Tycoon Fix Patcher DLLs"
+            for enabled, want in (({SETTING}, "blue"), ({RED}, "red")):
+                with self.subTest(game=game, want=want), tempfile.TemporaryDirectory() as tmp:
+                    done = fish_patcher.install_dead_colour_ini(m, enabled, Path(tmp))
+                    path = Path(tmp) / folder / "Dead Colour.ini"
+                    self.assertEqual(len(done), 1)
+                    self.assertIn(f"Colour={want}\r\n", path.read_bytes().decode("ascii"))
+            with tempfile.TemporaryDirectory() as tmp:
+                self.assertEqual(fish_patcher.install_dead_colour_ini(m, {"fix_vanilla_bugs"}, Path(tmp)), [])
+                self.assertEqual(list(Path(tmp).iterdir()), [])
 
     def test_the_release_includes_the_dlls(self) -> None:
         files = build_release.bundled_asset_files()
@@ -140,7 +186,7 @@ class Harness:
         self.exe = self.g["exe"]
         self.dll, self.symbols = E.build_with_map(self.g["project"], self.g["dll"], tmp)
 
-    def emulator(self, stock: bytes | None = None):
+    def emulator(self, stock: bytes | None = None, ini: str | None = "blue"):
         emu = E.Emulator(self.exe, self.dll, self.symbols)
         emu.uc.mem_map(0, 0x1000)             # fs:[0] for __try's SEH frame
         emu.protects, emu.logs = [], []
@@ -163,9 +209,18 @@ class Harness:
         emu.hook_import("FlushInstructionCache", lambda e: 1, 12)
         emu.hook_import("GetCurrentProcess", lambda e: 0xFFFFFFFF, 0)
         emu.hook_import("GetModuleFileNameW", module_name, 12)
+        emu.ini_value = "blue"                 # what "Dead Colour.ini" says (None: missing, the default is returned)
+
+        def profile_string(e) -> int:
+            text = emu.ini_value if emu.ini_value is not None else "blue"
+            e.uc.mem_write(e.arg(3), text.encode("utf-16-le") + b"\0\0")
+            return len(text)
+
+        emu.hook_import("GetPrivateProfileStringW", profile_string, 24)
         emu.hook_import("CreateFileW", lambda e: 5, 28)
         emu.hook_import("WriteFile", write_file, 20)
         emu.hook_import("CloseHandle", lambda e: 1, 4)
+        emu.ini_value = ini
         if stock is not None:
             emu.uc.mem_write(self.g["site"], stock)
         return emu
@@ -281,6 +336,10 @@ class LoaderTests:
                 pixels, converted, freed = h.load(emu, name, bytes(image.data), image.width, image.height)
                 want = argb(tint_rgba(bytes(image.data)))
                 self.assertEqual(pixels, want)
+                emu = h.emulator(ini="red")
+                self.assertEqual(h.install(emu), 1)
+                red, _c, _f = h.load(emu, name, bytes(image.data), image.width, image.height)
+                self.assertEqual(red, argb(tint_rgba(bytes(image.data), (255, 0, 0))))
                 # alpha follows the sprite: every pixel's alpha is the sheet's own, transparent ones untouched
                 stock = argb(bytes(image.data))
                 self.assertTrue(any(p != s for p, s in zip(pixels, stock)))
@@ -292,23 +351,20 @@ class LoaderTests:
                 self.assertEqual(emu.read32(h.test_owner), converted)
                 self.assertEqual(len(freed), 1)
 
-    def test_a_pixel_is_blue_and_keeps_some_of_its_colour(self) -> None:
-        """A brown leaf pixel and a grey fish pixel, opaque: bright blue, still shaded by the original."""
+    def test_a_pixel_is_exactly_the_colour_and_keeps_its_alpha(self) -> None:
+        """A brown leaf pixel and a grey fish pixel: exactly (0,0,255), or (255,0,0) for red; alpha kept."""
         h = self.harness
-        emu = h.emulator()
-        self.assertEqual(h.install(emu), 1)
         rgba = bytes([120, 80, 40, 255, 140, 140, 140, 255, 10, 20, 30, 0, 200, 200, 200, 128])
         name = self.g["dead"][0]
-        pixels, _c, _f = h.load(emu, name, rgba, 4, 1)
-        self.assertEqual(pixels, argb(tint_rgba(rgba)))
-        px = [struct.unpack_from("<I", pixels, 4 * i)[0] for i in range(4)]
-        for p in (px[0], px[1], px[3]):
-            r, g, b = (p >> 16) & 255, (p >> 8) & 255, p & 255
-            self.assertGreater(b, 150)
-            self.assertGreater(b, g + 40)
-            self.assertGreater(g, r)
-        self.assertEqual(px[3] >> 24, 128)
-        self.assertEqual(px[2], struct.unpack_from("<I", argb(rgba), 8)[0], "alpha 0 stays as it was")
+        for ini, colour in (("blue", 0x0000FF), (None, 0x0000FF), ("nonsense", 0x0000FF), ("red", 0xFF0000)):
+            with self.subTest(ini=ini):
+                emu = h.emulator(ini=ini)
+                self.assertEqual(h.install(emu), 1)
+                pixels, _c, _f = h.load(emu, name, rgba, 4, 1)
+                px = [struct.unpack_from("<I", pixels, 4 * i)[0] for i in range(4)]
+                self.assertEqual([px[0], px[1], px[3]], [0xFF000000 | colour, 0xFF000000 | colour,
+                                                         0x80000000 | colour])
+                self.assertEqual(px[2], struct.unpack_from("<I", argb(rgba), 8)[0], "alpha 0 stays as it was")
 
     def test_other_sheets_are_byte_identical_to_stock(self) -> None:
         h = self.harness

@@ -1,6 +1,6 @@
 /* Blue Dead (Plant Tycoon) -- "Dead fish and brown/dead plant parts are colored blue" (Plant Tycoon).
 
-   A brown or dead plant part (a dead branch or leaf, and every part of a dead plant) is drawn from the foliage's <name>_dead.png sheet (0x42CFE0 picks it); this DLL gives those sheets a bright blue overlay as they load. The game draws no wilted flower or head differently: flowers are only drawn while alive, and a dead plant draws none (the sheets are loaded once, on first use, and kept: native/common/blue_dead.h).
+   A brown or dead plant part (a dead branch or leaf, and every part of a dead plant) is drawn from the foliage's <name>_dead.png sheet (0x42CFE0 picks it); this DLL gives those sheets a bright overlay, pure blue or pure red (beside the DLL, "Dead Colour.ini", Colour=blue or Colour=red; blue when missing) as they load. The game draws no wilted flower or head differently: flowers are only drawn while alive, and a dead plant draws none (the sheets are loaded once, on first use, and kept: native/common/blue_dead.h).
 
    THE HOOK.  One checked site, all or nothing (../ftfp_ds_fish/install_sites.h): the loader (0x40A4D0)'s conversion of the loaded image to ARGB8888, the call of SDL_ConvertSurface (0x44E744, 5 bytes at 0x40A6E0, stock E8 5F 40 04 00).
    A call of the hook replaces it. The hook calls the game's own conversion first (the surface it gives
@@ -25,13 +25,14 @@ extern IMAGE_DOS_HEADER __ImageBase;
 
 static const unsigned char STOCK[5] = {0xE8, 0x5F, 0x40, 0x04, 0x00};
 static int installed = 0;
+static unsigned int dead_colour = FTFP_DEAD_BLUE;     /* "Dead Colour.ini" beside the DLL: Colour=red, else blue */
 
 /* SDL 2's surface: flags, format, w, h, pitch, pixels; its format's masks at +0x0C..+0x18. */
 static void tint_surface(void *surface) {
     unsigned char *s = (unsigned char *)surface;
     unsigned char *f = *(unsigned char **)(s + 4);
     if (f == NULL || f[8] != 32 || (*(unsigned int *)s & 0x2u) != 0) return;        /* 32 bits, not RLE-encoded */
-    ftfp_blue_pixels(*(unsigned char **)(s + 0x14), *(int *)(s + 8), *(int *)(s + 12), *(int *)(s + 0x10),
+    ftfp_dead_pixels(*(unsigned char **)(s + 0x14), *(int *)(s + 8), *(int *)(s + 12), *(int *)(s + 0x10), dead_colour,
                      *(unsigned int *)(f + 0x0C), *(unsigned int *)(f + 0x10), *(unsigned int *)(f + 0x14),
                      *(unsigned int *)(f + 0x18));
 }
@@ -75,6 +76,24 @@ static void write_install_log(void) {
     CloseHandle(file);
 }
 
+static void read_colour(void) {
+    wchar_t path[1024];
+    wchar_t value[16];
+    char text[16];
+    DWORD n = GetModuleFileNameW((HMODULE)&__ImageBase, path, 1024);
+    wchar_t *slash;
+    int i;
+    if (n == 0 || n >= 1024 || (slash = wcsrchr(path, L'\\')) == NULL) return;
+    slash[1] = L'\0';
+    if (wcslen(path) + 32 >= 1024) return;
+    wcscat_s(path, 1024, L"Dead Colour.ini");
+    value[0] = L'\0';
+    GetPrivateProfileStringW(L"Dead Colour", L"Colour", L"blue", value, 16, path);
+    for (i = 0; i < 15 && value[i]; ++i) text[i] = value[i] < 128 ? (char)value[i] : '?';
+    text[i] = 0;
+    dead_colour = ftfp_dead_colour(text);
+}
+
 /* Called once by the executable's startup loader, before WinMain. */
 int __stdcall FtfpStartup(void) {
     ftfp_site_write w;
@@ -86,6 +105,7 @@ int __stdcall FtfpStartup(void) {
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         installed = 0;
     }
+    read_colour();
     write_install_log();
     return installed;
 }

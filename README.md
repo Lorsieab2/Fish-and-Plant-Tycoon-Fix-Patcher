@@ -54,13 +54,15 @@ never needs the internet.
   before. It runs as a companion DLL the game loads at start
   (`Fish Tycoon Fix Patcher DLLs\No C Cheat.dll`), which changes one byte
   only if the game's code is the stock code: `native/ftfp_no_c_cheat/ftfp_no_c_cheat.c`.
-- Dead fish and brown/dead plant parts are colored blue (off by default; Select
-  All and Owner's Defaults tick it). "Clearly denotes dead fish and plants with
-  a bright blue overlay." A dead fish is drawn from the game's dead-fish
-  pictures; with this setting those pictures get a bright blue overlay as the
-  game loads them, following each sprite's own shape and shading, so a dead
-  fish is blue in every tank and everywhere else it is drawn. Living fish look
-  as before. It runs as a companion DLL (`Fish Tycoon Fix Patcher DLLs\Blue Dead
+- Dead fish and brown/dead plant parts are colored blue, and colored red (both
+  off by default; they exclude each other; Owner's Defaults ticks blue, Select
+  All ticks blue only). "Clearly denotes dead fish and plants with a bright
+  blue (or red) overlay." A dead fish is drawn from the game's dead-fish
+  pictures; with this setting every visible pixel of those pictures is set to
+  exactly RGB(0,0,255) (red: RGB(255,0,0)) as the game loads them, keeping each
+  sprite's alpha, so a dead fish is that colour in every tank and everywhere
+  else it is drawn. Living fish look as before. The patcher writes the colour
+  into `Dead Colour.ini` beside the DLL (missing means blue). It runs as a companion DLL (`Fish Tycoon Fix Patcher DLLs\Blue Dead
   Fish.dll`) that replaces one call in the game's image loader, only if the
   game's code there is the stock code: `native/ftfp_blue_dead_fish/ftfp_blue_dead_fish.c`.
 - Universal supply slots 2-4 for the eight supported medicine, chemical, and
@@ -897,7 +899,7 @@ never needs the internet.
   a bright blue overlay." A dead branch or leaf, and every part of a dead plant,
   is drawn from the foliage's brown picture; with this setting those pictures
   get a bright blue overlay as the game loads them, following each sprite's
-  own shape and shading, in the greenhouses, the nursery, the selling screens
+  own shape (pure blue or pure red, per the setting), in the greenhouses, the nursery, the selling screens
   and the pruning zoom. Living parts look as before and plants and saves are
   unchanged. The game draws no wilted flower or head differently (a dead plant
   draws no flowers), so there is nothing else to colour. It runs as a companion

@@ -607,6 +607,32 @@ def install_sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], stagi
     return [{"setting": SHARP_PICTURE_SETTING, "path": destination, "action": "replaced" if replaced else "added"}]
 
 
+DEAD_COLOUR_SETTINGS = {"blue_dead": "blue", "red_dead": "red"}
+DEAD_COLOUR_INI = "Dead Colour.ini"
+
+
+def install_dead_colour_ini(manifest: dict[str, Any], enabled: set[str], staging: Path) -> list[dict[str, Any]]:
+    """Write "Dead Colour.ini" ("Colour=blue" or "Colour=red") beside the Blue Dead DLL for whichever of the two
+    dead-colour settings is on; the DLL reads it (missing or unreadable means blue)."""
+    chosen = next((c for sid, c in DEAD_COLOUR_SETTINGS.items() if sid in enabled), None)
+    if chosen is None:
+        return []
+    settings = manifest_settings(manifest)
+    dll = next((f for sid in DEAD_COLOUR_SETTINGS if sid in settings
+                for f in (settings[sid].get("companion") or {}).get("files", [])), None)
+    if dll is None:
+        return []
+    destination = f"{Path(str(dll['destination'])).parent.as_posix()}/{DEAD_COLOUR_INI}"
+    target = staging / Path(destination)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    replaced = target.exists()
+    newline = chr(13) + chr(10)
+    text = f"; Written by the patcher: the colour of dead fish and plants (blue or red).{newline}"            f"[Dead Colour]{newline}Colour={chosen}{newline}"
+    target.write_bytes(text.encode("ascii"))
+    return [{"setting": "blue_dead" if chosen == "blue" else "red_dead", "path": destination,
+             "action": "replaced" if replaced else "added"}]
+
+
 def install_companion_files(plan: list[dict[str, Any]], staging: Path) -> list[dict[str, Any]]:
     """Copy each planned companion file into the staged output, read back."""
     summary: list[dict[str, Any]] = []
@@ -852,6 +878,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
             translations.write_choice_into(staging, "fish")
         report["companion_files"] += install_unicode_ini(manifest, enabled, staging, getattr(args, "unicode_font", None),
                                                          getattr(args, "unicode_font_file", None))
+        report["companion_files"] += install_dead_colour_ini(manifest, enabled, staging)
         report["companion_files"] += difficulty_sliders.install_ini("fish", manifest, enabled, staging,
                                                                     getattr(args, "sliders", None))
         report["backup_dir"] = str(long_paths.plain(backup_dir))

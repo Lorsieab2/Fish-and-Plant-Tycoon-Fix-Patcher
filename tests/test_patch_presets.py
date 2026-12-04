@@ -32,7 +32,7 @@ from tycoon_fix_patcher import patch_settings  # noqa: E402
 # that adds new content to the game (besides the stuff I explicitly mentioned to turn off) stays ON
 # by default." Off: the cheats and anything free.
 DEFAULT_OFF = {"everything_free", "free_upgrades", "add_money", "golden_seahorse_repurchase",
-               "optimize_prices", "unicode_system_font", "blue_dead",
+               "optimize_prices", "unicode_system_font", "blue_dead", "red_dead",
                # Sharp Full Screen Picture (4K Filter): off for other players, as in the Virtual Villagers and
                # Virtual Families patchers; Owner's Defaults ticks it (the owner, 2026-12-03).
                "sharp_picture"}
@@ -57,10 +57,11 @@ DEFAULTS = {
 }
 EVERY = {game: set(patch_settings(game)) for game in ("fish", "plant")}
 EXPECTED = {
-    # of the two Unicode settings (they exclude each other) Select All keeps the default one
-    "select_all": {game: EVERY[game] - {"everything_free", "unicode_system_font"} for game in EVERY},
+    # of the two Unicode settings (they exclude each other) Select All keeps the default one, and of the two
+    # dead-colour settings it keeps blue
+    "select_all": {game: EVERY[game] - {"everything_free", "unicode_system_font", "red_dead"} for game in EVERY},
     "default_patches": DEFAULTS,
-    "owners_defaults": {game: EVERY[game] - {"everything_free", "unicode_system_font"} for game in EVERY},
+    "owners_defaults": {game: EVERY[game] - {"everything_free", "unicode_system_font", "red_dead"} for game in EVERY},
     "deselect_all": {game: set() for game in EVERY},
 }
 
@@ -104,7 +105,7 @@ class PresetSetTests(unittest.TestCase):
             chosen = gui.preset_selection("owners_defaults", game)
             self.assertNotIn("everything_free", chosen)
             self.assertTrue({"free_upgrades", "add_money", "time_warp"} <= chosen, game)
-        self.assertEqual(gui.OWNERS_DEFAULTS_OFF, {"everything_free", "unicode_system_font"})
+        self.assertEqual(gui.OWNERS_DEFAULTS_OFF, {"everything_free", "unicode_system_font", "red_dead"})
 
     def test_sharp_picture_is_off_by_default_and_on_in_owners_defaults(self) -> None:
         for game in EVERY:
@@ -399,6 +400,7 @@ class ConflictTests(unittest.TestCase):
         fish_patcher.check_setting_requirements(manifest, {"pair_other"})
         self.assertEqual(fish_patcher.conflicting_settings(manifest),
                          {"pair_default": {"pair_other"}, "pair_other": {"pair_default"},
+                          "blue_dead": {"red_dead"}, "red_dead": {"blue_dead"},
                           "unicode_ingame_fonts": {"unicode_system_font"},
                           "unicode_system_font": {"unicode_ingame_fonts"}})
 
