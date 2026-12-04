@@ -10165,8 +10165,8 @@
           {
             "path": "Store Upgrades and Items.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Store Upgrades and Items.dll",
-            "size": 170496,
-            "sha256": "DDFD5D80B176CFB5AAFBCDCE3A505B2C0DAFB2515242C94D02DD620DE28BD6C3"
+            "size": 172032,
+            "sha256": "0013684F7B1159DC80B49BD36979E0533359E933D19B10FB480D16729E14C989"
           },
           {
             "path": "Extra Seed Boxes.dll",
@@ -10758,6 +10758,111 @@
             "destination": "Plant Tycoon Fix Patcher DLLs/Sharp Picture.dll",
             "size": 107008,
             "sha256": "CE5F5920BD204E4D18EAC71597411EDECA0E8A7BDB5E9745CD26E1A9A4B8BD84"
+          }
+        ]
+      }
+    },
+    {
+      "id": "slider_plant_sale_prices",
+      "name": "0.1-10x Sale Prices",
+      "summary": "Every plant a visitor buys pays this many times its price.",
+      "description": "When a visitor buys a plant, the cash you get (and Money Earned) is the price paid times the slider, rounded down to the dollar. Your asking prices, and so how fast plants sell, stay as they are; a treated plant's highest price (Store Upgrades and Items) is multiplied too. Runs as a companion DLL the game loads at start; saves are unchanged.",
+      "category": "main",
+      "default": false,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/plant_tycoon_sliders",
+        "loader_tail": "Difficulty Sliders.dll",
+        "files": [
+          {
+            "path": "Difficulty Sliders.dll",
+            "destination": "Plant Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
+            "size": 93184,
+            "sha256": "975428BF4DBFC5FE2057181EDB496C65DFC60F47C7E16E21A29F2054239ABE8F"
+          }
+        ]
+      }
+    },
+    {
+      "id": "slider_plant_growth_speed",
+      "name": "0.1-10x Growth Speed",
+      "summary": "Plants age this many times as fast.",
+      "description": "The real time between plant updates counts the slider's times over, so plants flower, ripen seeds and grow old that many times as fast, and need water and get pests per age unit as usual. Time away and the Time Warp count the same way. Runs as a companion DLL the game loads at start; saves are unchanged.",
+      "category": "main",
+      "default": false,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/plant_tycoon_sliders",
+        "loader_tail": "Difficulty Sliders.dll",
+        "files": [
+          {
+            "path": "Difficulty Sliders.dll",
+            "destination": "Plant Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
+            "size": 93184,
+            "sha256": "975428BF4DBFC5FE2057181EDB496C65DFC60F47C7E16E21A29F2054239ABE8F"
+          }
+        ]
+      }
+    },
+    {
+      "id": "slider_plant_infestation",
+      "name": "0.1-10x Infestation Chance",
+      "summary": "Plants get pests this many times as often.",
+      "description": "Each age unit's chance of a clean plant becoming infested is multiplied by the slider, after everything else that changes it (class, water, difficulty, too much water, the Fruit of Life). It never goes past always. Runs as a companion DLL the game loads at start; saves are unchanged.",
+      "category": "main",
+      "default": false,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/plant_tycoon_sliders",
+        "loader_tail": "Difficulty Sliders.dll",
+        "files": [
+          {
+            "path": "Difficulty Sliders.dll",
+            "destination": "Plant Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
+            "size": 93184,
+            "sha256": "975428BF4DBFC5FE2057181EDB496C65DFC60F47C7E16E21A29F2054239ABE8F"
+          }
+        ]
+      }
+    },
+    {
+      "id": "slider_plant_thirst",
+      "name": "0.1-10x Thirst",
+      "summary": "Plants use this many times as much water each age unit.",
+      "description": "The water a plant loses each age unit (6 plus the difficulty, less for better water and the cacti) is multiplied by the slider; a part is lost that share of the time. Watering still adds the same. Runs as a companion DLL the game loads at start; saves are unchanged.",
+      "category": "main",
+      "default": false,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/plant_tycoon_sliders",
+        "loader_tail": "Difficulty Sliders.dll",
+        "files": [
+          {
+            "path": "Difficulty Sliders.dll",
+            "destination": "Plant Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
+            "size": 93184,
+            "sha256": "975428BF4DBFC5FE2057181EDB496C65DFC60F47C7E16E21A29F2054239ABE8F"
+          }
+        ]
+      }
+    },
+    {
+      "id": "slider_plant_store_prices",
+      "name": "0.1-10x Store Prices",
+      "summary": "Everything in the store costs this many times its price.",
+      "description": "Every price you pay in the Supplies store is its price times the slider, rounded down, never below $1: seeds, tools, chemicals and nursery items, and with their settings the Legendary Seeds, the new chemicals, Time Warp, Add $1,000, the seed boxes and greenhouses. The price shown is the price charged. What is free (Everything is Free, Free upgrades) stays free. Runs as a companion DLL the game loads at start; saves are unchanged.",
+      "category": "main",
+      "default": false,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/plant_tycoon_sliders",
+        "loader_tail": "Difficulty Sliders.dll",
+        "files": [
+          {
+            "path": "Difficulty Sliders.dll",
+            "destination": "Plant Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
+            "size": 93184,
+            "sha256": "975428BF4DBFC5FE2057181EDB496C65DFC60F47C7E16E21A29F2054239ABE8F"
           }
         ]
       }

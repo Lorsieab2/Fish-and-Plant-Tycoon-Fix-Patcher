@@ -9,7 +9,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUTS = ROOT / "outputs"
-VERSION = "v1.0.29"
+VERSION = "v1.0.30"
 NAME = f"Fish-and-Plant-Tycoon-Fix-Patcher-{VERSION}.zip"
 FILES = [
     "LICENSE",
@@ -141,6 +141,7 @@ FILES = [
     "docs/translations.md",
     "src/experimental.py",
     "src/cheat.py",
+    "src/difficulty_sliders.py",
     "src/tycoon_fix_patcher.py",
     "src/tycoon_fix_patcher_gui.py",
 ]

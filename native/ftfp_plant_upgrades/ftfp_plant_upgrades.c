@@ -60,6 +60,7 @@
 #include "../ftfp_ds_fish/install_sites.h"
 #include "upgrade_sites.h"
 #include "../common/time_warp_popup.h"
+#include "../common/store_price.h"
 #include "../common/max_sale_price.h"
 
 #define FOLIAGES 23
@@ -120,7 +121,10 @@
    Free ("Everything Free.ini") implies it; that setting's executable patches
    make the stock store's own prices $0 too. */
 static volatile unsigned char free_upgrades = 0;
-static int price(int normal) { return free_upgrades ? 0 : normal; }
+/* Free upgrades / Everything is Free: $0; else the price, through the Store Prices slider (the
+   stock dialog's prices, its own Legendary and chemical prices included, are scaled by
+   Difficulty Sliders.dll where the dialog's price is set). */
+static int price(int normal) { return free_upgrades ? 0 : ftfp_store_price(normal); }
 
 #define SHEET_SEEDS 0x2E
 #define SHEET_SHADOW 0xB0

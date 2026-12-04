@@ -245,6 +245,7 @@ PROJECTS = {
         "Unicode Text.dll": "ftfp_fish_unicode", "Translations.dll": "ftfp_translations",
         "Snail and Curing.dll": "ftfp_snail_curing", "No C Cheat.dll": "ftfp_no_c_cheat",
         "Sharp Picture.dll": "ftfp_fish_sharp_picture",
+        "Difficulty Sliders.dll": "ftfp_fish_sliders",
     },
     "plant": {
         "Unused Flowers.dll": "ftfp_new_flowers", "Store Upgrades and Items.dll": "ftfp_plant_upgrades",
@@ -254,6 +255,7 @@ PROJECTS = {
         "Unicode Text.dll": "ftfp_plant_unicode", "Translations.dll": "ftfp_translations",
         "Click to Deselect.dll": "ftfp_greenhouse_deselect", "Prune Zoom.dll": "ftfp_prune_zoom",
         "Sharp Picture.dll": "ftfp_plant_sharp_picture",
+        "Difficulty Sliders.dll": "ftfp_plant_sliders",
     },
 }
 
@@ -263,6 +265,15 @@ SOURCE_SITES = {
     "ftfp_tank_counts": (("OVERLAY_SLOT_VA", 4), ("MOUSE_SLOT_VA", 4)),
     "ftfp_snail_curing": (("CURING_SITE_VA", 42),),
     "ftfp_no_c_cheat": (("CHEAT_SITE_VA", 1),),
+    "ftfp_fish_sliders": (("SALE_MONEY_SITE_VA", 10), ("SALE_EARNED_SITE_VA", 13), ("GROWTH_STEPS_SITE_VA", 22),
+                          ("GROWTH_USED_SITE_VA", 22), ("SICK_SITE_VA", 6), ("HUNGER_L3_SITE_VA", 12),
+                          ("HUNGER_L2_SITE_VA", 12), ("HUNGER_L1_SITE_VA", 10),
+                          # Store Prices: the instructions that use the item table's price reads
+                          ("STORE_LINE_SITE_VA", 6), ("STORE_TEST_SITE_VA", 6), ("STORE_SUPPLY_SITE_VA", 6), ("STORE_SUPPLY_SPENT_SITE_VA", 7), ("STORE_ITEM_SITE_VA", 6), ("STORE_ITEM_SPENT_SITE_VA", 6), ("STORE_REFUND_SITE_VA", 6), ("STORE_REFUND_SPENT_SITE_VA", 6), ("STORE_RESEARCH_1_SITE_VA", 6), ("STORE_RESEARCH_1_SPENT_SITE_VA", 6), ("STORE_RESEARCH_2_SITE_VA", 6), ("STORE_RESEARCH_2_SPENT_SITE_VA", 6), ("STORE_RESEARCH_3_SITE_VA", 6), ("STORE_RESEARCH_3_SPENT_SITE_VA", 6), ("STORE_RESEARCH_4_SITE_VA", 6), ("STORE_RESEARCH_4_SPENT_SITE_VA", 6), ("STORE_RESEARCH_5_SITE_VA", 6), ("STORE_RESEARCH_5_SPENT_SITE_VA", 6), ("STORE_RESEARCH_6_SITE_VA", 6), ("STORE_RESEARCH_6_SPENT_SITE_VA", 6)),
+    "ftfp_plant_sliders": (("SALE_NOTE_SITE_VA", 6), ("SALE_PAY_SITE_VA", 6), ("GROWTH_SITE_VA", 6),
+                           ("INFEST_SITE_VA", 7), ("THIRST_SITE_VA", 5),
+                           # Store Prices: right after each place the purchase dialog's price is set
+                           ("STORE_SEED_1_SITE_VA", 5), ("STORE_SEED_2_SITE_VA", 5), ("STORE_SEED_3_SITE_VA", 5), ("STORE_SEED_4_SITE_VA", 5), ("STORE_SEED_5_SITE_VA", 5), ("STORE_SEED_6_SITE_VA", 5), ("STORE_SEED_7_SITE_VA", 5), ("STORE_SEED_8_SITE_VA", 5), ("STORE_SEED_9_SITE_VA", 5), ("STORE_TOOL_SITE_VA", 12), ("STORE_NURSERY_SITE_VA", 12), ("STORE_CHEM_SITE_VA", 6)),
     "ftfp_greenhouse_counts": (("HELD_SITE_VA", 9), ("MOUSE_SLOT_VA", 4)),
     "ftfp_greenhouse_deselect": (("PRESS_SITE_VA", 10), ("SELECT_SITE_VA", 5)),
     "ftfp_prune_zoom": (("DRAW_SITE_VA", 5), ("MOUSE_SLOT_VA", 4), ("ACTIVATE_SLOT_VA", 4), ("SAVE_SLOT_VA", 4)),
@@ -1472,6 +1483,7 @@ EVIDENCE = {
         "Snail and Curing.dll": ("Snail and Curing: installed", "FtfpSnailCuringInstalled"),
         "No C Cheat.dll": ("No C Cheat: installed", "FtfpNoCCheatInstalled"),
         "Sharp Picture.dll": ("Sharp Picture: installed", "FtfpSharpPictureInstalled"),
+        "Difficulty Sliders.dll": ("Difficulty Sliders: installed (", "FtfpFishSlidersInstalled"),
     },
     "plant": {
         "Unused Flowers.dll": ("New Flowers: installed (all sites)", "FtfpNewFlowersInstalled"),
@@ -1487,6 +1499,7 @@ EVIDENCE = {
         "Click to Deselect.dll": ("Click to Deselect: installed", "FtfpDeselectInstalled"),
         "Prune Zoom.dll": ("Prune Zoom: installed", "FtfpPruneZoomInstalled"),
         "Sharp Picture.dll": ("Sharp Picture: installed", "FtfpSharpPictureInstalled"),
+        "Difficulty Sliders.dll": ("Difficulty Sliders: installed (", "FtfpPlantSlidersInstalled"),
     },
 }
 

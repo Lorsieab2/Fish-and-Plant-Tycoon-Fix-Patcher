@@ -101,7 +101,7 @@ class TheRows(unittest.TestCase):
         self.assertEqual(title, "Black bars or stretch")
         self.assertIn("Black bars (the default) keep the picture's shape, with bars at the sides.", lines)
         text = (ROOT / "src" / "tycoon_fix_patcher_gui.py").read_text(encoding="utf-8")
-        self.assertIn('if setting_id == SHARP_PICTURE_SETTING and game_id == "plant":', text)
+        self.assertIn('(setting_id == SHARP_PICTURE_SETTING and game_id == "plant")', text)
         self.assertIn('"sharp_picture_fit": chosen_sharp_picture_fit(self),', text)
 
         class Fake:

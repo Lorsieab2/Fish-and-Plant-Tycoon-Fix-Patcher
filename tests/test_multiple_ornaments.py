@@ -333,6 +333,7 @@ class EmulatedTests(unittest.TestCase):
         emu.hook(0x004095C0, lambda e: 37, 0)                           # image height
         emu.hook(0x004095B0, lambda e: 52, 0)                           # image width
         emu.hook(0x00403240, lambda e: 0, 0)                            # Random(n) -> 0
+        emu.hook_import("GetModuleHandleW", lambda e: 0, 4)            # no Difficulty Sliders.dll: stock prices
         emu.hook(0x00416BA0, emu.record("sand", args=2), 8)
         emu.hook(0x00425120, lambda e: 0, 0)
         emu.hook(0x004251A0, emu.record("sound", args=1), 4)            # no sound object: none played

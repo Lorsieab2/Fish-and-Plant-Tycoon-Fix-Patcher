@@ -211,6 +211,9 @@ AGES = (
     Fact(
         "A seed planted at age 0 starts at health 90. One age unit is 2, 10 or 15 real-time minutes "
         "(Fast, Normal, Slow).",
+        patched=(("slider_plant_growth_speed", "the real time since a plant's last update counts the slider's "
+                  "times over (0x42DFC2; a part second kept on average), so an age unit takes that many times "
+                  "less real time, with every check it runs; time away and the Time Warp count the same way."),),
     ),
     Fact(
         f"Age 7, once: each live branch has {below(100, 10)} chance to die with everything on it "
@@ -256,6 +259,8 @@ WATER = (
         "Each age unit a plant loses 6 + difficulty - water level (Easy 0, Normal 1, Hard 2; Tap 0, "
         "Filtered 1, Isola 2): 7 on Normal with Tap water. Pipe Cactus, Pear Cactus, Ball Cactus and "
         "Multiflora lose 3 less.",
+        patched=(("slider_plant_thirst", "the loss is multiplied by the slider (0x42E1DC); a part is lost that "
+                  "share of the time, by the DLL's own numbers."),),
     ),
     Fact(
         "Too dry (below 100): -1 health per unit, no health gains, and before age 21 "
@@ -292,6 +297,8 @@ PESTS = (
             f"Examples on Normal: class A on Tap water {chance(10000, 10)} per unit; class D on Tap "
             f"water {chance(10000, 200)}.",
         ),
+        patched=(("slider_plant_infestation", "X (with every part above) is multiplied by the slider at the roll "
+                  "(0x42CBC3): Random(10000) < X x N, the part of a whole rolled by the DLL's own numbers."),),
     ),
     Fact(
         "While infested: -1, -2 or -3 health per unit (Easy, Normal, Hard), "
@@ -423,7 +430,13 @@ SHOP_SEEDS = (
         patched=(("seed_refresh_key", "pressing R (or r) in the Supplies store rerolls all nine "
                   "packets at once with the same roll (0x41DC60, so the same odds), Legendary Seeds "
                   "included with Add new store upgrades and items. The next daily reroll still comes "
-                  "at its usual time."),),
+                  "at its usual time."),
+                 ("slider_plant_store_prices", "every price in the store is the price x slider, rounded down, at "
+                  "least $1: the purchase dialog's price (dialog + 0x84) is scaled where it is set (after each "
+                  "seed packet's price, 0x430A3E to 0x431378; a tool's, 0x431551; a nursery item's, 0x432155; a "
+                  "chemical's, 0x432721), so its Price line, cash test and charge agree, and Store Upgrades and "
+                  "Items' own prices (Time Warp, Add $1,000, seed boxes, greenhouses, its tips) are scaled the "
+                  "same way. $0 (Everything is Free, Free upgrades) stays $0."),),
     ),
     Fact(
         f"Common ($50): each gene {gn_flowers((1, 5, 9))} (20.001% each), {gn_flowers((13, 17), ' or ')} (19.998% each), so a Common seed "
@@ -493,7 +506,11 @@ SELLING = (
     Fact(
         "A plant can go up for sale when it is alive and mature (24+). When it sells you get the "
         "species' asking price P.",
-        patched=(("plant_upgrades", "a plant treated with the Radioactive Plant Formula (or its Bomb) is "
+        patched=(("slider_plant_sale_prices", "the cash (and Money Earned) is the price paid, P or the treated "
+                  "price, times the slider, rounded down (0x435CD8, 0x435D1B): the difference goes through the "
+                  "game's own cash add, which keeps the cash within its limits; the asking price and so the "
+                  "sale odds are unchanged."),
+                 ("plant_upgrades", "a plant treated with the Radioactive Plant Formula (or its Bomb) is "
                   "paid its species' highest selling price instead (never less than P), in every nursery; "
                   "its chance to sell is still P's, as below. " + RADIOACTIVE_PRICE),),
     ),
