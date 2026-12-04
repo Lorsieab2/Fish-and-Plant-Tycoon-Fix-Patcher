@@ -54,6 +54,15 @@ never needs the internet.
   before. It runs as a companion DLL the game loads at start
   (`Fish Tycoon Fix Patcher DLLs\No C Cheat.dll`), which changes one byte
   only if the game's code is the stock code: `native/ftfp_no_c_cheat/ftfp_no_c_cheat.c`.
+- Dead fish and brown/dead plant parts are colored blue (off by default; Select
+  All and Owner's Defaults tick it). "Clearly denotes dead fish and plants with
+  a bright blue overlay." A dead fish is drawn from the game's dead-fish
+  pictures; with this setting those pictures get a bright blue overlay as the
+  game loads them, following each sprite's own shape and shading, so a dead
+  fish is blue in every tank and everywhere else it is drawn. Living fish look
+  as before. It runs as a companion DLL (`Fish Tycoon Fix Patcher DLLs\Blue Dead
+  Fish.dll`) that replaces one call in the game's image loader, only if the
+  game's code there is the stock code: `native/ftfp_blue_dead_fish/ftfp_blue_dead_fish.c`.
 - Universal supply slots 2-4 for the eight supported medicine, chemical, and
   egg types.
 - Buy Multiple Golden Seahorses (off by default). Allows purchasing of multiple Golden
@@ -883,6 +892,19 @@ never needs the internet.
   save as its short form ("...", "2...") and whole in `Plant Tycoon Fix
   Patcher Data\Names <slot>.dat` (the shared Names format), in any script,
   typed (an input method's text too) and drawn as in Fish Tycoon.
+- Dead fish and brown/dead plant parts are colored blue (off by default; Select
+  All and Owner's Defaults tick it). "Clearly denotes dead fish and plants with
+  a bright blue overlay." A dead branch or leaf, and every part of a dead plant,
+  is drawn from the foliage's brown picture; with this setting those pictures
+  get a bright blue overlay as the game loads them, following each sprite's
+  own shape and shading, in the greenhouses, the nursery, the selling screens
+  and the pruning zoom. Living parts look as before and plants and saves are
+  unchanged. The game draws no wilted flower or head differently (a dead plant
+  draws no flowers), so there is nothing else to colour. It runs as a companion
+  DLL (`Plant Tycoon Fix Patcher DLLs\Blue Dead Plants.dll`) that replaces one
+  call in the game's image loader, only if the game's code there is the stock
+  code, and works together with Zoom in when pruning:
+  `native/ftfp_blue_dead_plant/ftfp_blue_dead_plant.c`.
 
 ## Use
 

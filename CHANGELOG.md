@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.30
+
+- **New setting: "Dead fish and brown/dead plant parts are colored blue" (both games, off by default; Select All and Owner's Defaults tick it).** "Clearly denotes dead fish and plants with a bright blue overlay." Fish Tycoon's dead-fish pictures and Plant Tycoon's brown (dead) foliage pictures get a bright blue overlay as the game loads them, following each sprite's own shape and shading, so dead fish and every dead branch, leaf or part of a dead plant are blue wherever they are drawn (tanks, greenhouses, the nursery, the selling screens, the pruning zoom); living fish and parts look exactly as before. The game draws no wilted flower or head differently, so only the dead sheets change. It runs as the loader-tail companions `Blue Dead Fish.dll` and `Blue Dead Plants.dll`, each replacing one checked call in the game's image loader (nothing is written if the code is not the stock code), so no executable pin changes; saves are unchanged.
+
 ## v1.0.29
 
 - **The pruning zoom always opens in the same place,** centred on the greenhouse benches (as in the iOS version), whichever pot is clicked. The zoomed plant is centred in it as before, and cuts map to the real plant exactly as before.
