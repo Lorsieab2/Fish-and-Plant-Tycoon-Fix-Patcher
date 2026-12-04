@@ -2,3 +2,4 @@ LIBRARY "Difficulty Sliders"
 EXPORTS
     FtfpStartup = _FtfpStartup@0
     FtfpPlantSlidersInstalled = _FtfpPlantSlidersInstalled@0
+    FtfpStorePrice = _FtfpStorePrice@4

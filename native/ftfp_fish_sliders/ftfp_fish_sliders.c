@@ -25,6 +25,17 @@
      research levels' ways to the stock add [eax],-1 at 0x420558) is N instead of 1; the game still
      decides by its own roll whether the fish loses food that step.
 
+   Store Prices (StorePrices): every stock store price is in the item table (state + 0x74 + item x
+     20), read by the price line, the Buy click's money test, the purchases (with their Money Spent)
+     and the Golden Seahorse refund; Everything is Free rewrites those reads into zeros. So the
+     instruction that uses each read is hooked instead, and the price in its register becomes
+     price x N, rounded down, at least $1 (a $0 price stays $0, so Everything is Free stays free):
+     0x4274B1 (the price line's push), 0x42811C (price > money?), 0x427557 / 0x427564 (a supply
+     item: money, Money Spent), 0x427B87 / 0x427B94 (a permanent item), 0x427EA6 / 0x427EB3 (the
+     refund) and the six research levels' money and Money Spent (0x427654 ... 0x427782). What is
+     shown, tested and charged is the same number. DS Store Items and Multiple Ornaments charge
+     their own prices and scale them the same way (ds_store_price, from the same ini line).
+
    Every site holds its stock bytes or nothing is written (../ftfp_ds_fish/install_sites.h). The
    result is in "Fish Tycoon Fix Patcher DLLs\Difficulty Sliders.log". */
 
@@ -48,9 +59,9 @@
 
 extern IMAGE_DOS_HEADER __ImageBase;
 
-enum { SALE, GROWTH, SICK, HUNGER, SLIDERS };
-static const char *const KEYS[SLIDERS] = {"SalePrices", "GrowthSpeed", "Sickness", "Hunger"};
-static const char *const NAMES[SLIDERS] = {"Sale Prices", "Growth Speed", "Sickness", "Hunger"};
+enum { SALE, GROWTH, SICK, HUNGER, STORE, SLIDERS };
+static const char *const KEYS[SLIDERS] = {"SalePrices", "GrowthSpeed", "Sickness", "Hunger", "StorePrices"};
+static const char *const NAMES[SLIDERS] = {"Sale Prices", "Growth Speed", "Sickness", "Hunger", "Store Prices"};
 static int tenths[SLIDERS];
 static int installed = 0;
 
@@ -223,6 +234,178 @@ __declspec(naked) static void stub_hunger_l1(void) {
     }
 }
 
+/* ------------------------------------------------------------ store prices */
+
+#define STORE_LINE_SITE_VA 0x004274B1u
+#define STORE_TEST_SITE_VA 0x0042811Cu
+#define STORE_SUPPLY_SITE_VA 0x00427557u
+#define STORE_SUPPLY_SPENT_SITE_VA 0x00427564u
+#define STORE_ITEM_SITE_VA 0x00427B87u
+#define STORE_ITEM_SPENT_SITE_VA 0x00427B94u
+#define STORE_REFUND_SITE_VA 0x00427EA6u
+#define STORE_REFUND_SPENT_SITE_VA 0x00427EB3u
+#define STORE_RESEARCH_1_SITE_VA 0x00427654u
+#define STORE_RESEARCH_1_SPENT_SITE_VA 0x00427663u
+#define STORE_RESEARCH_2_SITE_VA 0x0042768Au
+#define STORE_RESEARCH_2_SPENT_SITE_VA 0x00427699u
+#define STORE_RESEARCH_3_SITE_VA 0x004276D2u
+#define STORE_RESEARCH_3_SPENT_SITE_VA 0x004276E1u
+#define STORE_RESEARCH_4_SITE_VA 0x00427708u
+#define STORE_RESEARCH_4_SPENT_SITE_VA 0x00427717u
+#define STORE_RESEARCH_5_SITE_VA 0x00427749u
+#define STORE_RESEARCH_5_SPENT_SITE_VA 0x00427758u
+#define STORE_RESEARCH_6_SITE_VA 0x00427773u
+#define STORE_RESEARCH_6_SPENT_SITE_VA 0x00427782u
+
+static const unsigned char STORE_LINE_STOCK[6] = {0x50, 0x68, 0xAD, 0x00, 0x00, 0x00};
+static const unsigned char STORE_TEST_STOCK[6] = {0x3B, 0x9A, 0x8C, 0x03, 0x00, 0x00};
+static const unsigned char STORE_SUPPLY_STOCK[6] = {0x29, 0x91, 0x8C, 0x03, 0x00, 0x00};
+static const unsigned char STORE_SUPPLY_SPENT_STOCK[7] = {0x01, 0x41, 0x24, 0x8B, 0x4C, 0x24, 0x10};
+static const unsigned char STORE_SUB_EAX_STOCK[6] = {0x29, 0x90, 0x8C, 0x03, 0x00, 0x00};  /* sub [eax+0x38C],edx */
+static const unsigned char STORE_ADD_SPENT_STOCK[6] = {0x01, 0x50, 0x24, 0x8B, 0x46, 0x10}; /* add [eax+0x24],edx */
+static const unsigned char STORE_REFUND_STOCK[6] = {0x01, 0x90, 0x8C, 0x03, 0x00, 0x00};
+static const unsigned char STORE_REFUND_SPENT_STOCK[6] = {0x29, 0x48, 0x24, 0x8B, 0x56, 0x10};
+
+static int __cdecl store_price(int price) {
+    return ds_store_price(price, tenths[STORE]);
+}
+
+/* reg = store_price(reg), every other register (and the stack) kept. */
+#define SCALE_REG(NAME, REG, SLOT)                          \
+    __declspec(naked) static void NAME(void) {              \
+        __asm { pushad }                                    \
+        __asm { push REG }                                  \
+        __asm { call store_price }                          \
+        __asm { add esp, 4 }                                \
+        __asm { mov dword ptr [esp + SLOT], eax }           \
+        __asm { popad }                                     \
+        __asm { ret }                                       \
+    }
+SCALE_REG(scale_eax, eax, 0x1C)
+SCALE_REG(scale_ecx, ecx, 0x18)
+SCALE_REG(scale_edx, edx, 0x14)
+SCALE_REG(scale_ebx, ebx, 0x10)
+
+static const DWORD k_store_line_back = 0x004274B7u;
+static const DWORD k_store_test_back = 0x00428122u;
+static const DWORD k_store_supply_back = 0x0042755Du;
+static const DWORD k_store_supply_spent_back = 0x0042756Bu;
+static const DWORD k_store_refund_back = 0x00427EACu;
+static const DWORD k_store_refund_spent_back = 0x00427EB9u;
+
+__declspec(naked) static void stub_store_line(void) {
+    __asm {
+        call scale_eax
+        push eax
+        push 0xAD
+        jmp dword ptr [k_store_line_back]
+    }
+}
+
+__declspec(naked) static void stub_store_test(void) {
+    __asm {
+        call scale_ebx
+        cmp ebx, dword ptr [edx + 0x38C]
+        jmp dword ptr [k_store_test_back]
+    }
+}
+
+__declspec(naked) static void stub_store_supply(void) {
+    __asm {
+        call scale_edx
+        sub dword ptr [ecx + 0x38C], edx
+        jmp dword ptr [k_store_supply_back]
+    }
+}
+
+__declspec(naked) static void stub_store_supply_spent(void) {
+    __asm {
+        call scale_eax
+        add dword ptr [ecx + 0x24], eax
+        mov ecx, dword ptr [esp + 0x10]
+        jmp dword ptr [k_store_supply_spent_back]
+    }
+}
+
+__declspec(naked) static void stub_store_refund(void) {
+    __asm {
+        call scale_edx
+        add dword ptr [eax + 0x38C], edx
+        jmp dword ptr [k_store_refund_back]
+    }
+}
+
+__declspec(naked) static void stub_store_refund_spent(void) {
+    __asm {
+        call scale_ecx
+        sub dword ptr [eax + 0x24], ecx
+        mov edx, dword ptr [esi + 0x10]
+        jmp dword ptr [k_store_refund_spent_back]
+    }
+}
+
+/* A purchase's money (sub [eax+0x38C],edx) and Money Spent (add [eax+0x24],edx / mov eax,[esi+0x10]):
+   the permanent items (0x427B87, 0x427B94) and each research level. */
+#define STORE_PAY(NAME, SITE)                               \
+    static const DWORD k_##NAME = (SITE) + 6;               \
+    __declspec(naked) static void NAME(void) {              \
+        __asm { call scale_edx }                            \
+        __asm { sub dword ptr [eax + 0x38C], edx }          \
+        __asm { jmp dword ptr [k_##NAME] }                  \
+    }
+#define STORE_SPENT(NAME, SITE)                             \
+    static const DWORD k_##NAME = (SITE) + 6;               \
+    __declspec(naked) static void NAME(void) {              \
+        __asm { call scale_edx }                            \
+        __asm { add dword ptr [eax + 0x24], edx }           \
+        __asm { mov eax, dword ptr [esi + 0x10] }           \
+        __asm { jmp dword ptr [k_##NAME] }                  \
+    }
+STORE_PAY(stub_store_item, STORE_ITEM_SITE_VA)
+STORE_SPENT(stub_store_item_spent, STORE_ITEM_SPENT_SITE_VA)
+STORE_PAY(stub_research_1, STORE_RESEARCH_1_SITE_VA)
+STORE_SPENT(stub_research_1_spent, STORE_RESEARCH_1_SPENT_SITE_VA)
+STORE_PAY(stub_research_2, STORE_RESEARCH_2_SITE_VA)
+STORE_SPENT(stub_research_2_spent, STORE_RESEARCH_2_SPENT_SITE_VA)
+STORE_PAY(stub_research_3, STORE_RESEARCH_3_SITE_VA)
+STORE_SPENT(stub_research_3_spent, STORE_RESEARCH_3_SPENT_SITE_VA)
+STORE_PAY(stub_research_4, STORE_RESEARCH_4_SITE_VA)
+STORE_SPENT(stub_research_4_spent, STORE_RESEARCH_4_SPENT_SITE_VA)
+STORE_PAY(stub_research_5, STORE_RESEARCH_5_SITE_VA)
+STORE_SPENT(stub_research_5_spent, STORE_RESEARCH_5_SPENT_SITE_VA)
+STORE_PAY(stub_research_6, STORE_RESEARCH_6_SITE_VA)
+STORE_SPENT(stub_research_6_spent, STORE_RESEARCH_6_SPENT_SITE_VA)
+
+static int build_store(ftfp_site_write *w) {
+    static const struct { unsigned int va; int length; const unsigned char *stock; void (*stub)(void); } SITES[] = {
+        {STORE_LINE_SITE_VA, 6, STORE_LINE_STOCK, stub_store_line},
+        {STORE_TEST_SITE_VA, 6, STORE_TEST_STOCK, stub_store_test},
+        {STORE_SUPPLY_SITE_VA, 6, STORE_SUPPLY_STOCK, stub_store_supply},
+        {STORE_SUPPLY_SPENT_SITE_VA, 7, STORE_SUPPLY_SPENT_STOCK, stub_store_supply_spent},
+        {STORE_ITEM_SITE_VA, 6, STORE_SUB_EAX_STOCK, stub_store_item},
+        {STORE_ITEM_SPENT_SITE_VA, 6, STORE_ADD_SPENT_STOCK, stub_store_item_spent},
+        {STORE_REFUND_SITE_VA, 6, STORE_REFUND_STOCK, stub_store_refund},
+        {STORE_REFUND_SPENT_SITE_VA, 6, STORE_REFUND_SPENT_STOCK, stub_store_refund_spent},
+        {STORE_RESEARCH_1_SITE_VA, 6, STORE_SUB_EAX_STOCK, stub_research_1},
+        {STORE_RESEARCH_1_SPENT_SITE_VA, 6, STORE_ADD_SPENT_STOCK, stub_research_1_spent},
+        {STORE_RESEARCH_2_SITE_VA, 6, STORE_SUB_EAX_STOCK, stub_research_2},
+        {STORE_RESEARCH_2_SPENT_SITE_VA, 6, STORE_ADD_SPENT_STOCK, stub_research_2_spent},
+        {STORE_RESEARCH_3_SITE_VA, 6, STORE_SUB_EAX_STOCK, stub_research_3},
+        {STORE_RESEARCH_3_SPENT_SITE_VA, 6, STORE_ADD_SPENT_STOCK, stub_research_3_spent},
+        {STORE_RESEARCH_4_SITE_VA, 6, STORE_SUB_EAX_STOCK, stub_research_4},
+        {STORE_RESEARCH_4_SPENT_SITE_VA, 6, STORE_ADD_SPENT_STOCK, stub_research_4_spent},
+        {STORE_RESEARCH_5_SITE_VA, 6, STORE_SUB_EAX_STOCK, stub_research_5},
+        {STORE_RESEARCH_5_SPENT_SITE_VA, 6, STORE_ADD_SPENT_STOCK, stub_research_5_spent},
+        {STORE_RESEARCH_6_SITE_VA, 6, STORE_SUB_EAX_STOCK, stub_research_6},
+        {STORE_RESEARCH_6_SPENT_SITE_VA, 6, STORE_ADD_SPENT_STOCK, stub_research_6_spent},
+    };
+    int i;
+    for (i = 0; i < (int)(sizeof SITES / sizeof SITES[0]); ++i) {
+        ftfp_site_branch(&w[i], SITES[i].va, SITES[i].length, SITES[i].stock, 0xE9, (const void *)SITES[i].stub);
+    }
+    return i;
+}
+
 /* ------------------------------------------------------------ install */
 
 static int build(ftfp_site_write *w) {
@@ -243,12 +426,13 @@ static int build(ftfp_site_write *w) {
         ftfp_site_branch(&w[n++], HUNGER_L2_SITE_VA, 12, HUNGER_L2_STOCK, 0xE9, (const void *)stub_hunger_l2);
         ftfp_site_branch(&w[n++], HUNGER_L1_SITE_VA, 10, HUNGER_L1_STOCK, 0xE9, (const void *)stub_hunger_l1);
     }
+    if (tenths[STORE]) n += build_store(w + n);
     return n;
 }
 
 /* Called once by the executable's startup loader, before WinMain. */
 int __stdcall FtfpStartup(void) {
-    ftfp_site_write w[8];
+    ftfp_site_write w[28];
     int count;
     if (installed) return 1;
     __try {
@@ -263,6 +447,10 @@ int __stdcall FtfpStartup(void) {
     ds_write_log((HMODULE)&__ImageBase, installed, ftfp_failed_site, NAMES, tenths, SLIDERS);
     return installed;
 }
+
+/* The Store Prices slider for the companions that charge their own prices (../common/store_price.h):
+   price x N as the stock store's, or the price itself while the slider is off or not installed. */
+int __stdcall FtfpStorePrice(int price) { return installed ? store_price(price) : price; }
 
 /* For the patcher's tests. */
 int __stdcall FtfpFishSlidersInstalled(void) { return installed; }

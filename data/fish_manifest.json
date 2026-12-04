@@ -70015,8 +70015,8 @@
           {
             "path": "DS Store Items.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/DS Store Items.dll",
-            "size": 160768,
-            "sha256": "AC816C45A9207ABF97EF650B2F71E9ADE8A410445D901D91F0927B1CFF0D7893"
+            "size": 161280,
+            "sha256": "5A133E89E6F8E69E7523F288360C25FA33A09DCC8A5FA5CE2E32980B72A0943C"
           },
           {
             "path": "Images/DS_EEL_Grid.png",
@@ -70543,7 +70543,7 @@
             "path": "Multiple Ornaments.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Multiple Ornaments.dll",
             "size": 95744,
-            "sha256": "3E383360AE97C01ECBEBF61578D50739FE3A7F9360FF99470C41916986EEC4FA"
+            "sha256": "E357B2D251BBD1A5B1EE5A0D26545F0F8C4C1479619B5033EEB8F7D84E040FB5"
           }
         ]
       }
@@ -70887,8 +70887,8 @@
           {
             "path": "Difficulty Sliders.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
-            "size": 92160,
-            "sha256": "B15D813A0B69ABDED13CDEBDF0F5DB947EE1F50A25A9D312B34E6577D4083967"
+            "size": 94208,
+            "sha256": "FA84E3BBB8177DABE03DF4C6140B65ABAF8DA60B6B1A7CD750453614B7C5285F"
           }
         ]
       }
@@ -70908,8 +70908,8 @@
           {
             "path": "Difficulty Sliders.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
-            "size": 92160,
-            "sha256": "B15D813A0B69ABDED13CDEBDF0F5DB947EE1F50A25A9D312B34E6577D4083967"
+            "size": 94208,
+            "sha256": "FA84E3BBB8177DABE03DF4C6140B65ABAF8DA60B6B1A7CD750453614B7C5285F"
           }
         ]
       }
@@ -70929,8 +70929,8 @@
           {
             "path": "Difficulty Sliders.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
-            "size": 92160,
-            "sha256": "B15D813A0B69ABDED13CDEBDF0F5DB947EE1F50A25A9D312B34E6577D4083967"
+            "size": 94208,
+            "sha256": "FA84E3BBB8177DABE03DF4C6140B65ABAF8DA60B6B1A7CD750453614B7C5285F"
           }
         ]
       }
@@ -70950,8 +70950,29 @@
           {
             "path": "Difficulty Sliders.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
-            "size": 92160,
-            "sha256": "B15D813A0B69ABDED13CDEBDF0F5DB947EE1F50A25A9D312B34E6577D4083967"
+            "size": 94208,
+            "sha256": "FA84E3BBB8177DABE03DF4C6140B65ABAF8DA60B6B1A7CD750453614B7C5285F"
+          }
+        ]
+      }
+    },
+    {
+      "id": "slider_fish_store_prices",
+      "name": "0.1-10x Store Prices",
+      "summary": "Everything in the store costs this many times its price.",
+      "description": "Every price you pay in the Supplies store is its price times the slider, rounded down, never below $1: food, medicines, chemicals, eggs, plants, ornaments, Tank Two, the Golden Seahorse, research, and with their settings the DS items, the Upgrades screen, Time Warp, Add $1,000 and ornament copies. The price shown is the price charged. What is free (Everything is Free, Free upgrades) stays free. Runs as a companion DLL the game loads at start; saves are unchanged.",
+      "category": "main",
+      "default": false,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/fish_tycoon_sliders",
+        "loader_tail": "Difficulty Sliders.dll",
+        "files": [
+          {
+            "path": "Difficulty Sliders.dll",
+            "destination": "Fish Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
+            "size": 94208,
+            "sha256": "FA84E3BBB8177DABE03DF4C6140B65ABAF8DA60B6B1A7CD750453614B7C5285F"
           }
         ]
       }

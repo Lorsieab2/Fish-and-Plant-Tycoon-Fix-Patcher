@@ -56,6 +56,13 @@ def s32(v: int) -> int:
     return v - (1 << 32) if v & 0x80000000 else v
 
 
+def store_price(price: int, tenths: int) -> int:
+    """ds_store_price: rounded down, at least $1, $0 stays $0."""
+    if tenths == 10 or price <= 0:
+        return price
+    return min(INT_MAX, max(1, price * tenths // 10))
+
+
 class SettingTests(unittest.TestCase):
     def test_each_slider_is_a_loader_tail_row_off_by_default(self) -> None:
         import tycoon_fix_patcher_gui as gui
@@ -413,6 +420,57 @@ class FishSliderTests(SliderEmulation, unittest.TestCase):
         lost = sum(100 - self.hunger(emu, 0x42054E, 100) for _ in range(1000))
         self.assertTrue(250 <= lost <= 350, lost)
 
+    # ------------------------------------------------------------ store prices
+    STORE_SITES = (  # (site, stop, price register, base register, field changed, sign; None: no field)
+        (0x427557, 0x42755D, "edx", "ecx", 0x38C, -1), (0x427564, 0x42756B, "eax", "ecx", 0x24, +1),
+        (0x427B87, 0x427B8D, "edx", "eax", 0x38C, -1), (0x427B94, 0x427B9A, "edx", "eax", 0x24, +1),
+        (0x427EA6, 0x427EAC, "edx", "eax", 0x38C, +1), (0x427EB3, 0x427EB9, "ecx", "eax", 0x24, -1),
+        *((va, va + 6, "edx", "eax", 0x38C, -1) for va in (0x427654, 0x42768A, 0x4276D2, 0x427708, 0x427749, 0x427773)),
+        *((va, va + 6, "edx", "eax", 0x24, +1) for va in (0x427663, 0x427699, 0x4276E1, 0x427717, 0x427758, 0x427782)),
+    )
+
+    def store_block(self, emu, site, stop, reg, base, field, price) -> tuple[int, int]:
+        state = self.state(emu, 0x20000)
+        scene = emu.alloc(0x40)
+        emu.write32(scene + 0x10, state)
+        emu.write32(state + field, 100000)
+        esp = E.STACK + E.STACK_SIZE - 0x1000
+        emu.write32(esp + 0x10, 7)
+        self.run_block(emu, site, {stop}, esp=esp, esi=scene, **{reg: price, base: state})
+        return s32(emu.read32(state + field)), self.reg(emu, reg)
+
+    def test_store_prices(self) -> None:
+        stock = self.emulator(None)
+        for text, tenths in TENTHS.items():
+            emu = self.slider_emulator("StorePrices", text)
+            self.assertEqual(emu.call(emu.sym("_FtfpStorePrice@4"), 1200), store_price(1200, tenths))
+            for price in (0, 1, 5, 30, 1200, 5000):
+                want = store_price(price, tenths)
+                for site, stop, reg, base, field, sign in self.STORE_SITES:
+                    with self.subTest(n=text, site=hex(site), price=price):
+                        got = self.store_block(emu, site, stop, reg, base, field, price)
+                        if tenths == 10:
+                            self.assertEqual(got, self.store_block(stock, site, stop, reg, base, field, price))
+                        self.assertEqual(got[0], 100000 + sign * want)
+                with self.subTest(n=text, line=price):                  # the price line's push
+                    esp = E.STACK + E.STACK_SIZE - 0x1000
+                    self.run_block(emu, 0x4274B1, {0x4274B7}, esp=esp, eax=price)
+                    self.assertEqual(emu.read32(esp - 4), want)
+                    self.assertEqual(emu.read32(esp - 8), 0xAD)
+                for money in (0, want - 1, want, want + 1):
+                    with self.subTest(n=text, test=price, money=money):  # the Buy click: price > money?
+                        state = self.state(emu, 0x1000)
+                        emu.write32(state + 0x38C, money)
+                        stop = self.run_block(emu, 0x42811C, {0x428124, 0x428133}, ebx=price, edx=state)
+                        self.assertEqual(stop == 0x428124, want > s32(money & 0xFFFFFFFF))
+
+    def test_store_prices_off_or_free(self) -> None:
+        emu = self.slider_emulator("Hunger", "2")
+        self.assertEqual(emu.call(emu.sym("_FtfpStorePrice@4"), 1200), 1200)   # the slider is off
+        emu = self.slider_emulator("StorePrices", "10")
+        self.assertEqual(emu.call(emu.sym("_FtfpStorePrice@4"), 0), 0)         # free stays free
+        self.assertEqual(emu.call(emu.sym("_FtfpStorePrice@4"), 0x7FFFFFF0), INT_MAX)
+
 
 @needs("plant")
 class PlantSliderTests(SliderEmulation, unittest.TestCase):
@@ -510,6 +568,44 @@ class PlantSliderTests(SliderEmulation, unittest.TestCase):
                     else:
                         expect = water + self.spread(emu, level + loss, tenths)
                     self.assertEqual(self.thirst(emu, water, level, loss), expect)
+
+    # ------------------------------------------------------------ store prices
+    SEED_SITES = (0x430A3E, 0x430B99, 0x430CB2, 0x430EFA, 0x430F9E, 0x43101F, 0x43123B, 0x4312DE, 0x431378)
+
+    def test_store_prices(self) -> None:
+        stock = self.emulator(None)
+        for text, tenths in TENTHS.items():
+            emu = self.slider_emulator("StorePrices", text)
+            for e in (emu, stock):
+                e.hook(0x44E894, lambda x: x.alloc(0x40))          # operator new
+            for price in (0, 1, 5, 50, 200, 2000, 5000):
+                want = store_price(price, tenths)
+                for site in self.SEED_SITES:
+                    with self.subTest(n=text, site=hex(site), price=price):
+                        dialog = emu.alloc(0x100)
+                        emu.write32(dialog + 0x84, price)
+                        esp = E.STACK + E.STACK_SIZE - 0x1000
+                        emu.write32(esp, 0x14)                      # new's argument
+                        self.run_block(emu, site, {site + 5}, esp=esp, esi=dialog)
+                        self.assertEqual(emu.read32(dialog + 0x84), want)
+                for site, stop, field, base in ((0x431551, 0x43155D, 0x6E8, "ecx"), (0x432155, 0x432161, 0x9E8, "eax"),
+                                                (0x432721, 0x432727, None, None)):
+                    with self.subTest(n=text, site=hex(site), price=price):
+                        results = []
+                        for e in (emu, stock):
+                            dialog, obj = e.alloc(0x100), e.alloc(0x1000)
+                            regs = {"esi": dialog}
+                            if field is None:
+                                regs["edx"] = price
+                            else:
+                                e.write32(obj + field, price)
+                                regs[base] = obj
+                            self.run_block(e, site, {stop}, **regs)
+                            results.append((e.read32(dialog + 0x84), self.reg(e, "edx")))
+                        self.assertEqual(results[0], (want, want))
+                        if tenths == 10:
+                            self.assertEqual(results[0], results[1])
+            self.assertEqual(emu.call(emu.sym("_FtfpStorePrice@4"), 500), store_price(500, tenths))
 
 
 if __name__ == "__main__":

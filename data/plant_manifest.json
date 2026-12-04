@@ -10165,8 +10165,8 @@
           {
             "path": "Store Upgrades and Items.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Store Upgrades and Items.dll",
-            "size": 170496,
-            "sha256": "DDFD5D80B176CFB5AAFBCDCE3A505B2C0DAFB2515242C94D02DD620DE28BD6C3"
+            "size": 172032,
+            "sha256": "0013684F7B1159DC80B49BD36979E0533359E933D19B10FB480D16729E14C989"
           },
           {
             "path": "Extra Seed Boxes.dll",
@@ -10756,8 +10756,8 @@
           {
             "path": "Difficulty Sliders.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
-            "size": 92160,
-            "sha256": "9B82F32E6966C5E56ED38F1B3494C2BA70BCE980A85DAC7828E4B620AFBA6310"
+            "size": 93184,
+            "sha256": "975428BF4DBFC5FE2057181EDB496C65DFC60F47C7E16E21A29F2054239ABE8F"
           }
         ]
       }
@@ -10777,8 +10777,8 @@
           {
             "path": "Difficulty Sliders.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
-            "size": 92160,
-            "sha256": "9B82F32E6966C5E56ED38F1B3494C2BA70BCE980A85DAC7828E4B620AFBA6310"
+            "size": 93184,
+            "sha256": "975428BF4DBFC5FE2057181EDB496C65DFC60F47C7E16E21A29F2054239ABE8F"
           }
         ]
       }
@@ -10798,8 +10798,8 @@
           {
             "path": "Difficulty Sliders.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
-            "size": 92160,
-            "sha256": "9B82F32E6966C5E56ED38F1B3494C2BA70BCE980A85DAC7828E4B620AFBA6310"
+            "size": 93184,
+            "sha256": "975428BF4DBFC5FE2057181EDB496C65DFC60F47C7E16E21A29F2054239ABE8F"
           }
         ]
       }
@@ -10819,8 +10819,29 @@
           {
             "path": "Difficulty Sliders.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
-            "size": 92160,
-            "sha256": "9B82F32E6966C5E56ED38F1B3494C2BA70BCE980A85DAC7828E4B620AFBA6310"
+            "size": 93184,
+            "sha256": "975428BF4DBFC5FE2057181EDB496C65DFC60F47C7E16E21A29F2054239ABE8F"
+          }
+        ]
+      }
+    },
+    {
+      "id": "slider_plant_store_prices",
+      "name": "0.1-10x Store Prices",
+      "summary": "Everything in the store costs this many times its price.",
+      "description": "Every price you pay in the Supplies store is its price times the slider, rounded down, never below $1: seeds, tools, chemicals and nursery items, and with their settings the Legendary Seeds, the new chemicals, Time Warp, Add $1,000, the seed boxes and greenhouses. The price shown is the price charged. What is free (Everything is Free, Free upgrades) stays free. Runs as a companion DLL the game loads at start; saves are unchanged.",
+      "category": "main",
+      "default": false,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/plant_tycoon_sliders",
+        "loader_tail": "Difficulty Sliders.dll",
+        "files": [
+          {
+            "path": "Difficulty Sliders.dll",
+            "destination": "Plant Tycoon Fix Patcher DLLs/Difficulty Sliders.dll",
+            "size": 93184,
+            "sha256": "975428BF4DBFC5FE2057181EDB496C65DFC60F47C7E16E21A29F2054239ABE8F"
           }
         ]
       }

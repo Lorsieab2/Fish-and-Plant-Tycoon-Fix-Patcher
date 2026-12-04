@@ -430,7 +430,13 @@ SHOP_SEEDS = (
         patched=(("seed_refresh_key", "pressing R (or r) in the Supplies store rerolls all nine "
                   "packets at once with the same roll (0x41DC60, so the same odds), Legendary Seeds "
                   "included with Add new store upgrades and items. The next daily reroll still comes "
-                  "at its usual time."),),
+                  "at its usual time."),
+                 ("slider_plant_store_prices", "every price in the store is the price x slider, rounded down, at "
+                  "least $1: the purchase dialog's price (dialog + 0x84) is scaled where it is set (after each "
+                  "seed packet's price, 0x430A3E to 0x431378; a tool's, 0x431551; a nursery item's, 0x432155; a "
+                  "chemical's, 0x432721), so its Price line, cash test and charge agree, and Store Upgrades and "
+                  "Items' own prices (Time Warp, Add $1,000, seed boxes, greenhouses, its tips) are scaled the "
+                  "same way. $0 (Everything is Free, Free upgrades) stays $0."),),
     ),
     Fact(
         f"Common ($50): each gene {gn_flowers((1, 5, 9))} (20.001% each), {gn_flowers((13, 17), ' or ')} (19.998% each), so a Common seed "

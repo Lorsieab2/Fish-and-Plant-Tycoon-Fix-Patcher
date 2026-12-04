@@ -25,6 +25,18 @@
      add [edi+0x20],eax; 6 + difficulty - water level, 3 less for the cacti) is N times as much
      (a part kept on average).
 
+   Store Prices (StorePrices): the stock store's purchase dialog (0x430950) holds its price at
+     dialog + 0x84, which its "Price: $%d" line, its cash test and its Buy charge all read (the
+     reads Everything is Free rewrites). The price is scaled where it is set, so every read sees
+     price x N, rounded down, at least $1 ($0 stays $0, so Everything is Free stays free): right
+     after each seed packet's fixed price (the 5 + 3 + 1 calls of operator new that follow each write,
+     0x430A3E ... 0x431378, so the Extinct packets' $2000 that Store Upgrades and Items may change to
+     a Legendary $5000 or $0 is scaled after it), a tool's (0x431551, also the edx its cash test
+     reads), a nursery item's (0x432155, the same) and a chemical's (0x432721, after Store Upgrades
+     and Items' own chemical prices at 0x432716). Store Upgrades and Items charges its own items
+     (Time Warp, Add $1,000, the seed boxes, the greenhouses) and shows its prices with the same
+     scaling (ds_store_price, from the same ini line).
+
    Every site holds its stock bytes or nothing is written (../ftfp_ds_fish/install_sites.h). The
    result is in "Plant Tycoon Fix Patcher DLLs\Difficulty Sliders.log". */
 
@@ -46,9 +58,9 @@
 
 extern IMAGE_DOS_HEADER __ImageBase;
 
-enum { SALE, GROWTH, INFEST, THIRST, SLIDERS };
-static const char *const KEYS[SLIDERS] = {"SalePrices", "GrowthSpeed", "Infestation", "Thirst"};
-static const char *const NAMES[SLIDERS] = {"Sale Prices", "Growth Speed", "Infestation", "Thirst"};
+enum { SALE, GROWTH, INFEST, THIRST, STORE, SLIDERS };
+static const char *const KEYS[SLIDERS] = {"SalePrices", "GrowthSpeed", "Infestation", "Thirst", "StorePrices"};
+static const char *const NAMES[SLIDERS] = {"Sale Prices", "Growth Speed", "Infestation", "Thirst", "Store Prices"};
 static int tenths[SLIDERS];
 static int installed = 0;
 
@@ -172,6 +184,109 @@ __declspec(naked) static void stub_thirst(void) {
     }
 }
 
+/* ------------------------------------------------------------ store prices */
+
+#define STORE_SEED_1_SITE_VA 0x00430A3Eu
+#define STORE_SEED_2_SITE_VA 0x00430B99u
+#define STORE_SEED_3_SITE_VA 0x00430CB2u
+#define STORE_SEED_4_SITE_VA 0x00430EFAu
+#define STORE_SEED_5_SITE_VA 0x00430F9Eu
+#define STORE_SEED_6_SITE_VA 0x0043101Fu
+#define STORE_SEED_7_SITE_VA 0x0043123Bu
+#define STORE_SEED_8_SITE_VA 0x004312DEu
+#define STORE_SEED_9_SITE_VA 0x00431378u
+#define STORE_TOOL_SITE_VA 0x00431551u
+#define STORE_NURSERY_SITE_VA 0x00432155u
+#define STORE_CHEM_SITE_VA 0x00432721u
+#define OPERATOR_NEW 0x0044E894u
+
+static const unsigned char STORE_TOOL_STOCK[12] = {0x8B, 0x91, 0xE8, 0x06, 0x00, 0x00, 0x89, 0x96, 0x84, 0x00, 0x00, 0x00};
+static const unsigned char STORE_NURSERY_STOCK[12] = {0x8B, 0x90, 0xE8, 0x09, 0x00, 0x00, 0x89, 0x96, 0x84, 0x00, 0x00, 0x00};
+static const unsigned char STORE_CHEM_STOCK[6] = {0x89, 0x96, 0x84, 0x00, 0x00, 0x00};
+static unsigned char store_seed_stock[9][5];          /* call OPERATOR_NEW from each site */
+static const unsigned int STORE_SEED_SITES[9] = {
+    STORE_SEED_1_SITE_VA, STORE_SEED_2_SITE_VA, STORE_SEED_3_SITE_VA, STORE_SEED_4_SITE_VA, STORE_SEED_5_SITE_VA,
+    STORE_SEED_6_SITE_VA, STORE_SEED_7_SITE_VA, STORE_SEED_8_SITE_VA, STORE_SEED_9_SITE_VA};
+
+static const DWORD k_operator_new = OPERATOR_NEW;
+static const DWORD k_store_tool_back = 0x0043155Du;
+static const DWORD k_store_nursery_back = 0x00432161u;
+static const DWORD k_store_chem_back = 0x00432727u;
+
+static int __cdecl store_price(int price) {
+    return ds_store_price(price, tenths[STORE]);
+}
+
+static void __cdecl store_price_at(int *price) {
+    *price = store_price(*price);
+}
+
+/* edx = store_price(edx), every other register kept. */
+__declspec(naked) static void scale_edx(void) {
+    __asm {
+        pushad
+        push edx
+        call store_price
+        add esp, 4
+        mov dword ptr [esp + 0x14], eax
+        popad
+        ret
+    }
+}
+
+/* Called instead of operator new right after a seed packet's price write (esi the dialog). */
+__declspec(naked) static void stub_store_seed(void) {
+    __asm {
+        pushad
+        lea eax, [esi + 0x84]
+        push eax
+        call store_price_at
+        add esp, 4
+        popad
+        jmp dword ptr [k_operator_new]
+    }
+}
+
+__declspec(naked) static void stub_store_tool(void) {
+    __asm {
+        mov edx, dword ptr [ecx + 0x6E8]
+        call scale_edx
+        mov dword ptr [esi + 0x84], edx
+        jmp dword ptr [k_store_tool_back]
+    }
+}
+
+__declspec(naked) static void stub_store_nursery(void) {
+    __asm {
+        mov edx, dword ptr [eax + 0x9E8]
+        call scale_edx
+        mov dword ptr [esi + 0x84], edx
+        jmp dword ptr [k_store_nursery_back]
+    }
+}
+
+__declspec(naked) static void stub_store_chem(void) {
+    __asm {
+        call scale_edx
+        mov dword ptr [esi + 0x84], edx
+        jmp dword ptr [k_store_chem_back]
+    }
+}
+
+static int build_store(ftfp_site_write *w) {
+    int i;
+    for (i = 0; i < 9; ++i) {
+        unsigned int rel = OPERATOR_NEW - (STORE_SEED_SITES[i] + 5u);
+        store_seed_stock[i][0] = 0xE8;
+        memcpy(store_seed_stock[i] + 1, &rel, 4);
+        ftfp_site_branch(&w[i], STORE_SEED_SITES[i], 5, store_seed_stock[i], 0xE8, (const void *)stub_store_seed);
+    }
+    ftfp_site_branch(&w[i++], STORE_TOOL_SITE_VA, 12, STORE_TOOL_STOCK, 0xE9, (const void *)stub_store_tool);
+    ftfp_site_branch(&w[i++], STORE_NURSERY_SITE_VA, 12, STORE_NURSERY_STOCK, 0xE9, (const void *)stub_store_nursery);
+    ftfp_site_branch(&w[i++], STORE_CHEM_SITE_VA, 6, STORE_CHEM_STOCK, 0xE9, (const void *)stub_store_chem);
+    return i;
+}
+
 /* ------------------------------------------------------------ install */
 
 static int build(ftfp_site_write *w) {
@@ -189,12 +304,13 @@ static int build(ftfp_site_write *w) {
     if (tenths[THIRST]) {
         ftfp_site_branch(&w[n++], THIRST_SITE_VA, 5, THIRST_STOCK, 0xE9, (const void *)stub_thirst);
     }
+    if (tenths[STORE]) n += build_store(w + n);
     return n;
 }
 
 /* Called once by the executable's startup loader, before WinMain. */
 int __stdcall FtfpStartup(void) {
-    ftfp_site_write w[5];
+    ftfp_site_write w[17];
     int count;
     if (installed) return 1;
     __try {
@@ -209,6 +325,10 @@ int __stdcall FtfpStartup(void) {
     ds_write_log((HMODULE)&__ImageBase, installed, ftfp_failed_site, NAMES, tenths, SLIDERS);
     return installed;
 }
+
+/* The Store Prices slider for the companions that charge their own prices (../common/store_price.h):
+   price x N as the stock store's, or the price itself while the slider is off or not installed. */
+int __stdcall FtfpStorePrice(int price) { return installed ? store_price(price) : price; }
 
 /* For the patcher's tests. */
 int __stdcall FtfpPlantSlidersInstalled(void) { return installed; }

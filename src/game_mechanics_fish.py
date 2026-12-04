@@ -1616,7 +1616,12 @@ HIDDEN = (
                   "reads gives $0, so every store item and research costs $0, shows $0 and is never refused "
                   "for money, and the Upgrades page's items (Add Money then $0 for +$1,000) are free as with "
                   "Free upgrades. One of each, items already owned, room in a slot and the research levels "
-                  "stay. The table the save holds is never changed."),),
+                  "stay. The table the save holds is never changed."),
+                 ("slider_fish_store_prices", "the instruction that uses each of those reads (0x4274B1, 0x42811C, "
+                  "0x427557, 0x427564, 0x427B87, 0x427B94, 0x427EA6, 0x427EB3 and the research levels' 0x427654 to "
+                  "0x427782) gets price x slider, rounded down, at least $1, so the price shown, the money test "
+                  "and the charge agree; $0 (Everything is Free) stays $0. DS Store Items' and Multiple "
+                  "Ornaments' own prices are scaled the same way. The table the save holds is never changed."),),
     ),
     Fact(
         "Hidden click on the tank screen: the strip at the top of the tank, from (212, 4) to (480, "

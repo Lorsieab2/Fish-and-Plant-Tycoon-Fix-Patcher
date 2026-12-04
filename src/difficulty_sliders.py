@@ -12,11 +12,15 @@ number}}) and written by the patcher into "Difficulty Sliders.ini" beside "Diffi
 Sliders.dll" (native/common/difficulty_sliders.h), one line per ticked slider ("SalePrices=2").
 The DLL reads it at start; a slider whose row is off is not in the file and changes nothing.
 
+Store Prices (the owner, 2026-12-04: "Add it anyway"): the stock store's prices are scaled in
+"Difficulty Sliders.dll" (Fish: the 20 instructions that use the item table's price reads, which
+Everything is Free rewrites into zeros; Plant: the 12 places the purchase dialog's price is set),
+and the companions that charge their own prices (DS Store Items, Multiple Ornaments, Store
+Upgrades and Items: Time Warp, Add $1,000, the DS items, the ornament copies, the Legendary seeds,
+the new chemicals, seed boxes and greenhouses) ask its FtfpStorePrice export
+(native/common/store_price.h), so what is shown, tested and charged is one number everywhere.
+
 Left out (the owner: leave out a slider whose mechanic cannot be found or proven safe):
-  * Store prices: Fish Tycoon reads its store prices in about 25 places (each one a place
-    Everything is Free rewrites), Plant Tycoon writes its purchase price in 13, and four companion
-    DLLs (DS Store Items, Multiple Ornaments, Store Upgrades and Items, Extra Supply Slots) charge
-    their own prices; no single place covers what a player pays, sees and needs.
   * Breeding / pollination success: neither game has a roll for it (breeding and pollination
     always succeed), so there is nothing to scale.
 """
@@ -146,6 +150,19 @@ def _guide(first: str, *more: str) -> tuple[str, ...]:
 
 SLIDERS: dict[str, tuple[Slider, ...]] = {
     "fish": (
+        Slider("slider_fish_store_prices", "StorePrices", "0.1-10x Store Prices",
+               "Everything in the store costs this many times its price.",
+               "Every price you pay in the Supplies store is its price times the slider, rounded down, never "
+               "below $1: food, medicines, chemicals, eggs, plants, ornaments, Tank Two, the Golden Seahorse, "
+               "research, and with their settings the DS items, the Upgrades screen, Time Warp, Add $1,000 and "
+               "ornament copies. The price shown is the price charged. What is free (Everything is Free, Free "
+               "upgrades) stays free. Runs as a companion DLL the game loads at start; saves are unchanged.",
+               _guide("Makes everything in the Supplies store cost more (or less).",
+                      "It covers every item and research level, the Upgrades screen, Time Warp, Add $1,000 and "
+                      "ornament copies. The price you see is the price you pay. Prices are rounded down to the "
+                      "dollar and never drop below $1.",
+                      "What Everything is Free or Free upgrades makes free stays free. Add $1,000 still gives "
+                      "$1,000.")),
         Slider("slider_fish_sale_prices", "SalePrices", "0.1-10x Sale Prices",
                "Every fish you sell pays this many times its price.",
                "When a customer buys a fish, the money you get (and Money Earned) is its price times the slider, "
@@ -189,6 +206,19 @@ SLIDERS: dict[str, tuple[Slider, ...]] = {
                       "research still lowers how often a fish gets hungry.")),
     ),
     "plant": (
+        Slider("slider_plant_store_prices", "StorePrices", "0.1-10x Store Prices",
+               "Everything in the store costs this many times its price.",
+               "Every price you pay in the Supplies store is its price times the slider, rounded down, never "
+               "below $1: seeds, tools, chemicals and nursery items, and with their settings the Legendary "
+               "Seeds, the new chemicals, Time Warp, Add $1,000, the seed boxes and greenhouses. The price shown "
+               "is the price charged. What is free (Everything is Free, Free upgrades) stays free. Runs as a "
+               "companion DLL the game loads at start; saves are unchanged.",
+               _guide("Makes everything in the Supplies store cost more (or less).",
+                      "It covers seeds, tools, chemicals, nursery items and everything on the Upgrades view. The "
+                      "price you see is the price you pay. Prices are rounded down to the dollar and never drop "
+                      "below $1.",
+                      "What Everything is Free or Free upgrades makes free stays free. Add $1,000 still gives "
+                      "$1,000.")),
         Slider("slider_plant_sale_prices", "SalePrices", "0.1-10x Sale Prices",
                "Every plant a visitor buys pays this many times its price.",
                "When a visitor buys a plant, the cash you get (and Money Earned) is the price paid times the "

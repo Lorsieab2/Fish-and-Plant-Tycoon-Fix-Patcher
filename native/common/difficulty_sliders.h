@@ -76,6 +76,18 @@ static int ds_chance(int roll, int x, int tenths) {
     return (__int64)roll * 10 + (__int64)ds_random(10) < (__int64)x * tenths;
 }
 
+/* A store price x tenths / 10, rounded down as the game rounds its prices, never below $1 (only
+   what is free is $0) and never past signed 32 bits. $0 (Everything is Free, Free upgrades) stays
+   $0; at 1x, or with the slider off (0), the price itself. */
+static int ds_store_price(int price, int tenths) {
+    __int64 v;
+    if (tenths == 0 || tenths == DS_NORMAL || price <= 0) return price;
+    v = (__int64)price * tenths / 10;
+    if (v < 1) v = 1;
+    if (v > 0x7FFFFFFF) v = 0x7FFFFFFF;
+    return (int)v;
+}
+
 /* *money + amount, kept within signed 32 bits. */
 static void ds_add_money(int *money, int amount) {
     __int64 v = (__int64)*money + amount;
