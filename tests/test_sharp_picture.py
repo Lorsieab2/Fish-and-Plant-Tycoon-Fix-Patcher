@@ -33,6 +33,12 @@ import fish_patcher  # noqa: E402
 
 from ldw_paths import VANILLA_GAMES  # noqa: E402
 
+try:
+    import pefile  # noqa: F401  (not on CI: the DLL checks skip there)
+except ImportError:
+    pefile = None
+NEEDS_PEFILE = unittest.skipIf(pefile is None, "pefile is not installed")
+
 SETTING = "sharp_picture"
 DLL_NAME = "Sharp Picture.dll"
 NATIVE = ROOT / "native"
@@ -110,6 +116,7 @@ class TheRows(unittest.TestCase):
         self.assertEqual(gui.chosen_sharp_picture_fit(app), "bars")
 
 
+@NEEDS_PEFILE
 class TheDlls(unittest.TestCase):
     def test_exports_and_imports(self) -> None:
         import pefile
