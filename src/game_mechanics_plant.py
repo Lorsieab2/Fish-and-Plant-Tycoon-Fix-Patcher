@@ -215,6 +215,11 @@ AGES = (
     Fact(
         f"Age 7, once: each live branch has {below(100, 10)} chance to die with everything on it "
         "(dead foliage). Foliage-linked bugs can appear from here.",
+        patched=(("blue_dead", "brown (dead) parts are drawn blue: a dead branch or leaf, and every part of a dead "
+                  "plant, is drawn from the foliage's brown picture, which gets a bright blue overlay as it "
+                  "loads, following the shape of each sprite, in the greenhouses, the nursery, the selling "
+                  "screens and the pruning zoom. Living parts are drawn as before; plants and saves are "
+                  "unchanged. (The game draws no wilted flower or head: a dead plant draws no flowers.)"),),
     ),
     Fact("Age 21: the plant flowers. Plant Food, Bio-organic Plant Food and the Fertilizer Bomb's "
          "flowers and size only work before 21."),
