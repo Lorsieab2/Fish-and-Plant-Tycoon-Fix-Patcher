@@ -10108,7 +10108,7 @@
             "path": "Greenhouse Counts.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Greenhouse Counts.dll",
             "size": 94208,
-            "sha256": "5C0D5C7795152412D6A2D479D11150D3114C506FCFB3600673CA0051DA357AC3"
+            "sha256": "47E0E0A5DF4F561AF6BB4C0E07502D4524D264D278686F8779E326F222E6D1C9"
           }
         ]
       }
@@ -10130,7 +10130,7 @@
             "path": "Unused Flowers.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Unused Flowers.dll",
             "size": 97792,
-            "sha256": "A1CE41C30589D5D83C3C789861E2B36A1B5DEAB0EFAC71C3EC9A96AFA652D6D4"
+            "sha256": "3E198381D6B44F590B8547FF2FDD9D4FFD7E9BA334ED209A8C8743F493A74E44"
           },
           {
             "path": "Images/flowers64x64_grid.png",
@@ -10172,7 +10172,7 @@
             "path": "Extra Seed Boxes.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Extra Seed Boxes.dll",
             "size": 93696,
-            "sha256": "12F3D02274E3E2DBE36738271333BE70ABC0CCF71D152731C89237A76E725D49"
+            "sha256": "AC0A4ADEA724BBEB4F62F6CA105188FB1E6DBDD7E158EBE105B09F6C3714166C"
           },
           {
             "path": "Images/Chemicals_Grid_upgrades.png",
@@ -10210,7 +10210,7 @@
             "path": "Sort Seeds.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Sort Seeds.dll",
             "size": 91136,
-            "sha256": "D5878FE32BDF22C1C39420A948E8FC1E6917B47240F5DB582557C8D0F00CB90E"
+            "sha256": "702C9C6022768E0D5A33344502915A18E41668A84E7DBB5EF7C00FB4DB30ED6E"
           },
           {
             "path": "Images/sort_seeds_button.png",
@@ -10236,7 +10236,7 @@
             "path": "Optimize Prices.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Optimize Prices.dll",
             "size": 92160,
-            "sha256": "DBBE2746E79D47930DB9016B45C0DA2EC9D7CA176E8DF0C183EBC50BCCDB4617"
+            "sha256": "3BAEC314D5529D0DA7FE5F2E11779A5AFB80FFB7D4BB4F0CCCFE7E1C46612F75"
           },
           {
             "path": "Images/max_prices_button.png",
@@ -10360,7 +10360,7 @@
             "path": "Extra Greenhouses.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Extra Greenhouses.dll",
             "size": 103936,
-            "sha256": "633EF70F4762E2F0275ED40C7BFAF1DA4CD7236BD53547E589A4E5B60E2E0818"
+            "sha256": "69E4CB2FE59351B22EF30E71B56C074C99E7346EC56A7C371F894033D7CC98FC"
           },
           {
             "path": "Extra Greenhouses.ini",
@@ -10392,7 +10392,7 @@
             "path": "Extra Greenhouses.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Extra Greenhouses.dll",
             "size": 103936,
-            "sha256": "633EF70F4762E2F0275ED40C7BFAF1DA4CD7236BD53547E589A4E5B60E2E0818"
+            "sha256": "69E4CB2FE59351B22EF30E71B56C074C99E7346EC56A7C371F894033D7CC98FC"
           },
           {
             "path": "Extra Nurseries.ini",
@@ -10424,7 +10424,7 @@
             "path": "Extra Chemical Slots.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Extra Chemical Slots.dll",
             "size": 125440,
-            "sha256": "781F6C2B2A48D84FAAD7567BC0D06A10A083DEFD1E0A6351262B59F6F7560DB9"
+            "sha256": "04AA3876ABE072DFDCBCCC6F6B2A3B92BA917E2A01539E6FBE1662C4DDC536CC"
           }
         ]
       }
@@ -10448,7 +10448,7 @@
             "path": "Unicode Text.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Unicode Text.dll",
             "size": 168960,
-            "sha256": "8B67B3D3C03FB5A54D8F4890A96EB2624379C45A3BF1593C926B9DA40E1AD657"
+            "sha256": "2D17E8E19E0EF79F8FA2D0F0117F01418C7C0B549C1723945CB755A14C8EF354"
           },
           {
             "path": "Images/PTfontsmall_unicode.png",
@@ -10541,7 +10541,7 @@
             "path": "Translations.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Translations.dll",
             "size": 156160,
-            "sha256": "935E71DFAC79A9BAF62758AD43186939D77220E436A2AB48C761954A2845E065"
+            "sha256": "A286B71A5DDA057B61CF9E29D0D92642297CC06A9E95A1DFE8547D51799424C0"
           },
           {
             "path": "word-lists/burmesedict.txt",
@@ -10607,7 +10607,7 @@
             "path": "Unicode Text.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Unicode Text.dll",
             "size": 168960,
-            "sha256": "8B67B3D3C03FB5A54D8F4890A96EB2624379C45A3BF1593C926B9DA40E1AD657"
+            "sha256": "2D17E8E19E0EF79F8FA2D0F0117F01418C7C0B549C1723945CB755A14C8EF354"
           },
           {
             "path": "Fonts/unifont-18.0.01.otf",
@@ -10694,7 +10694,7 @@
             "path": "Unicode Text.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Unicode Text.dll",
             "size": 168960,
-            "sha256": "8B67B3D3C03FB5A54D8F4890A96EB2624379C45A3BF1593C926B9DA40E1AD657"
+            "sha256": "2D17E8E19E0EF79F8FA2D0F0117F01418C7C0B549C1723945CB755A14C8EF354"
           }
         ]
       }
@@ -10715,7 +10715,7 @@
             "path": "Click to Deselect.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Click to Deselect.dll",
             "size": 89088,
-            "sha256": "F44A23C9A6933E3A4D6B78766AA479AEFF9F4FD7027F7EFB32EF9AB01ACBF10F"
+            "sha256": "1B3AF9A5441C29AD3AB7F3501AC29405C36E097E45A39CA38C2A0072FE41EB2E"
           }
         ]
       }
@@ -10736,7 +10736,7 @@
             "path": "Prune Zoom.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Prune Zoom.dll",
             "size": 96768,
-            "sha256": "B6525B0432A39345166767DC9B492E276E3C5DE62A27DA858339687D663F1325"
+            "sha256": "3AE25442DB6B6B50AF96FE8C05A6F6F647229878243A77B27FC54C18619FD9A8"
           }
         ]
       }
