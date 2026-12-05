@@ -1837,8 +1837,8 @@ TIME_WARP = (
     Fact(
         "Not in the unpatched game.",
         patched=(("time_warp", "a clock on the Supplies store's Upgrades page (next to the Exotic Fish "
-                  "Eggs). Buy opens a small Windows popup: type how many real-time hours should pass "
-                  "(1-72), then Yes/No. It costs a flat $500, whatever the hours. It is refused, with "
+                  "Eggs). Buy opens the game's own rope box (its own font): type how many real-time "
+                  "hours should pass (1-72; nothing typed is 1), then OK/Cancel. It costs a flat $500, whatever the hours. It is refused, with "
                   "nothing charged, while time is stopped (Stop Time), with less than $500, or before a "
                   "tank has been opened since the game started."),
                  ("free_upgrades", "a warp costs $0."),),

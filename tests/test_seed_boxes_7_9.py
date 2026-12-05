@@ -86,7 +86,7 @@ class StoreTests(unittest.TestCase):
         def message(e):
             e.asked.append((e.wstring(e.arg(2)), e.wstring(e.arg(1)), e.arg(3)))
             return 6 if answer_yes else 7                                  # IDYES / IDNO
-        emu.hook_import("MessageBoxW", message, 16)
+        emu.hook_popups(message)
         for name, pop in (("GetActiveWindow", 0), ("GetForegroundWindow", 0), ("GetModuleHandleW", 4),
                           ("GetProcAddress", 8)):
             emu.hook_import(name, emu.record(name), pop)

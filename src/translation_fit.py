@@ -8,7 +8,7 @@ A line wider than its room is a WARNING, never an error: the translation stays u
 game Translations.dll fits it (re-broken where the English has line breaks, otherwise cut with an
 ellipsis, else the English). Lines whose room no run measured have the safe rule's room (the
 English's widest line plus a quarter, at least 16 pixels, never past the screen): "proven" is
-False for them. A Windows popup's text has no room (Windows wraps it).
+False for them. A store popup's text has no room (the patcher wraps it).
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ DATA = ROOT / "data" / "translation_limits.json"
 
 @dataclass(frozen=True)
 class Limit:
-    width: int | None          # pixels; None: no limit (a Windows popup)
+    width: int | None          # pixels; None: no limit (a store popup)
     font: int = 0              # the game's font number
     multiline: bool = False    # the English breaks lines (the game may re-break a translation)
     proven: bool = False       # measured by running the game's code (else the safe rule)

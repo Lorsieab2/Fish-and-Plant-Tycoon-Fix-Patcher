@@ -200,7 +200,7 @@ __declspec(noinline) static void auto_buy(char *scene, int i) {
            next save, as it keeps a purchase. */
         swprintf_s(text, 400, L"Unpurchase %s? It switches off. There is no refund, and buying it again costs "
                    L"the full price.", AUTO_ITEM[i].caption);
-        if (tw_confirm_as(AUTO_ITEM[i].caption, text)) {
+        if (tw_confirm_as(scene, AUTO_ITEM[i].caption, text)) {
             auto_owned[i] = 0;
             play_sound(SCENE_SOUND(scene), 0, SOUND_BUTTON);
             auto_set_tips(1);
@@ -209,11 +209,11 @@ __declspec(noinline) static void auto_buy(char *scene, int i) {
     }
     if (AT(state, S_CASH, unsigned int) < (unsigned int)cost) {
         swprintf_s(text, 400, L"You can't afford to buy this yet! %s costs $10,000.", AUTO_ITEM[i].caption);
-        tw_tell_as(AUTO_ITEM[i].caption, text);
+        tw_tell_as(scene, AUTO_ITEM[i].caption, text);
         return;
     }
     swprintf_s(text, 400, L"Buy %s for $%d?\n\n%s", AUTO_ITEM[i].caption, cost, AUTO_ITEM[i].description);
-    if (!tw_confirm_as(AUTO_ITEM[i].caption, text)) return;
+    if (!tw_confirm_as(scene, AUTO_ITEM[i].caption, text)) return;
     if (AT(state, S_CASH, unsigned int) < (unsigned int)cost || auto_owned[i]) return;
     add_cash(state, 0, -cost);
     auto_owned[i] = 1;

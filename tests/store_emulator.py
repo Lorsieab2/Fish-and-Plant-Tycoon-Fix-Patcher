@@ -87,6 +87,20 @@ def pe_image(data: bytes) -> tuple[int, int, list[tuple[int, int, int]], int]:
     return base, size, sections, imports
 
 
+class _PopupView:
+    """A gp_show(parent, kind, caption, text) call seen as MessageBoxW(window, text, caption, type)."""
+    _ORDER = (0, 3, 2, 1)
+
+    def __init__(self, emu: "Emulator") -> None:
+        object.__setattr__(self, "_emu", emu)
+
+    def arg(self, n: int) -> int:
+        return self._emu.arg(self._ORDER[n])
+
+    def __getattr__(self, name: str):
+        return getattr(self._emu, name)
+
+
 class Emulator:
     # An emulator's code hook refers back to it, so only the cycle collector frees one, and Unicorn's
     # memory is not what makes Python collect: the full suite builds thousands and once ran out of
@@ -204,6 +218,14 @@ class Emulator:
     def hook_import(self, name: str, handler: Callable[["Emulator"], int], pop: int) -> None:
         if name in self.imports:
             self.hook(self.imports[name], handler, pop)
+
+    def hook_popups(self, handler: Callable[["Emulator"], int]) -> None:
+        """The store DLLs' in-game popups (native/common/time_warp_popup.h gp_show(parent, kind,
+        caption, text)) answered by `handler` as it answered a Windows message box: it sees arg(1)
+        the text and arg(2) the caption, and IDYES (6) or IDOK (1) is Yes / OK."""
+        def shown(emu: "Emulator") -> int:
+            return 1 if handler(_PopupView(emu)) in (1, 6) else 0
+        self.hook(self.sym("_gp_show"), shown, 0)
 
     def record(self, label: str, result: int = 0, pop: int = 0, args: int = 0) -> Callable[["Emulator"], int]:
         def handler(emu: "Emulator") -> int:

@@ -59,6 +59,7 @@
 #include <stdio.h>
 #include "../ftfp_ds_fish/install_sites.h"
 #include "upgrade_sites.h"
+#define FTFP_POPUP_PLANT
 #include "../common/time_warp_popup.h"
 #include "../common/store_price.h"
 #include "../common/max_sale_price.h"
@@ -451,7 +452,7 @@ static int nursery_room(int *limit) {
     return for_sale == NULL || for_sale() < *limit;
 }
 
-static void restore_sale(char *pot) {
+static void restore_sale(char *greenhouse, char *pot) {
     wchar_t text[256];
     int limit;
     if (AT(pot, POT_SALE_KEPT, unsigned char) != SALE_KEPT) return;
@@ -474,7 +475,7 @@ static void restore_sale(char *pot) {
                    L"in the nursery, then put it on sale again.", limit > NURSERY_SPOTS ? L"nurseries are"
                    : L"nursery is", limit);
     }
-    tw_tell_as(L"Revival Potion", text);
+    tw_tell_as(greenhouse, L"Revival Potion", text);
 }
 
 static void apply_revival(char *greenhouse, int col, int row, char *plant) {
@@ -487,7 +488,7 @@ static void apply_revival(char *greenhouse, int col, int row, char *plant) {
     AT(pot, POT_CLOCK, unsigned int) = game_clock();
     if (plant != NULL && AT(plant, 8, char *) == pot) plant_value(plant, 0);
     price_as_planted(state, pot);
-    restore_sale(pot);
+    restore_sale(greenhouse, pot);
 }
 
 /* ------------------------------------------------------------ Revita-Seed */
@@ -937,11 +938,11 @@ static void time_warp(char *scene) {
     int hours, k, cost = price(WARP_PRICE);
     if (state == NULL) return;
     if (AT(state, S_SPEED, int) > 100) {
-        tw_tell(L"Time is stopped. Turn time back on in Options, then warp.");
+        tw_tell(scene, L"Time is stopped. Turn time back on in Options, then warp.");
         return;
     }
     if (AT(state, S_CASH, unsigned int) < (unsigned int)cost) {        /* the game's cash is unsigned (0x430D13) */
-        tw_tell(L"You can't afford to buy this yet! A Time Warp costs $500.");
+        tw_tell(scene, L"You can't afford to buy this yet! A Time Warp costs $500.");
         return;
     }
     numbers[0] = cost;
@@ -950,7 +951,7 @@ static void time_warp(char *scene) {
         swprintf_s(text, 256, L"Costs $%d. Your plants grow, ripen seeds and need water, and the seed shop "
                    L"restocks if due, as if you had been away.", cost);
     }
-    hours = tw_ask_hours(text);
+    hours = tw_ask_hours(scene, text);
     if (hours <= 0) return;
     numbers[0] = hours;
     numbers[1] = cost;
@@ -961,7 +962,7 @@ static void time_warp(char *scene) {
                    L"away that long. This cannot be undone.", hours, hours == 1 ? L"" : L"s", cost, hours,
                    hours == 1 ? L"" : L"s");
     }
-    if (!tw_confirm(text)) return;
+    if (!tw_confirm(scene, text)) return;
     if (AT(state, S_CASH, unsigned int) < (unsigned int)cost) return;
     add_cash(state, 0, -cost);
     play_sound(SCENE_SOUND(scene), 0, SOUND_BUTTON);
@@ -984,7 +985,7 @@ static void time_warp(char *scene) {
     if (AT(state, S_STARTED, unsigned int) > dt) AT(state, S_STARTED, unsigned int) -= dt;
     update_plants(state, 0);
     /* One age unit per 60 x speed seconds, and the catch-up has no cap: every unit of dt was played. */
-    tw_done(hours, AT(state, S_SPEED, int) > 0 ? dt / (60u * (unsigned int)AT(state, S_SPEED, int)) : 0,
+    tw_done(scene, hours, AT(state, S_SPEED, int) > 0 ? dt / (60u * (unsigned int)AT(state, S_SPEED, int)) : 0,
             L"age unit", cost,
             L"Time Warp done: %d {%1: one=hour | other=hours} played (%d {%2: one=age unit | other=age units}). "
             L"$%d paid.");
@@ -1013,11 +1014,11 @@ static void add_money(char *scene) {
     int cost = price(MONEY_PRICE);
     if (state == NULL) return;
     if (AT(state, S_CASH, unsigned int) < (unsigned int)cost) {
-        tw_tell_as(L"Add $1,000", L"You can't afford to buy this yet! +$1,000 costs $950.");
+        tw_tell_as(scene, L"Add $1,000", L"You can't afford to buy this yet! +$1,000 costs $950.");
         return;
     }
     swprintf_s(text, 128, L"Buy +$1,000 for $%d?", cost);
-    if (!tw_confirm_as(L"Add $1,000", text)) return;
+    if (!tw_confirm_as(scene, L"Add $1,000", text)) return;
     if (AT(state, S_CASH, unsigned int) < (unsigned int)cost) return;
     add_cash(state, 0, -cost);
     add_cash(state, 0, MONEY_GAIN);
@@ -1100,15 +1101,15 @@ static void buy_extra(char *scene, int i) {
     if (state == NULL || !extra_on(i)) return;
     owned = extra_owned[i]();
     if (owned >= EXTRA_COUNT) {
-        tw_tell_as(EXTRA_ITEM[i].caption, EXTRA_ITEM[i].all_owned);
+        tw_tell_as(scene, EXTRA_ITEM[i].caption, EXTRA_ITEM[i].all_owned);
         return;
     }
     if (AT(state, S_CASH, unsigned int) < (unsigned int)cost) {
-        tw_tell_as(EXTRA_ITEM[i].caption, EXTRA_ITEM[i].too_poor);
+        tw_tell_as(scene, EXTRA_ITEM[i].caption, EXTRA_ITEM[i].too_poor);
         return;
     }
     swprintf_s(text, 256, EXTRA_ITEM[i].confirm, owned + 2, cost);
-    if (!tw_confirm_as(EXTRA_ITEM[i].caption, text)) return;
+    if (!tw_confirm_as(scene, EXTRA_ITEM[i].caption, text)) return;
     if (AT(state, S_CASH, unsigned int) < (unsigned int)cost || extra_owned[i]() != owned) return;
     add_cash(state, 0, -cost);
     extra_buy[i]();
@@ -1157,17 +1158,17 @@ static void buy_box(char *scene) {
     if (state == NULL || all == 0) return;
     bought = boxes_bought();
     if (bought >= all) {
-        tw_tell_as(L"Extra Seed Box", all == EXTRA_BOXES ? L"You already have all six extra seed boxes!"
+        tw_tell_as(scene, L"Extra Seed Box", all == EXTRA_BOXES ? L"You already have all six extra seed boxes!"
                                                          : L"You already have all three extra seed boxes!");
         return;
     }
     if (AT(state, S_CASH, unsigned int) < (unsigned int)cost) {
-        tw_tell_as(L"Extra Seed Box", L"You can't afford to buy this yet! An extra seed box costs $1,000.");
+        tw_tell_as(scene, L"Extra Seed Box", L"You can't afford to buy this yet! An extra seed box costs $1,000.");
         return;
     }
     swprintf_s(text, 256, L"Buy the %s Seed Box for $%d?\n\nEven more space for your seeds! It opens a 40-seed "
                L"drawer in Seed Storage (Boxes %s).", BOX_NAMES[bought], cost, bought < 3 ? L"4-6" : L"7-9");
-    if (!tw_confirm_as(L"Extra Seed Box", text)) return;
+    if (!tw_confirm_as(scene, L"Extra Seed Box", text)) return;
     if (AT(state, S_CASH, unsigned int) < (unsigned int)cost || boxes_bought() != bought) return;
     add_cash(state, 0, -cost);
     boxes->set_owned(bought, 1);

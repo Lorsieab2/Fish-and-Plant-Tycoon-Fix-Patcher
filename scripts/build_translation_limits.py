@@ -31,8 +31,8 @@ and lines whose spot the run could not show get the SAFE rule: the English's wid
 quarter (at least 16 pixels), never more than the screen. They are marked "proven": false.
 
 The patcher DLLs' texts ("mod/..."): where the DLL draws them the room is its own layout's
-(MOD_SPOTS and COUNT_LINES below, from the DLL sources); a Windows popup's text wraps itself (no
-limit); the rest get the safe rule.
+(MOD_SPOTS and COUNT_LINES below, from the DLL sources); a store popup's text is wrapped by the patcher
+(no limit); the rest get the safe rule.
 
 The JSON holds numbers only (no game text): per key base ("strings/<id>", "mod/<id>"), the font,
 the pixel limit, whether the spot breaks lines ("multiline": the English has "\\n"), the kind of
@@ -857,7 +857,7 @@ def count_rooms(game: str) -> dict:
 
 
 def mod_limits(game: str) -> dict:
-    """{"mod/<id>": {...}}: a Windows popup's text wraps itself (no limit); the Counts button and the Counts
+    """{"mod/<id>": {...}}: a store popup's text is wrapped by the patcher (no limit); the Counts button and the Counts
     lines' parts their DLL's layout (MOD_SPOTS, COUNT_LINES); the rest the safe rule."""
     c = composer(game)
     out = {}

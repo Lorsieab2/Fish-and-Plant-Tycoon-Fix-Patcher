@@ -148,7 +148,7 @@ Fish Tycoon options:
   up to 10 extra copies per tank, for decoration only: the effect still
   counts once. Trash the copies before turning it off again.)
 - Time Warp (on by default; a $500 clock on the store's Upgrades screen:
-  type 1-72 hours in a Windows popup and the game plays them as time away)
+  type 1-72 hours in the game's own popup and the game plays them as time away)
 - Free upgrades (off by default; turns on the store's Upgrades screen:
   every item on that screen costs $0. The game's own store items keep
   their prices)
@@ -253,7 +253,7 @@ Plant Tycoon options:
   highest price a visitor still buys at (higher with the Golden Berries of
   Wealth); plants at that price sell much more slowly.)
 - Time Warp (on by default; a $500 clock on the store's Upgrades screen:
-  type 1-72 hours in a Windows popup and the game plays them as time away)
+  type 1-72 hours in the game's own popup and the game plays them as time away)
 - Free upgrades (off by default; turns on the store's Upgrades screen:
   every item on that screen costs $0. The game's own store items keep
   their prices)

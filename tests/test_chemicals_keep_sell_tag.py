@@ -101,7 +101,7 @@ class SellTagTests(unittest.TestCase):
         emu.hook_import("GetActiveWindow", lambda e: 0x1234, 0)
         emu.hook_import("GetForegroundWindow", lambda e: 0x1234, 0)
         emu.told = []
-        emu.hook_import("MessageBoxW", lambda e: (e.told.append((e.wstring(e.arg(2)), e.wstring(e.arg(1)))), 1)[1], 16)
+        emu.hook_popups(lambda e: (e.told.append((e.wstring(e.arg(2)), e.wstring(e.arg(1)))), 1)[1])
         return emu
 
     def tagged(self, emu, k: int, price: int = 1234, health: int = 80) -> int:

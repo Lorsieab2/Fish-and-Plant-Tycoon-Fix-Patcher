@@ -172,7 +172,7 @@ class ModString:
     dll: str                     # file name in "<Game> Fix Patcher DLLs"
     english: str
     limit: int | None = None     # bytes (ANSI) or UTF-16 units (wide); None: ABSOLUTE_MAX
-    wide: bool = False           # a UTF-16 text (Windows popups)
+    wide: bool = False           # a UTF-16 text (the store DLLs' in-game popups)
     note: str = ""
     patch: str = ""              # the setting (manifest id) it belongs to; "": its DLL's (DLL_PATCH)
     counted: bool = False        # a text with numbers its DLL asks Translations.dll for (COUNTED_STRINGS)
@@ -234,7 +234,7 @@ def _texts_of(setting: str, game: str, dll: str, *texts: str) -> None:
 
 _texts_of("time_warp", "fish", "DS Store Items.dll", "Time Warp", "Skip ahead in time! Choose how many\nhours (1-72) "
           "pass, as if you had been\naway that long. Your fish age, eat and\nresearch goes on.",
-          "Please type a whole number of hours from 1 to 72.", "How many hours should pass? (1-72)", "OK", "Cancel",
+          "Please type a whole number of hours from 1 to 72.", "How many hours should pass? (1-72)",
           "Time is stopped. Turn time back on in Options, then warp.",
           "Open a tank first, then come back to the store to warp.")
 _texts_of("add_money", "fish", "DS Store Items.dll", "Add $1,000",
@@ -245,7 +245,7 @@ _texts_of("extra_supply_slots", "fish", "DS Store Items.dll", "Extra Supply Slot
           "Seven more supply slots for medicine,\nchemicals and eggs, on two more pages.\nThe arrows beside the slots "
           "turn the\npage. One purchase opens all seven.")
 _texts_of("time_warp", "plant", "Store Upgrades and Items.dll", "Time Warp\nPrice: $ %i", "Time Warp",
-          "Please type a whole number of hours from 1 to 72.", "How many hours should pass? (1-72)", "OK", "Cancel",
+          "Please type a whole number of hours from 1 to 72.", "How many hours should pass? (1-72)",
           "Time is stopped. Turn time back on in Options, then warp.",
           "You can't afford to buy this yet! A Time Warp costs $500.")
 _texts_of("add_money", "plant", "Store Upgrades and Items.dll", "Add $1,000\nPrice: $ %i", "Add $1,000",
@@ -476,7 +476,7 @@ MOD_STRINGS: tuple[ModString, ...] = (
     _m(_F, _DS, "Treated: $", 36, note="'Treated: $475' under a price, in a 48-letter space"),
     *(_m(_F, _DS, t, wide=True) for t in (
         "Time Warp", "Please type a whole number of hours from 1 to 72.", "How many hours should pass? (1-72)",
-        "OK", "Cancel", "Time is stopped. Turn time back on in Options, then warp.",
+        "Time is stopped. Turn time back on in Options, then warp.",
         "Open a tank first, then come back to the store to warp.")),
     _m(_F, _DS, "Unpurchase ", 60, True, "followed by the machine's name and the next line"),
     _m(_F, _DS, "? It switches off. There is no refund, and buying it again costs the full price.", 170, True),
@@ -528,7 +528,7 @@ MOD_STRINGS: tuple[ModString, ...] = (
     _m(_P, _UP, "Treated: $%d", 20),
     *(_m(_P, _UP, t, wide=True) for t in (
         "Time Warp", "Please type a whole number of hours from 1 to 72.", "How many hours should pass? (1-72)",
-        "OK", "Cancel", "Time is stopped. Turn time back on in Options, then warp.",
+        "Time is stopped. Turn time back on in Options, then warp.",
         "You can't afford to buy this yet! A Time Warp costs $500.",
         "You already have all five extra greenhouses!",
         "You can't afford to buy this yet! An extra greenhouse costs $10,000.",
@@ -699,7 +699,7 @@ def mod_entries(game: str) -> list[tfmt.Entry]:
         limit = mod_limit(m)
         patch = patch_of(m)
         note = ([PATCH_NOTE + setting_name(game, patch)] if patch else []) + [
-            f"{m.dll}" + (" (Windows popup)" if m.wide else "")]
+            f"{m.dll}" + (" (popup)" if m.wide else "")]
         template = tfmt.parse_template(m.english)
         for n, conv in enumerate(template.conversions, start=1):
             note.append(f"%{n} ({conv.text}) = {'number' if conv.is_number else 'text'}")

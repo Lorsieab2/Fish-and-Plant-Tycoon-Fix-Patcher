@@ -1072,7 +1072,7 @@ class TranslationEditor:
 
     def room(self, row: tfmt.Row) -> tuple[int, int] | None:
         """(pixels, font) a line of the row may take: its recorded room, else the English's widest
-        line; None for a Windows popup's text (Windows wraps it)."""
+        line; None for a store popup's text (the patcher wraps it)."""
         limit = self.limit(row)
         if limit is not None:
             if limit.width is None:

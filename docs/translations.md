@@ -250,7 +250,7 @@ census again when the games and Unicorn are there and compares.
   measures it with the game's own measure and moves its start left so it ends at x 796 (its click area
   follows); English is drawn exactly as before, and only a label wider than the whole screen is cut,
   from its end.
-- **No limit.** A Windows popup's text (Time Warp's dialog, the store popups): Windows wraps it.
+- **No limit.** A store popup's text (Time Warp's, the store items'): the patcher wraps it in the game's box.
 
 The editor and the validator (`src/translation_fit.py`, `translation_format.validate(widths=...)`)
 measure each line of a translation (choices at their longest) with the game's font as Wrap to fit does
@@ -286,8 +286,7 @@ The game draws bytes with its own fonts. Until the patcher's Unicode font settin
 translation is shown in Windows-1252: Latin-1 (French, German, Spanish, Portuguese, Italian, Dutch,
 Nordic...) plus the usual quotes and dashes; any other letter shows as `?`. The editor warns about such
 letters. With the Unicode setting on, Translations.dll passes the text on as UTF-8 (see below), so
-Turkish, Polish, Russian, Japanese, Chinese... appear. Windows popups (Time Warp's) always get full
-Unicode. "Unicode Text.dll" reads every text by one rule (the same as the patcher's tools): each whole
+Turkish, Polish, Russian, Japanese, Chinese... appear. "Unicode Text.dll" reads every text by one rule (the same as the patcher's tools): each whole
 UTF-8 sequence is its character, any other byte its Windows-1252 character, one sequence at a time, so
 a translated line holding a player's name (which the game keeps one byte for a Windows-1252 character,
 UTF-8 for any other) draws correctly too.

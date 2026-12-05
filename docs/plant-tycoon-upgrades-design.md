@@ -156,7 +156,7 @@ a New Flowers site).
 | seed/chem sheet records, link record | 0x485F4C, 0x485F5C, 0x4875A4, 0x4875B4, 0x4882D4 | the sprite records above |
 
 The Extra Seed Box is sold through the Extra Greenhouse item's own Yes / No
-(`tw_confirm_as`, a Windows message box), not the stock purchase dialog: the
+(`tw_confirm_as`, the game's own question box), not the stock purchase dialog: the
 stock dialog sells one tool record per item and checks "the previous upgrade"
 by the record one row up, which one item for six boxes cannot lend (it used to
 borrow tool records 4, 9 and 14, one box per shelf place). A click: all bought

@@ -70016,7 +70016,7 @@
             "path": "DS Store Items.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/DS Store Items.dll",
             "size": 161280,
-            "sha256": "5A133E89E6F8E69E7523F288360C25FA33A09DCC8A5FA5CE2E32980B72A0943C"
+            "sha256": "2540777AA5C9E6F3B26EE562691A4FA0EA81795F8BCD4C740BA9E6A1CE48F464"
           },
           {
             "path": "Images/DS_EEL_Grid.png",
@@ -70217,7 +70217,7 @@
       "id": "time_warp",
       "name": "Time Warp",
       "summary": "Adds a Time Warp item to the store's Upgrades screen: $500 to skip 1-72 hours, as if you had been away.",
-      "description": "Adds a Time Warp item (a clock) to the Supplies store's Upgrades page (DS Store Items), which this setting turns on. Clicking it asks, in a small Windows popup, how many hours should pass (1 to 72), then asks Yes/No and charges a flat $500. Then every fish in all four tanks ages with every check (health, sickness, food, breeding and births), and research progresses, exactly as if you had been away that many real-life hours, with no catch-up cap. Plants or fish can starve, dry out or die along the way, as they would while you were away. Refused while time is stopped. Saves keep their layout.",
+      "description": "Adds a Time Warp item (a clock) to the Supplies store's Upgrades page (DS Store Items), which this setting turns on. Clicking it asks, in the game's own popup (its own box and font), how many hours should pass (type 1 to 72), then asks to confirm and charges a flat $500. Then every fish in all four tanks ages with every check (health, sickness, food, breeding and births), and research progresses, exactly as if you had been away that many real-life hours, with no catch-up cap. Plants or fish can starve, dry out or die along the way, as they would while you were away. Refused while time is stopped. Saves keep their layout.",
       "category": "main",
       "default": true,
       "requires_settings": [
@@ -70672,7 +70672,7 @@
             "path": "Translations.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Translations.dll",
             "size": 156160,
-            "sha256": "A286B71A5DDA057B61CF9E29D0D92642297CC06A9E95A1DFE8547D51799424C0"
+            "sha256": "D57A2DBEC119184365C5A582E3E22FD914474C767884875D52BD11261AE7B0F8"
           },
           {
             "path": "word-lists/burmesedict.txt",

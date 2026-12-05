@@ -10165,8 +10165,8 @@
           {
             "path": "Store Upgrades and Items.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Store Upgrades and Items.dll",
-            "size": 172032,
-            "sha256": "0013684F7B1159DC80B49BD36979E0533359E933D19B10FB480D16729E14C989"
+            "size": 172544,
+            "sha256": "B716F1359E62FAFBE2AB7D149468CF7F20B08DCFC83FE8C506EAC694AD9D84F4"
           },
           {
             "path": "Extra Seed Boxes.dll",
@@ -10257,7 +10257,7 @@
       "id": "time_warp",
       "name": "Time Warp",
       "summary": "Adds a Time Warp item to the store's Upgrades screen: $500 to skip 1-72 hours, as if you had been away.",
-      "description": "Adds a Time Warp item (a clock) to the Supplies store's Upgrades view (Add new store upgrades and items), which this setting turns on. Clicking it asks, in a small Windows popup, how many hours should pass (1 to 72), then asks Yes/No and charges a flat $500. Then every plant ages with every check (water, health, pests, seeds ripening, old age), and the seed shop restocks if it is due, exactly as if you had been away that many real-life hours, with no catch-up cap. Plants or fish can starve, dry out or die along the way, as they would while you were away. Refused while time is stopped. Saves keep their layout.",
+      "description": "Adds a Time Warp item (a clock) to the Supplies store's Upgrades view (Add new store upgrades and items), which this setting turns on. Clicking it asks, in the game's own popup (its own box and font), how many hours should pass (type 1 to 72), then asks to confirm and charges a flat $500. Then every plant ages with every check (water, health, pests, seeds ripening, old age), and the seed shop restocks if it is due, exactly as if you had been away that many real-life hours, with no catch-up cap. Plants or fish can starve, dry out or die along the way, as they would while you were away. Refused while time is stopped. Saves keep their layout.",
       "category": "main",
       "default": true,
       "requires_settings": [
@@ -10541,7 +10541,7 @@
             "path": "Translations.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Translations.dll",
             "size": 156160,
-            "sha256": "A286B71A5DDA057B61CF9E29D0D92642297CC06A9E95A1DFE8547D51799424C0"
+            "sha256": "D57A2DBEC119184365C5A582E3E22FD914474C767884875D52BD11261AE7B0F8"
           },
           {
             "path": "word-lists/burmesedict.txt",

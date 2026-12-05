@@ -85,8 +85,6 @@ static const tr_mod_text TR_MOD_TEXTS[] = {
     { 1, 1, 1000, 0, 0, 0x037ac90cu, "DS Store Items.dll", "ds_store_items.w.time_warp" },
     { 1, 1, 1000, 0, 0, 0x8ebaf352u, "DS Store Items.dll", "ds_store_items.w.please_type_a_whole_number_of_hours_from" },
     { 1, 1, 1000, 0, 0, 0x25012881u, "DS Store Items.dll", "ds_store_items.w.how_many_hours_should_pass_1_72" },
-    { 1, 1, 1000, 0, 0, 0x565339bcu, "DS Store Items.dll", "ds_store_items.w.ok" },
-    { 1, 1, 1000, 0, 0, 0x19766ed6u, "DS Store Items.dll", "ds_store_items.w.cancel" },
     { 1, 1, 1000, 0, 0, 0xeb90f3b7u, "DS Store Items.dll", "ds_store_items.w.time_is_stopped_turn_time_back_on_in_opt" },
     { 1, 1, 1000, 0, 0, 0x6b250e41u, "DS Store Items.dll", "ds_store_items.w.open_a_tank_first_then_come_back_to_the" },
     { 1, 1, 60, 0, 0, 0xc703bacbu, "DS Store Items.dll", "ds_store_items.w.unpurchase" },
@@ -218,8 +216,6 @@ static const tr_mod_text TR_MOD_TEXTS[] = {
     { 2, 1, 1000, 0, 0, 0x037ac90cu, "Store Upgrades and Items.dll", "store_upgrades_and_items.w.time_warp" },
     { 2, 1, 1000, 0, 0, 0x8ebaf352u, "Store Upgrades and Items.dll", "store_upgrades_and_items.w.please_type_a_whole_number_of_hours_from" },
     { 2, 1, 1000, 0, 0, 0x25012881u, "Store Upgrades and Items.dll", "store_upgrades_and_items.w.how_many_hours_should_pass_1_72" },
-    { 2, 1, 1000, 0, 0, 0x565339bcu, "Store Upgrades and Items.dll", "store_upgrades_and_items.w.ok" },
-    { 2, 1, 1000, 0, 0, 0x19766ed6u, "Store Upgrades and Items.dll", "store_upgrades_and_items.w.cancel" },
     { 2, 1, 1000, 0, 0, 0xeb90f3b7u, "Store Upgrades and Items.dll", "store_upgrades_and_items.w.time_is_stopped_turn_time_back_on_in_opt" },
     { 2, 1, 1000, 0, 0, 0x2d2b7374u, "Store Upgrades and Items.dll", "store_upgrades_and_items.w.you_can_t_afford_to_buy_this_yet_a_time" },
     { 2, 1, 1000, 0, 0, 0xb36abebdu, "Store Upgrades and Items.dll", "store_upgrades_and_items.w.you_already_have_all_five_extra_greenhou" },
@@ -363,7 +359,7 @@ static const tr_mod_text TR_MOD_TEXTS[] = {
     { 2, 0, 20, 0, 0, 0x21f3c22cu, "Plant Tycoon.exe", "plant_tycoon_exe.change_scene" },
     { 2, 0, 54, 0, 0, 0xb003998au, "Plant Tycoon.exe", "plant_tycoon_exe.click_here_to_change_the_background" },
 };
-#define TR_MOD_TEXT_COUNT 328
+#define TR_MOD_TEXT_COUNT 324
 
 /* Texts the game pushes as plain literals (src/translation_strings.py EXE_LITERALS_PLANT): the `push imm32`
    at va (stock: the literal's address, holding `english`) is pointed at the translation of the mod text

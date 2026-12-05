@@ -176,7 +176,7 @@ class FishTests(unittest.TestCase):
         def message(e):
             e.calls.append(("MessageBoxW", e.wstring(e.arg(2)), e.wstring(e.arg(1))))
             return 6 if answer_yes else 7
-        emu.hook_import("MessageBoxW", message, 16)
+        emu.hook_popups(message)
         for name in ("GetActiveWindow", "GetForegroundWindow"):
             emu.hook_import(name, lambda e: 0, 0)
         emu.hook(0x00417FA0, emu.record("hint", args=1), 4)
@@ -515,7 +515,7 @@ class PlantTests(unittest.TestCase):
         def message(e):
             e.calls.append(("MessageBoxW", e.wstring(e.arg(2)), e.wstring(e.arg(1))))
             return 6 if answer_yes else 7
-        emu.hook_import("MessageBoxW", message, 16)
+        emu.hook_popups(message)
         for name, pop in (("GetActiveWindow", 0), ("GetForegroundWindow", 0), ("GetModuleHandleW", 4),
                           ("GetProcAddress", 8)):
             emu.hook_import(name, emu.record(name), pop)

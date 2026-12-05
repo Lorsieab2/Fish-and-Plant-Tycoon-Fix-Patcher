@@ -61,6 +61,7 @@
 #include <string.h>
 #include "../ftfp_ds_fish/install_sites.h"
 #include "store_sites.h"
+#define FTFP_POPUP_FISH
 #include "../common/time_warp_popup.h"
 #include "../common/store_price.h"
 #include "store_data.h"
@@ -2207,8 +2208,9 @@ static void time_warp(char *impl, char *state) {
     unsigned int left;
     int numbers[3];
     int hours, price = price_of(&ITEM[ITEM_WARP]);
+    void *parent = P(impl, 0x20);                   /* the store, as its own questions have it */
     if (*I(state, S_SPEED_FISH) > 100) {
-        tw_tell(L"Time is stopped. Turn time back on in Options, then warp.");
+        tw_tell(parent, L"Time is stopped. Turn time back on in Options, then warp.");
         return;
     }
     if (*I(state, S_MONEY) < price) {
@@ -2216,7 +2218,7 @@ static void time_warp(char *impl, char *state) {
         return;
     }
     if (tank_scene == NULL) {
-        tw_tell(L"Open a tank first, then come back to the store to warp.");
+        tw_tell(parent, L"Open a tank first, then come back to the store to warp.");
         return;
     }
     numbers[0] = price;
@@ -2225,7 +2227,7 @@ static void time_warp(char *impl, char *state) {
         swprintf_s(text, 256, L"Costs $%d. Your fish age, eat and breed, and research goes on, as if you had "
                    L"been away.", price);
     }
-    hours = tw_ask_hours(text);
+    hours = tw_ask_hours(parent, text);
     if (hours <= 0) return;
     numbers[0] = hours;
     numbers[1] = price;
@@ -2236,7 +2238,7 @@ static void time_warp(char *impl, char *state) {
                    L"away that long. This cannot be undone.", hours, hours == 1 ? L"" : L"s", price, hours,
                    hours == 1 ? L"" : L"s");
     }
-    if (!tw_confirm(text)) return;
+    if (!tw_confirm(parent, text)) return;
     if (*I(state, S_MONEY) < price) return;
     charge(state, price);
     fish_update(tank_scene, 0);                         /* the real time so far, by the stock rules */
@@ -2250,7 +2252,7 @@ static void time_warp(char *impl, char *state) {
     }
     /* What the update made of those seconds: one age step per 60 x speed seconds (0x41FFE9); a
        chunk plus a fish's banked part of a step stays under every cap, so none of it was cut. */
-    tw_done(hours, (unsigned int)hours * 3600u / (60u * (unsigned int)*I(state, S_SPEED_FISH)), L"age step", price,
+    tw_done(parent, hours, (unsigned int)hours * 3600u / (60u * (unsigned int)*I(state, S_SPEED_FISH)), L"age step", price,
             L"Time Warp done: %d {%1: one=hour | other=hours} played (%d {%2: one=age step | other=age steps}). "
             L"$%d paid.");
 }
@@ -2791,7 +2793,7 @@ static int __fastcall on_mouse(void *scene, void *edx, int type, int x, int y) {
         hovered = hit_item(x, y);
     } else if (type == 3) {
         int hit = hit_item(x, y);
-        if (hit >= 0 && hit == selected && auto_unpurchase(hit)) return 0;   /* an owned Auto item, clicked again */
+        if (hit >= 0 && hit == selected && auto_unpurchase(P(store_impl(scene), 0x20), hit)) return 0;   /* an owned Auto item, clicked again */
         if (hit >= 0) selected = hit;
     }
     return 0;

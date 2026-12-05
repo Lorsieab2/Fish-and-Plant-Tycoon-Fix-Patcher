@@ -983,7 +983,7 @@ class StoreItemTests(unittest.TestCase):
         def message(e):
             e.calls.append(("MessageBoxW", e.wstring(e.arg(2)), e.wstring(e.arg(1))))
             return 6 if e.answers else 7
-        emu.hook_import("MessageBoxW", message, 16)
+        emu.hook_popups(message)
         for name_, pop in (("GetActiveWindow", 0), ("GetForegroundWindow", 0)):
             emu.hook_import(name_, emu.record(name_), pop)
         present = owned is not None

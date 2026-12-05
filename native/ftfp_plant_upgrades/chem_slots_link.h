@@ -170,16 +170,16 @@ __declspec(noinline) static void chem_buy(char *scene) {
     int cost = price(CHEM_SLOTS_PRICE);
     if (state == NULL || buy == NULL || chem_owned() < 0) return;
     if (chem_owned() > 0) {
-        tw_tell_as(L"Extra Chemical Slots", L"You already have the extra chemical slots!");
+        tw_tell_as(scene, L"Extra Chemical Slots", L"You already have the extra chemical slots!");
         return;
     }
     if (AT(state, S_CASH, unsigned int) < (unsigned int)cost) {
-        tw_tell_as(L"Extra Chemical Slots", L"You can't afford to buy this yet! The extra chemical slots cost $10,000.");
+        tw_tell_as(scene, L"Extra Chemical Slots", L"You can't afford to buy this yet! The extra chemical slots cost $10,000.");
         return;
     }
     swprintf_s(text, 256, L"Buy the extra chemical slots for $%d?\n\nA gold arrow in the greenhouse's Tools box "
                L"turns to a second page of 8 chemical slots.", cost);
-    if (!tw_confirm_as(L"Extra Chemical Slots", text)) return;
+    if (!tw_confirm_as(scene, L"Extra Chemical Slots", text)) return;
     if (AT(state, S_CASH, unsigned int) < (unsigned int)cost || chem_owned() != 0) return;
     add_cash(state, 0, -cost);
     buy();

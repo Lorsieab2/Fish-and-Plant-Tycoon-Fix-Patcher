@@ -1673,8 +1673,8 @@ TIME_WARP = (
     Fact(
         "Not in the unpatched game.",
         patched=(("time_warp", "a clock on the Nursery shelf of the Supplies store's Upgrades view "
-                  "(its tooltip shows the price). Clicking it opens a small Windows popup: type how many "
-                  "real-time hours should pass (1-72), then Yes/No. It costs a flat $500, whatever the "
+                  "(its tooltip shows the price). Clicking it opens the game's own popup (its own font): "
+                  "type how many real-time hours should pass (1-72) or step them with the arrows, then Yes/No. It costs a flat $500, whatever the "
                   "hours. It is refused, with nothing charged, while time is stopped (Stop Time) or "
                   "with less than $500."),
                  ("free_upgrades", "a warp costs $0."),),

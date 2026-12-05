@@ -50,7 +50,8 @@ def setting(game: dict) -> dict:
         "summary": "Adds a Time Warp item to the store's Upgrades screen: $500 to skip 1-72 hours, as if you had been away.",
         "description": (
             f"Adds a Time Warp item (a clock) to {game['screen']}, which this setting turns on. Clicking it "
-            "asks, in a small Windows popup, how many hours should pass (1 to 72), then asks Yes/No and charges a "
+            "asks, in the game's own popup (its own box and font), how many hours should pass (type 1 to 72), then asks to "
+            "confirm and charges a "
             f"flat $500. Then {game['ages']}, exactly as if you had been away that many real-life hours, with no "
             "catch-up cap. Plants or fish can starve, dry out or die along the way, as they would while you were "
             "away. Refused while time is stopped. Saves keep their layout."

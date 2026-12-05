@@ -117,7 +117,7 @@ __declspec(noinline) static void auto_buy(char *impl, char *state, int fin, int 
    with a Yes / No popup as the Time Warp's; Yes switches it off at once (no refund; buying it
    again costs the full price).  Nothing it did is undone: it only stops acting.  The sidecar
    keeps the new state with the next save, as it keeps a purchase. */
-__declspec(noinline) static int auto_unpurchase(int item) {
+__declspec(noinline) static int auto_unpurchase(void *parent, int item) {
     const store_item *it = &ITEM[item];
     int k, lang = german();
     wchar_t caption[64], text[300];
@@ -134,7 +134,7 @@ __declspec(noinline) static int auto_unpurchase(int item) {
         wcscat_s(text, 300, caption);
         wcscat_s(text, 300, L"? It switches off. There is no refund, and buying it again costs the full price.");
     }
-    if (tw_confirm_as(caption, text)) auto_owned[it->fin == FIN_FEEDER ? AUTO_FEEDER : AUTO_HEALER] = 0;
+    if (tw_confirm_as(parent, caption, text)) auto_owned[it->fin == FIN_FEEDER ? AUTO_FEEDER : AUTO_HEALER] = 0;
     return 1;
 }
 

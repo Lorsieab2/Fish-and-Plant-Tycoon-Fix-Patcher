@@ -1262,7 +1262,7 @@ class UpgradesScreenItem(unittest.TestCase):
         stock_updates = []
         emu.hook(0x0041FE70, lambda e: stock_updates.append(e.uc.reg_read(E.X.UC_X86_REG_ECX)) or 0, 0)
         emu.hook(emu.sym("_tw_ask_hours"), lambda e: 5, 0)
-        emu.hook_import("MessageBoxW", lambda e: 6, 16)                  # Yes / OK
+        emu.hook_popups(lambda e: 6)                  # Yes / OK
         for name in ("GetActiveWindow", "GetForegroundWindow"):
             emu.hook_import(name, lambda e: 0, 0)
         emu.call(emu.sym("_time_warp"), emu.read32(emu.scene + 8), emu.state)

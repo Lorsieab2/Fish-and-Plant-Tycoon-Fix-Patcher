@@ -932,7 +932,7 @@ class Entry:
     english: str
     notes: str = ""
     max_length: int | None = None     # the translation may not be longer (see too_long)
-    wide: bool = False                # counted in UTF-16 units (a Windows popup's text), not UTF-8 bytes
+    wide: bool = False                # counted in UTF-16 units (a store popup's text), not UTF-8 bytes
     is_format: bool = False           # the game or a DLL hands it to sprintf: a plain '%' reaches it as "%%"
 
 

@@ -180,9 +180,9 @@ class FishStoreTests(unittest.TestCase):
     def store(self, money: int, free: bool, add_money: bool = True, warp: bool = True, answer_yes: bool = True):
         emu = E.Emulator(FISH_EXE, self.dll, self.symbols)
         emu.hook_printf()
-        for name, pop in (("MessageBoxW", 16), ("GetActiveWindow", 0), ("GetForegroundWindow", 0),
-                          ("GetModuleHandleW", 4), ("GetTickCount", 0)):
-            emu.hook_import(name, emu.record(name, 6 if name == "MessageBoxW" else 0, args=4), pop)
+        emu.hook_popups(emu.record("MessageBoxW", 6, args=4))
+        for name, pop in (("GetActiveWindow", 0), ("GetForegroundWindow", 0), ("GetModuleHandleW", 4), ("GetTickCount", 0)):
+            emu.hook_import(name, emu.record(name, 0, args=4), pop)
         emu.hook(0x00417FA0, emu.record("hint", args=1), 4)                       # HINT
         emu.hook(0x004221A0, emu.record("dialog", args=1), 8)                     # DIALOG_INIT(string id, 1)
         emu.hook(0x00401D00, emu.record("run", 0 if answer_yes else 1), 8)        # DIALOG_RUN: 0 = Yes
@@ -421,11 +421,8 @@ class FishStoreTests(unittest.TestCase):
             return 6 if answer_yes else 7                                         # IDYES / IDNO
         def updates(e):
             return sum(1 for c in e.calls if c[0] == "update")
-        def ask_hours(e):
-            e.write32(e.arg(4) + 4, hours)                                        # tw_dialog_data.hours
-            return 1
-        emu.hook_import("MessageBoxW", message, 16)
-        emu.hook_import("DialogBoxIndirectParamW", ask_hours, 20)
+        emu.hook_popups(message)
+        emu.hook(emu.sym("_tw_ask_hours"), lambda e: hours, 0)                   # the hours picker
         emu.hook(0x0041FE70, lambda e: (e.calls.append(("update", self.money(e))), 0)[1], 0)   # the fish update
         self.buy(emu, "warp")
         return emu, [c for c in emu.calls if c[0] == "message"]
@@ -483,8 +480,8 @@ class PlantStoreTests(unittest.TestCase):
         def message(e):
             e.calls.append(("MessageBoxW", e.wstring(e.arg(1))))
             return 6 if answer_yes else 7                                         # IDYES / IDNO
-        emu.hook_import("MessageBoxW", message, 16)
-        emu.hook_import("DialogBoxIndirectParamW", emu.record("hours dialog"), 20)  # cancelled
+        emu.hook_popups(message)
+        emu.hook(emu.sym("_tw_ask_hours"), emu.record("hours dialog"), 0)         # cancelled
         for name, pop in (("GetActiveWindow", 0), ("GetForegroundWindow", 0), ("GetModuleHandleW", 4),
                           ("GetProcAddress", 8)):
             emu.hook_import(name, emu.record(name), pop)
@@ -660,11 +657,8 @@ class PlantStoreTests(unittest.TestCase):
             e.calls.append(("MessageBoxW", e.wstring(e.arg(1)), self.cash(e), e.read32(pot + 0x04),
                             sum(1 for c in e.calls if c[0] == "update")))
             return 6 if answer_yes else 7
-        def ask_hours(e):
-            e.write32(e.arg(4) + 4, hours)
-            return 1
-        emu.hook_import("MessageBoxW", message, 16)
-        emu.hook_import("DialogBoxIndirectParamW", ask_hours, 20)
+        emu.hook_popups(message)
+        emu.hook(emu.sym("_tw_ask_hours"), lambda e: hours, 0)
         emu.hook(0x00403430, lambda e: now, 0)                                    # the game's clock
         emu.hook(0x0041D810, emu.record("update"), 0)                             # the plant update
         self.click(emu, 310, 310)
