@@ -14,7 +14,9 @@
    filter into a Direct3D 9Ex device of our own on the game's window and presents it -- black bars at the sides
    (the default), or stretched to fill ("Stretch=1" in "Sharp Picture.ini" beside this DLL, the patcher's Settings
    window).  At exactly 800x600 SDL draws, as stock.  The game reads the mouse itself (SDL_GetMouseState, window
-   pixels), so the mouse is left alone: every click lands where it did before.
+   pixels), so the mouse is left alone here: every click lands where it did before.  Big Window.dll (the Big Window
+   setting), which converts the mouse to the picture's pixels, asks where the filter drew the picture
+   (FtfpSharpPictureRect), so bars and stretch both map exactly.
 
    ALL OR NONE.  Installed only when SDL2.dll is loaded and reports 2.0.3, the five thunks and the frame routine's
    four calls hold their stock bytes, and the five import slots hold SDL2.dll's own functions; the five slots are
@@ -68,6 +70,7 @@ static wm_info_fn wm_info;
 static int installed;
 static HWND game_window;
 static int drawing;             /* this frame is ours: SDL's Clear and Copy are skipped */
+static int shown;               /* the filter drew the last frame shown */
 static const void *frame_pixels;
 static int frame_pitch;
 static void *frame_texture;
@@ -154,12 +157,14 @@ static void __cdecl hook_render_present(void *renderer) {
             now = 1;
             ok = 0;
         }
+        shown = ok;
         if (ok) return;
         if (now) sp_fail();   /* our device failed: from now on SDL draws (else the window went back to 800x600) */
         /* this frame: SDL's own Clear and Copy, skipped above */
         real_render_clear(renderer);
         real_render_copy(renderer, frame_texture, NULL, NULL);
     }
+    shown = 0;
     real_render_present(renderer);
 }
 
@@ -244,6 +249,14 @@ int __stdcall FtfpStartup(void) {
     }
     write_install_log();
     return installed;
+}
+
+/* Where the filter draws the picture in the window now (x, y, w, h in window pixels); 0 while SDL draws it. */
+int __stdcall FtfpSharpPictureRect(int *x, int *y, int *w, int *h) {
+    int cw, ch;
+    if (!shown || x == NULL || y == NULL || w == NULL || h == NULL || !scaled(&cw, &ch)) return 0;
+    sp_fit(cw, ch, x, y, w, h);
+    return 1;
 }
 
 /* For the patcher's tests. */

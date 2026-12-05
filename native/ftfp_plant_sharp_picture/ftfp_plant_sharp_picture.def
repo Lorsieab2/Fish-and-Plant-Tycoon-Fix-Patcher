@@ -2,3 +2,4 @@ LIBRARY "Sharp Picture"
 EXPORTS
     FtfpStartup = _FtfpStartup@0
     FtfpSharpPictureInstalled = _FtfpSharpPictureInstalled@0
+    FtfpSharpPictureRect = _FtfpSharpPictureRect@16

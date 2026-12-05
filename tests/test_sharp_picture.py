@@ -123,7 +123,9 @@ class TheDlls(unittest.TestCase):
         for game in ("fish", "plant"):
             pe = pefile.PE(str(dll(game)))
             exports = sorted(e.name.decode() for e in pe.DIRECTORY_ENTRY_EXPORT.symbols)
-            self.assertEqual(exports, ["FtfpSharpPictureInstalled", "FtfpStartup"], game)
+            # Plant's also says where it draws the picture, for Big Window.dll's mouse (tests/test_big_window.py)
+            extra = ["FtfpSharpPictureRect"] if game == "plant" else []
+            self.assertEqual(exports, sorted(["FtfpSharpPictureInstalled", "FtfpStartup", *extra]), game)
             libs = sorted(d.dll.decode().upper() for d in pe.DIRECTORY_ENTRY_IMPORT)
             self.assertEqual(libs, ["KERNEL32.DLL", "USER32.DLL"], game)
             names = {i.name.decode() for d in pe.DIRECTORY_ENTRY_IMPORT for i in d.imports if i.name}
