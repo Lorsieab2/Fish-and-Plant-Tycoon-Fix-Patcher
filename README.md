@@ -54,6 +54,17 @@ never needs the internet.
   before. It runs as a companion DLL the game loads at start
   (`Fish Tycoon Fix Patcher DLLs\No C Cheat.dll`), which changes one byte
   only if the game's code is the stock code: `native/ftfp_no_c_cheat/ftfp_no_c_cheat.c`.
+- Dead fish and brown/dead plant parts are colored blue, and colored red (both
+  off by default; they exclude each other; Owner's Defaults ticks blue, Select
+  All ticks blue only). "Clearly denotes dead fish and plants with a bright
+  blue (or red) overlay." A dead fish is drawn from the game's dead-fish
+  pictures; with this setting every visible pixel of those pictures is set to
+  exactly RGB(0,0,255) (red: RGB(255,0,0)) as the game loads them, keeping each
+  sprite's alpha, so a dead fish is that colour in every tank and everywhere
+  else it is drawn. Living fish look as before. The patcher writes the colour
+  into `Dead Colour.ini` beside the DLL (missing means blue). It runs as a companion DLL (`Fish Tycoon Fix Patcher DLLs\Blue Dead
+  Fish.dll`) that replaces one call in the game's image loader, only if the
+  game's code there is the stock code: `native/ftfp_blue_dead_fish/ftfp_blue_dead_fish.c`.
 - Universal supply slots 2-4 for the eight supported medicine, chemical, and
   egg types.
 - Buy Multiple Golden Seahorses (off by default). Allows purchasing of multiple Golden
@@ -883,6 +894,19 @@ never needs the internet.
   save as its short form ("...", "2...") and whole in `Plant Tycoon Fix
   Patcher Data\Names <slot>.dat` (the shared Names format), in any script,
   typed (an input method's text too) and drawn as in Fish Tycoon.
+- Dead fish and brown/dead plant parts are colored blue (off by default; Select
+  All and Owner's Defaults tick it). "Clearly denotes dead fish and plants with
+  a bright blue overlay." A dead branch or leaf, and every part of a dead plant,
+  is drawn from the foliage's brown picture; with this setting those pictures
+  get a bright blue overlay as the game loads them, following each sprite's
+  own shape (pure blue or pure red, per the setting), in the greenhouses, the nursery, the selling screens
+  and the pruning zoom. Living parts look as before and plants and saves are
+  unchanged. The game draws no wilted flower or head differently (a dead plant
+  draws no flowers), so there is nothing else to colour. It runs as a companion
+  DLL (`Plant Tycoon Fix Patcher DLLs\Blue Dead Plants.dll`) that replaces one
+  call in the game's image loader, only if the game's code there is the stock
+  code, and works together with Zoom in when pruning:
+  `native/ftfp_blue_dead_plant/ftfp_blue_dead_plant.c`.
 
 ## Use
 
@@ -1044,6 +1068,20 @@ folder never fails with "path too long".
   without its file is empty even when the player list still names someone,
   and a slot whose file holds a player is that player even when the list says
   "NEW PLAYER" (all the tools list players this way).
+  The same window has two more choices, as in the Virtual Villagers Fun
+  Patcher. **Move** takes the player itself, keeping its name, to another
+  slot, with every file tied to its slot (its saves, the patcher's own files
+  for it and their `.previous`, `.tmp` and `.unreadable` copies, and the
+  `Names <slot>.dat` long-names sidecar), and leaves its slot empty; the player
+  list entry goes with it. No file records its slot inside, so the files are
+  renamed to the new slot number. It shows every file first (No is the
+  default), backs the save folder up first (`(before move)`), keeps an
+  occupied target's files in `Backups\Replaced by move <date> - Player <n> -
+  <name>` (never deleted) and puts everything back if anything fails.
+  **Delete** sends every file of a slot to the Recycle Bin (never a permanent
+  delete): its saves, the patcher's own files for it and its files inside each
+  backup and set-aside folder. Pictures are never touched, no new backup is
+  made, and it lists the files and asks twice (No is the default both times).
 - **Game Mechanics.** A read-only page, with a tab for each game, on how the
   games really work underneath, read from their code:
   - time away, health, food, sickness, pests, breeding, seeds, the store,

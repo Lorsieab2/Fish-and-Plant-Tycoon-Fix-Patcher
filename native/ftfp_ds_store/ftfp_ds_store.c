@@ -62,6 +62,7 @@
 #include "../ftfp_ds_fish/install_sites.h"
 #include "store_sites.h"
 #include "../common/time_warp_popup.h"
+#include "../common/store_price.h"
 #include "store_data.h"
 #include "../common/max_sale_price.h"
 
@@ -1944,7 +1945,8 @@ static const store_item ITEM[ITEMS] = {
         "Ver\xE4ndert die K\xF6rper von Fischen.\nReicht f\xFCr 3 Behandlungen." } },
 };
 
-static int price_of(const store_item *it) { return free_on ? 0 : it->price; }
+/* Free upgrades / Everything is Free: $0; else the price, through the Store Prices slider. */
+static int price_of(const store_item *it) { return free_on ? 0 : ftfp_store_price(it->price); }
 
 static int page_upgrades = 0;
 static int selected = -1, hovered = -1;

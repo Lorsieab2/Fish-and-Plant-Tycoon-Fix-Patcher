@@ -32,6 +32,7 @@
 #include <string.h>
 #include "../ftfp_ds_fish/install_sites.h"
 #include "orn_sites.h"
+#include "../common/store_price.h"
 
 #define STATE_GLOBAL 0x0045ABDCu
 #define TANK_STRIDE 0x51EC
@@ -391,7 +392,7 @@ static int __cdecl store_click(char *store, int item) {
     if (state == NULL || item < FIRST_ORNAMENT || item > LAST_ORNAMENT) return 0;
     if (*I(state, ITEM_OWNED(item)) == 0) return 0;                 /* the first one: the stock purchase */
     if (*(unsigned char *)(state + S_REGISTERED) == 0 && !trial_item(item)) return 0;
-    price = everything_free ? 0 : *I(state, ITEM_PRICE(item));
+    price = everything_free ? 0 : ftfp_store_price(*I(state, ITEM_PRICE(item)));   /* the Store Prices slider */
     if (price > *I(state, S_MONEY)) {
         api.hint(P(store, STORE_HINTS), NULL, HINT_NO_MONEY);
         return 1;

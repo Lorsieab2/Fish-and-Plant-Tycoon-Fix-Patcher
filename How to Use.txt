@@ -350,6 +350,16 @@ the player list still shows a name there. A slot in use can be copied over
 too: the question names the player who will be replaced (No is the
 default), and their files are kept in Backups\Replaced by copy <date> -
 Player <n> - <name>.
+The same window can also Move or Delete (the "Do:" choice). Move takes the
+chosen player, with its name, to another slot together with every file tied
+to its slot (saves, the patcher's own files, its Names file), and leaves its
+slot empty. It lists every file first (No is the default), backs the save
+folder up first, as "Backup <date> (before move)", keeps the files of a player
+in the slot it moves to in Backups\Replaced by move <date> - Player <n> -
+<name> (never deleted), and undoes everything if it fails. Delete sends every
+file of a slot to the Recycle Bin (its saves, the patcher's own files and
+its files inside each backup; pictures stay; no new backup) after listing
+them and asking twice, so anything can be put back from the Recycle Bin.
 
 Tools tab, Breeding Guide: pick the game, a save folder and a player. Tabs
 for each part (Fish: Fins and Bodies; Plant: Flowers and Foliage), the

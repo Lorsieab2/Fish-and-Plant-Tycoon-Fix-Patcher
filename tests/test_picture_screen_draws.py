@@ -26,8 +26,9 @@ except ImportError:
     READY = False
 
 import pictures_screens as S  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA = VANILLA_GAMES
 PLANT = VANILLA / "Plant Tycoon"
 FISH = VANILLA / "Fish Tycoon"
 

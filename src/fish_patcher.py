@@ -19,6 +19,7 @@ import tempfile
 from typing import Any
 from datetime import datetime, timezone
 
+import difficulty_sliders
 import ds_fish_loader
 import translations
 
@@ -565,6 +566,73 @@ def install_unicode_ini(manifest: dict[str, Any], enabled: set[str], staging: Pa
     return summary
 
 
+SHARP_PICTURE_SETTING = "sharp_picture"
+SHARP_PICTURE_DLL = "Sharp Picture.dll"
+SHARP_PICTURE_INI = "Sharp Picture.ini"
+SHARP_PICTURE_FITS = ("bars", "stretch")
+
+
+def sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], fit: str | None = None) -> tuple[str, bytes] | None:
+    """(destination, text) of the "Sharp Picture.ini" written beside Plant Tycoon's "Sharp Picture.dll" when
+    Sharp Full Screen Picture (4K Filter) is on: "Stretch=1" when the Settings window chose stretch, else
+    "Stretch=0" (black bars, the default). Always written with the DLL, so a copy patched again keeps no old
+    choice."""
+    if SHARP_PICTURE_SETTING not in enabled:
+        return None
+    companion = manifest_settings(manifest).get(SHARP_PICTURE_SETTING, {}).get("companion")
+    if not isinstance(companion, dict) or companion.get("loader_tail") != SHARP_PICTURE_DLL:
+        return None
+    dll = next((f for f in companion.get("files", [])
+                if Path(str(f.get("destination", ""))).name == SHARP_PICTURE_DLL), None)
+    if dll is None:
+        return None
+    folder = Path(str(dll["destination"])).parent.as_posix()
+    stretch = 1 if fit == "stretch" else 0
+    newline = chr(13) + chr(10)
+    text = (f"; Written by the patcher for Sharp Full Screen Picture (4K Filter).{newline}"
+            f"[Sharp Picture]{newline}Stretch={stretch}{newline}")
+    return f"{folder}/{SHARP_PICTURE_INI}", text.encode("utf-8")
+
+
+def install_sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], staging: Path,
+                              fit: str | None) -> list[dict[str, Any]]:
+    found = sharp_picture_ini(manifest, enabled, fit)
+    if found is None:
+        return []
+    destination, data = found
+    target = staging / Path(destination)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    replaced = target.exists()
+    target.write_bytes(data)
+    return [{"setting": SHARP_PICTURE_SETTING, "path": destination, "action": "replaced" if replaced else "added"}]
+
+
+DEAD_COLOUR_SETTINGS = {"blue_dead": "blue", "red_dead": "red"}
+DEAD_COLOUR_INI = "Dead Colour.ini"
+
+
+def install_dead_colour_ini(manifest: dict[str, Any], enabled: set[str], staging: Path) -> list[dict[str, Any]]:
+    """Write "Dead Colour.ini" ("Colour=blue" or "Colour=red") beside the Blue Dead DLL for whichever of the two
+    dead-colour settings is on; the DLL reads it (missing or unreadable means blue)."""
+    chosen = next((c for sid, c in DEAD_COLOUR_SETTINGS.items() if sid in enabled), None)
+    if chosen is None:
+        return []
+    settings = manifest_settings(manifest)
+    dll = next((f for sid in DEAD_COLOUR_SETTINGS if sid in settings
+                for f in (settings[sid].get("companion") or {}).get("files", [])), None)
+    if dll is None:
+        return []
+    destination = f"{Path(str(dll['destination'])).parent.as_posix()}/{DEAD_COLOUR_INI}"
+    target = staging / Path(destination)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    replaced = target.exists()
+    newline = chr(13) + chr(10)
+    text = f"; Written by the patcher: the colour of dead fish and plants (blue or red).{newline}"            f"[Dead Colour]{newline}Colour={chosen}{newline}"
+    target.write_bytes(text.encode("ascii"))
+    return [{"setting": "blue_dead" if chosen == "blue" else "red_dead", "path": destination,
+             "action": "replaced" if replaced else "added"}]
+
+
 def install_companion_files(plan: list[dict[str, Any]], staging: Path) -> list[dict[str, Any]]:
     """Copy each planned companion file into the staged output, read back."""
     summary: list[dict[str, Any]] = []
@@ -810,6 +878,9 @@ def apply_manifest(args: argparse.Namespace) -> int:
             translations.write_choice_into(staging, "fish")
         report["companion_files"] += install_unicode_ini(manifest, enabled, staging, getattr(args, "unicode_font", None),
                                                          getattr(args, "unicode_font_file", None))
+        report["companion_files"] += install_dead_colour_ini(manifest, enabled, staging)
+        report["companion_files"] += difficulty_sliders.install_ini("fish", manifest, enabled, staging,
+                                                                    getattr(args, "sliders", None))
         report["backup_dir"] = str(long_paths.plain(backup_dir))
         report["output_exe"] = str(output_dir / output_exe_name)
         write_json(staging / ".fish_tycoon_bug_fix_output.json", {

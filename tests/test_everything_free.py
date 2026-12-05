@@ -35,6 +35,7 @@ import experimental  # noqa: E402
 import fish_patcher  # noqa: E402
 import pin_everything_free as P  # noqa: E402
 import plant_patcher  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 try:
     import store_emulator as E
@@ -43,7 +44,7 @@ except ImportError:                     # Unicorn is not installed
 
 SETTING = "everything_free"
 TEXT = "Every store item and upgrade is free. Obviously a cheat mod, have fun!"
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA = VANILLA_GAMES
 EXES = {"fish": VANILLA / "Fish Tycoon" / "Fish Tycoon.exe", "plant": VANILLA / "Plant Tycoon" / "Plant Tycoon.exe"}
 PATCHERS = {"fish": fish_patcher, "plant": plant_patcher}
 
@@ -170,9 +171,9 @@ class GuiTests(unittest.TestCase):
                     app._set_selection(game, gui.preset_selection(preset, game))
                     self.assertFalse(var.get(), f"{preset} leaves the cheat off")
                     # (both keep Render Unicode with In-Game Fonts and so leave Use Unicode Font,
-                    # which excludes it, off)
+                    # which excludes it, off, and keep the blue dead colour and so leave the red off)
                     left_off = {SETTING} | (gui.OWNERS_DEFAULTS_OFF if preset == "owners_defaults"
-                                            else {"unicode_system_font"})
+                                            else {"unicode_system_font", "red_dead"})
                     others = [v.get() for sid, v in app.patch_vars[game].items() if sid not in left_off]
                     self.assertTrue(all(others), f"{preset} still turns every other setting on")
                 app._set_selection(game, gui.preset_selection("default_patches", game))

@@ -37,6 +37,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 import breeding_fish as BF  # noqa: E402
 import breeding_plant as BP  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 try:
     import store_emulator as E
@@ -44,7 +45,7 @@ try:
 except ImportError:          # Unicorn is not installed
     E = None
 
-VANILLA = E.VANILLA if E else Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA = E.VANILLA if E else VANILLA_GAMES
 FISH_EXE = VANILLA / "Fish Tycoon" / "Fish Tycoon.exe"
 PLANT_EXE = VANILLA / "Plant Tycoon" / "Plant Tycoon.exe"
 FISH_DLL = ROOT / "assets" / "fish_tycoon_ds_store" / "DS Store Items.dll"

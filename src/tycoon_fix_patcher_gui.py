@@ -12,6 +12,7 @@ from tkinter import filedialog, messagebox, ttk
 import webbrowser
 
 import cheat
+import difficulty_sliders as sliders
 import experimental
 import tools_tab
 
@@ -75,7 +76,7 @@ PRESET_TITLES = {key: text for text, key in PRESET_BUTTONS}
 # Money are therefore ticked by it. The owner (2026-11-01): "For Owner's Defaults,
 # I'd like to have the ingame fonts toggled on." So Render Unicode with In-Game
 # Fonts is on and Use Unicode Font (which excludes it) stays off.
-OWNERS_DEFAULTS_OFF = frozenset({"everything_free", "unicode_system_font"})
+OWNERS_DEFAULTS_OFF = frozenset({"everything_free", "unicode_system_font", "red_dead"})
 # The owner (2026-11-01): "anything that sets prices to 0 is DEFAULT OFF".
 # Every setting that makes a price $0; tests pin them off by default and out
 # of Default Patches.
@@ -109,6 +110,8 @@ PATCH_HELP = {
             "Cheats and anything free stay off until you tick them: every setting that makes prices "
             "$0 (Free upgrades and Everything is Free), Add Money, Buy Multiple Golden Seahorses "
             "and the Optimize Prices button.",
+            "Sharp Full Screen Picture (4K Filter) stays off too, as in the Virtual Villagers patcher; "
+            "Owner's Defaults ticks it.",
             "It replaces the current ticks; any row can still be changed by hand afterwards.",
         ],
     ),
@@ -137,6 +140,61 @@ PATCH_HELP = {
         ],
     ),
 }
+
+
+# Sharp Full Screen Picture (4K Filter)'s Settings window (Plant Tycoon's row): black bars or stretch, as in
+# the Virtual Villagers and Virtual Families patchers. Fish Tycoon's always keeps the picture's shape: it draws
+# in Maximizable window's rectangle, whose mouse mapping is for its black bars.
+SHARP_PICTURE_SETTING = "sharp_picture"
+SHARP_PICTURE_FITS = ("bars", "stretch")
+SHARP_PICTURE_SETTINGS_TITLE = "Sharp Full Screen Picture (4K Filter)"
+SHARP_PICTURE_SETTINGS_INTRO = "How the sharp picture fills a screen wider than the game. Patch again after a change."
+SHARP_PICTURE_BARS_LABEL = "Keep the picture's shape: black bars at the sides"
+SHARP_PICTURE_STRETCH_LABEL = "Stretch the picture to fill the whole screen"
+# The "?" guides of the patch rows' own Settings windows.
+SETTING_HELP = {
+    "sharp_picture_fit": (
+        "Black bars or stretch",
+        [
+            "Sharp Full Screen Picture (4K Filter): how the picture fills a screen wider than the game.",
+            "Black bars (the default) keep the picture's shape, with bars at the sides.",
+            "Stretch fills the whole screen; everything looks a little wider.",
+            "The mouse is not changed either way: every click lands where it did.",
+            "Plant Tycoon only: Fish Tycoon's sharp picture always keeps its shape.",
+            "Patch again after a change.",
+        ],
+    ),
+}
+
+
+def chosen_sharp_picture_fit(app) -> str:
+    variable = vars(app).get("sharp_picture_fit")
+    value = variable.get() if variable is not None else ""
+    return value if value in SHARP_PICTURE_FITS else "bars"
+
+
+# A patch row's own Settings... window (the Virtual Families and Virtual Villagers patchers': a patch's options sit
+# behind a button on its row). One mechanism for every such row: each Difficulty Slider and Plant Tycoon's Sharp
+# Full Screen Picture (4K Filter).
+PATCH_SETTINGS_BUTTON = "Settings..."
+
+
+def has_patch_settings(game_id: str, setting_id: str) -> bool:
+    return setting_id in sliders.BY_ID or (setting_id == SHARP_PICTURE_SETTING and game_id == "plant")
+
+
+SLIDER_SETTINGS_INTRO = (
+    "The slider reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, in the middle, the normal game. Drag "
+    "it or type a number in the box (0.5 and -2 both mean half). It is used only while this patch is ticked. Patch "
+    "the game again after changing it.")
+for _slider in sliders.BY_ID.values():
+    PATCH_HELP["slider:" + _slider.setting_id] = (_slider.name, list(_slider.guide))
+
+
+def load_slider_settings(data: dict) -> dict[str, int | float]:
+    """The sliders' numbers a settings file keeps ("difficulty_sliders": {id: number}), each kept within 0.1-10; a
+    missing or unreadable one is 1, the normal game."""
+    return sliders.clean_values(data.get("difficulty_sliders") if isinstance(data, dict) else None)
 
 
 def with_requirements(game_id: str, ids) -> set[str]:
@@ -194,12 +252,13 @@ def preferred_order(game_id: str, ids) -> list[str]:
     """`ids` in the order to tick them so that, of two that exclude each other, the default one
     (the one a fresh install has on) is ticked last and so stays on."""
     settings = patch_settings(game_id)
-    return sorted(ids, key=lambda sid: (bool(settings.get(sid, {}).get("default", False)), sid))
+    return sorted(ids, key=lambda sid: (bool(settings.get(sid, {}).get("default", False)), sid == "blue_dead", sid))
 
 
 def resolve_conflicts(game_id: str, ids) -> set[str]:
     """`ids` with at most one of each set of settings that exclude each other: the default one
-    is kept (Select All Patches ticks "Render Unicode with In-Game Fonts", not "Use Unicode Font")."""
+    is kept (Select All Patches ticks "Render Unicode with In-Game Fonts", not "Use Unicode Font", and the
+    blue dead colour, not the red)."""
     chosen: set[str] = set()
     clash = conflicts(game_id)
     for sid in reversed(preferred_order(game_id, ids)):
@@ -255,6 +314,7 @@ class App(tk.Tk):
         # Use Unicode Font's font, one for both games (written into "Unicode Text.ini")
         self.unicode_font = tk.StringVar(master=self, value=DEFAULT_UNICODE_FONT)
         self.unicode_font_file = tk.StringVar(master=self, value="")   # the Unicode Font window's file
+        self.sharp_picture_fit = tk.StringVar(master=self, value="bars")   # its Settings window: bars or stretch
         self.path_vars = {
             game_id: {
                 "vanilla": tk.StringVar(master=self),
@@ -283,6 +343,9 @@ class App(tk.Tk):
         self.busy_controls: list[tk.Widget] = []
         # The Breeding Guide's options (Show Spoilers), remembered with the rest.
         self.breeding_settings: dict = {"show_spoilers": False}
+        # The Difficulty Sliders' numbers, by setting id (1, the normal game, until set).
+        self.slider_values: dict[str, int | float] = sliders.clean_values(None)
+        self._settings_windows: dict[str, tk.Toplevel] = {}   # the rows' Settings... windows
         self._load_settings()
         self._build_ui()
         self.protocol("WM_DELETE_WINDOW", self._close)
@@ -544,7 +607,7 @@ class App(tk.Tk):
         )
 
     def _patch_help_button(self, parent: tk.Widget, key: str) -> ttk.Button:
-        PATCH_HELP[key]  # a key with no guide fails while the window is built
+        PATCH_HELP[key] if key in PATCH_HELP else SETTING_HELP[key]  # a key with no guide fails here
         return ttk.Button(parent, text="?", width=2, command=lambda: self._show_patch_help(key))
 
     def _show_patch_help(self, key: str) -> tk.Toplevel:
@@ -555,7 +618,7 @@ class App(tk.Tk):
             window.deiconify()
             window.lift()
             return window
-        title, lines = PATCH_HELP[key]
+        title, lines = PATCH_HELP[key] if key in PATCH_HELP else SETTING_HELP[key]
         window = tk.Toplevel(self)
         window.title(f"How to use: {title}")
         window.transient(self)
@@ -586,6 +649,9 @@ class App(tk.Tk):
         """One of the four preset buttons: replaces the ticks in both games."""
         for game_id in GAMES:
             self._set_selection(game_id, preset_selection(preset, game_id))
+        if preset == "owners_defaults":
+            # The owner (2026-12-03): Owner's Defaults ticks the sliders at 1x.
+            self.set_slider_values(sliders.clean_values(None))
         self._save_settings()
         self.status_var.set(f"{PRESET_TITLES[preset]}: set in both games.")
 
@@ -805,6 +871,11 @@ class App(tk.Tk):
                 variable=self.patch_vars[game_id][setting_id],
                 command=self._save_settings,
             ).pack(side="left")
+            if has_patch_settings(game_id, setting_id):
+                if setting_id in sliders.BY_ID:
+                    self._patch_help_button(header, "slider:" + setting_id).pack(side="left", padx=(6, 0))
+                ttk.Button(header, text=PATCH_SETTINGS_BUTTON,
+                           command=lambda sid=setting_id: self.open_patch_settings(sid)).pack(side="left", padx=(6, 0))
             # The owner's label for the settings that change how much the game
             # holds (src/experimental.py): beside the name, in every tab.
             experimental_setting = experimental.is_experimental(setting)
@@ -1170,6 +1241,8 @@ class App(tk.Tk):
                 "enabled": self._selected_settings(game_id),
                 "unicode_font": chosen_unicode_font(self),
                 "unicode_font_file": chosen_unicode_font_file(self),
+                "sharp_picture_fit": chosen_sharp_picture_fit(self),
+                "sliders": {s.setting_id: self.slider_number(s.setting_id) for s in sliders.game_sliders(game_id)},
             }
         return configs
 
@@ -1336,6 +1409,10 @@ class App(tk.Tk):
             self.unicode_font.set(str(data.get("unicode_font", "")).strip() or DEFAULT_UNICODE_FONT)
         if "unicode_font_file" in vars(self):
             self.unicode_font_file.set(str(data.get("unicode_font_file", "")).strip())
+        if "sharp_picture_fit" in vars(self):
+            self.sharp_picture_fit.set("stretch" if data.get("sharp_picture_fit") == "stretch" else "bars")
+        if "slider_values" in vars(self):
+            self.slider_values = load_slider_settings(data)
         breeding = data.get("breeding_guide")
         if isinstance(breeding, dict):
             self.breeding_settings = {"show_spoilers": bool(breeding.get("show_spoilers", False))}
@@ -1364,6 +1441,103 @@ class App(tk.Tk):
                     for setting_id, variable in self.patch_vars[game_id].items():
                         if setting_id in known:
                             variable.set(setting_id in enabled)
+
+    def open_patch_settings(self, setting_id: str) -> tk.Toplevel:
+        """A patch row's Settings... window (one per row; a second click brings it forward). Every choice is saved
+        at once and written into the patch's .ini by the next patch."""
+        existing = self._settings_windows.get(setting_id)
+        if existing is not None and existing.winfo_exists():
+            existing.deiconify()
+            existing.lift()
+            existing.focus_set()
+            return existing
+        dialog = tk.Toplevel(self)
+        dialog.transient(self)
+        dialog.resizable(False, False)
+        self._settings_windows[setting_id] = dialog
+        frame = ttk.Frame(dialog, padding=16)
+        frame.pack(fill="both", expand=True)
+        if setting_id in sliders.BY_ID:
+            name = self._slider_settings(dialog, frame, setting_id)
+        else:
+            name = self._sharp_picture_settings(frame)
+        dialog.title(f"{name} - {PATCH_SETTINGS_BUTTON.rstrip('.')}")
+        ttk.Button(frame, text="Close", command=dialog.destroy).pack(anchor="e", pady=(14, 0))
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        return dialog
+
+    def _sharp_picture_settings(self, frame: ttk.Frame) -> str:
+        """Sharp Full Screen Picture (4K Filter)'s Settings: black bars (the default) or stretch ("Sharp
+        Picture.ini")."""
+        ttk.Label(frame, text=SHARP_PICTURE_SETTINGS_INTRO, wraplength=520, justify="left").pack(
+            anchor="w", pady=(0, 8))
+        for value, label in (("bars", SHARP_PICTURE_BARS_LABEL), ("stretch", SHARP_PICTURE_STRETCH_LABEL)):
+            ttk.Radiobutton(frame, text=label, value=value, variable=self.sharp_picture_fit,
+                            command=self._save_settings).pack(anchor="w", padx=(6, 0))
+        self._patch_help_button(frame, "sharp_picture_fit").pack(anchor="w", pady=(8, 0))
+        return SHARP_PICTURE_SETTINGS_TITLE
+
+    # ------------------------------------------------------------------ the Difficulty Sliders
+
+    def slider_number(self, setting_id: str) -> int | float:
+        """A slider's number now, kept within 0.1-10 (1 when unset)."""
+        return sliders.saved_value(vars(self).get("slider_values", {}).get(setting_id))
+
+    def set_slider_values(self, values: dict) -> None:
+        self.slider_values = sliders.clean_values(values)
+        for window in list(vars(self).get("_settings_windows", {}).values()):
+            if window.winfo_exists() and hasattr(window, "show_number"):
+                window.show_number()
+
+    def _slider_settings(self, dialog: tk.Toplevel, frame: ttk.Frame, setting_id: str) -> str:
+        """A Difficulty Slider's Settings: its name, what the numbers mean, and the slider (label, track, number box
+        and "?"), as the Virtual Families 1 patcher's."""
+        slider = sliders.BY_ID[setting_id]
+        ttk.Label(frame, text=slider.name, font=("Segoe UI", 10, "bold"), wraplength=560,
+                  justify="left").pack(anchor="w")
+        ttk.Label(frame, text=SLIDER_SETTINGS_INTRO, wraplength=560, justify="left").pack(anchor="w", pady=(4, 8))
+        line = ttk.Frame(frame)
+        line.pack(fill="x", anchor="w")
+        ttk.Label(line, text=slider.name + ":").pack(side="left", padx=(0, 4))
+        position = tk.IntVar(master=dialog, value=sliders.slider_position(self.slider_number(setting_id)))
+        text = tk.StringVar(master=dialog)
+
+        def show_number() -> None:
+            value = self.slider_number(setting_id)
+            text.set(sliders.multiplier_label(value))
+            if sliders.slider_value(position.get()) != value:
+                position.set(sliders.slider_position(value))
+
+        def store(value) -> None:
+            if value != self.slider_number(setting_id):
+                self.slider_values[setting_id] = value
+                self._save_settings()
+            show_number()
+
+        def moved(_value) -> None:
+            store(sliders.slider_value(position.get()))
+
+        def commit(_event=None) -> None:
+            value = sliders.typed_value(text.get())
+            if value is None:
+                show_number()
+            else:
+                store(value)
+
+        ttk.Label(line, text=sliders.multiplier_label(0.1)).pack(side="left")
+        scale = tk.Scale(line, variable=position, orient="horizontal", from_=0, to=sliders.SLIDER_STEPS,
+                         resolution=1, length=160, showvalue=False, command=moved)
+        scale.pack(side="left")
+        ttk.Label(line, text=sliders.multiplier_label(10)).pack(side="left")
+        box = ttk.Entry(line, textvariable=text, width=5, justify="right")
+        box.pack(side="left", padx=(6, 0))
+        box.bind("<Return>", commit)
+        box.bind("<KP_Enter>", commit)
+        box.bind("<FocusOut>", commit)
+        self._patch_help_button(line, "slider:" + setting_id).pack(side="left", padx=(4, 0))
+        show_number()
+        dialog.show_number, dialog.scale, dialog.box, dialog.commit = show_number, scale, box, commit
+        return slider.name
 
     def _unicode_font_row(self, parent: tk.Widget) -> None:
         """Use Unicode Font's font picker: the installed font families, Segoe UI by default. A letter
@@ -1400,6 +1574,8 @@ class App(tk.Tk):
             "breeding_guide": {"show_spoilers": bool(getattr(self, "breeding_settings", {}).get("show_spoilers", False))},
             "unicode_font": chosen_unicode_font(self),
             "unicode_font_file": chosen_unicode_font_file(self),
+            "sharp_picture_fit": chosen_sharp_picture_fit(self),
+            "difficulty_sliders": sliders.clean_values(vars(self).get("slider_values")),
         }
         try:
             SETTINGS_PATH.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")

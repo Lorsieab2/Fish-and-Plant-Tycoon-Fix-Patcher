@@ -104,6 +104,14 @@ HELP = {
             "not \"NEW PLAYER\".",
             "The game must be closed. The save folder is backed up first, as \"Backup <date> (before "
             "copy)\", so Restore Saves can undo it.",
+            "Move (the \"Do:\" choice) takes the player itself, keeping its name, to another slot with every "
+            "file tied to its slot (its saves, the patcher's own files for it and its Names file) and leaves "
+            "its slot empty. It lists every file first (No is the default), backs the folder up first (\"before "
+            "move\"), keeps the files of a player in the slot it moves to in Backups\\Replaced by move <date> "
+            "(never deleted) and puts everything back if anything fails.",
+            "Delete sends every file of a slot to the Recycle Bin: its saves, the patcher's own files for it "
+            "and its files inside every backup. Pictures stay and no new backup is made. It lists the files "
+            "and asks twice (No is the default), and anything can be put back from the Recycle Bin.",
         ],
     ),
     "game_mechanics": (
@@ -664,7 +672,15 @@ class ToolsTab:
             text=("Copies a player's saved game, and the patcher's own files for it, into another slot under a "
                   "new name: an empty slot, or one in use, whose player is then replaced (it asks first). The "
                   "original is not changed. The game must be closed. The save folder is backed up first, into "
-                  "<save folder>\\Backups\\Backup <date and time> (before copy)."),
+                  "<save folder>\\Backups\\Backup <date and time> (before copy).\n\n"
+                  "Move instead takes the player itself, keeping its name, to another slot with every file "
+                  "tied to its slot (its saves, the patcher's own files for it and its Names file) and leaves "
+                  "its slot empty. You see every file before saying Yes; the folder is backed up first (\"before "
+                  "move\"), and the files of a player in the slot it moves to are kept in "
+                  "Backups\\Replaced by move <date>.\n\n"
+                  "Delete sends every file of a slot -- its saves, the patcher's own files for it and its "
+                  "files inside every backup -- to the Recycle Bin, where it can be put back. Pictures stay. "
+                  "You see every file and are asked twice."),
             wraplength=560, justify="left",
         ).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
         titles = list(GAMES.values())
@@ -674,6 +690,7 @@ class ToolsTab:
         name_var = tk.StringVar(master=dialog)
         counter_var = tk.StringVar(master=dialog)
         problem_var = tk.StringVar(master=dialog)
+        mode_var = tk.StringVar(master=dialog, value="copy")
         state: dict = {"folders": [], "slots": [], "targets": []}
         ttk.Label(frame, text="Game:").grid(row=1, column=0, sticky="w")
         ttk.Combobox(frame, textvariable=game_var, values=titles, state="readonly", width=48).grid(
@@ -681,22 +698,31 @@ class ToolsTab:
         ttk.Label(frame, text="Save folder:").grid(row=2, column=0, sticky="w")
         folder_box = ttk.Combobox(frame, textvariable=folder_var, state="readonly", width=48)
         folder_box.grid(row=2, column=1, columnspan=2, sticky="we", pady=2)
-        ttk.Label(frame, text="Copy player:").grid(row=3, column=0, sticky="nw", pady=(4, 0))
+        ttk.Label(frame, text="Do:").grid(row=3, column=0, sticky="nw", pady=(4, 0))
+        modes = ttk.Frame(frame)
+        modes.grid(row=3, column=1, columnspan=2, sticky="w", pady=(4, 0))
+        for text, value in (("Copy (a second player, under a new name)", "copy"),
+                            ("Move (the same player and all its files; its slot is left empty)", "move"),
+                            ("Delete (every file of the slot to the Recycle Bin; pictures stay)", "delete")):
+            ttk.Radiobutton(modes, text=text, value=value, variable=mode_var).pack(anchor="w")
+        from_label = ttk.Label(frame, text="Copy player:")
+        from_label.grid(row=4, column=0, sticky="nw", pady=(4, 0))
         slot_list = tk.Listbox(frame, height=5, width=60, exportselection=False, font=("Segoe UI", 9))
-        slot_list.grid(row=3, column=1, columnspan=2, sticky="we", pady=(4, 2))
-        ttk.Label(frame, text="To slot:").grid(row=4, column=0, sticky="w", pady=(8, 0))
+        slot_list.grid(row=4, column=1, columnspan=2, sticky="we", pady=(4, 2))
+        to_label = ttk.Label(frame, text="To slot:")
+        to_label.grid(row=5, column=0, sticky="w", pady=(8, 0))
         target_box = ttk.Combobox(frame, textvariable=target_var, state="readonly", width=44)
-        target_box.grid(row=4, column=1, sticky="w", pady=(8, 0))
-        ttk.Label(frame, text="New name:").grid(row=5, column=0, sticky="w", pady=(8, 0))
+        target_box.grid(row=5, column=1, sticky="w", pady=(8, 0))
+        ttk.Label(frame, text="New name:").grid(row=6, column=0, sticky="w", pady=(8, 0))
         name_entry = ttk.Entry(frame, textvariable=name_var, width=36)
-        name_entry.grid(row=5, column=1, sticky="w", pady=(8, 0))
+        name_entry.grid(row=6, column=1, sticky="w", pady=(8, 0))
         counter = ttk.Label(frame, textvariable=counter_var)
-        counter.grid(row=5, column=2, sticky="w", padx=(8, 0), pady=(8, 0))
+        counter.grid(row=6, column=2, sticky="w", padx=(8, 0), pady=(8, 0))
         ttk.Label(frame, textvariable=problem_var, foreground="#a01010", wraplength=560, justify="left").grid(
-            row=6, column=0, columnspan=3, sticky="w", pady=(4, 0))
+            row=7, column=0, columnspan=3, sticky="w", pady=(4, 0))
         buttons = ttk.Frame(frame)
-        buttons.grid(row=7, column=0, columnspan=3, sticky="w", pady=(12, 0))
-        copy_button = ttk.Button(buttons, text="Copy")
+        buttons.grid(row=8, column=0, columnspan=3, sticky="w", pady=(12, 0))
+        copy_button = ttk.Button(buttons, text="Copy...")
         copy_button.pack(side="left")
         ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="left", padx=(8, 0))
 
@@ -727,28 +753,34 @@ class ToolsTab:
             check()
 
         def check(*_args) -> None:
+            mode = mode_var.get()
             name = name_var.get()
             text, over = save_tools.counter_text(
                 game(), state["folders"][folder_box.current()]
                 if state["folders"] and folder_box.current() >= 0 else None, name,
                 target()[0] if target() else None)
-            counter_var.set(text)
-            counter.configure(foreground="#a01010" if over else "")
+            from_label.configure(text={"copy": "Copy player:", "move": "Move player:", "delete": "Delete slot:"}[mode])
+            to_label.configure(text="" if mode == "delete" else "Move to slot:" if mode == "move" else "To slot:")
+            target_box.configure(state="disabled" if mode == "delete" else "readonly")
+            name_entry.configure(state="normal" if mode == "copy" else "disabled")
+            counter_var.set(text if mode == "copy" else "(the player keeps its name)" if mode == "move" else "")
+            counter.configure(foreground="#a01010" if over and mode == "copy" else "")
+            copy_button.configure(text=mode.capitalize() + "...")
             problem = None
             if not state["folders"]:
                 problem = "No save folder was found for this game."
             elif chosen() is None:
-                problem = "Choose a player to copy."
-            elif target() is None:
-                problem = "There is no other slot in this save folder to copy to."
-            elif name:
+                problem = "There is no slot with files to delete." if mode == "delete" else f"Choose a player to {mode}."
+            elif mode != "delete" and target() is None:
+                problem = f"There is no other slot in this save folder to {mode} to."
+            elif mode == "copy" and name:
                 folder = state["folders"][folder_box.current()]
                 try:
                     save_tools.validate_name(game(), name, save_tools.unicode_names(game(), folder))
                 except save_tools.SaveToolError as exc:
                     problem = str(exc)
             problem_var.set(problem or "")
-            copy_button.configure(state="normal" if problem is None and name else "disabled")
+            copy_button.configure(state="normal" if problem is None and (name or mode != "copy") else "disabled")
 
         def load_slots(*_args) -> None:
             slot_list.delete(0, "end")
@@ -759,12 +791,16 @@ class ToolsTab:
                 try:
                     found = save_tools.players(game(), folder)
                     count = save_tools.FORMATS[game()].slots
+                    if mode_var.get() == "delete":      # any slot with a file, a player or leftovers
+                        found_all = save_tools.deletable_slots(game(), folder)
+                    else:
+                        found_all = found
                 except (OSError, save_tools.SaveToolError) as exc:
                     problem_var.set(f"The player list could not be read: {exc}")
-                    found, count = [], 0
-                for slot, name in found:
-                    state["slots"].append((slot, name))
-                    slot_list.insert("end", f"Player {slot}: {name}")
+                    found, found_all, count = [], [], 0
+                for slot, name in found_all:
+                    state["slots"].append((slot, name or "(no player)"))
+                    slot_list.insert("end", f"Player {slot}: {name or '(no player)'}")
                 used = dict(found)
                 state["targets"] = [(slot, used.get(slot)) for slot in range(1, count + 1)]
                 if not state["slots"]:
@@ -782,12 +818,137 @@ class ToolsTab:
                 folder_var.set("")
             load_slots()
 
+        def ask_preview(title: str, message: str, lines: list[str], question: str) -> bool:
+            """Yes / No under a scrolled list of every change; No is the default (Return, Escape and
+            closing the window say No)."""
+            top = tk.Toplevel(dialog)
+            top.title(title)
+            top.transient(dialog)
+            answer = {"yes": False}
+            box = ttk.Frame(top, padding=16)
+            box.pack(fill="both", expand=True)
+            ttk.Label(box, text=message, wraplength=640, justify="left").pack(anchor="w")
+            area = ttk.Frame(box)
+            area.pack(fill="both", expand=True, pady=(8, 0))
+            listing = tk.Text(area, width=96, height=16, wrap="none", font="TkDefaultFont")
+            down = ttk.Scrollbar(area, orient="vertical", command=listing.yview)
+            across = ttk.Scrollbar(area, orient="horizontal", command=listing.xview)
+            listing.configure(yscrollcommand=down.set, xscrollcommand=across.set)
+            listing.grid(row=0, column=0, sticky="nsew")
+            down.grid(row=0, column=1, sticky="ns")
+            across.grid(row=1, column=0, sticky="we")
+            area.rowconfigure(0, weight=1)
+            area.columnconfigure(0, weight=1)
+            listing.insert("1.0", "\n".join(lines))
+            listing.configure(state="disabled")
+            ttk.Label(box, text=question).pack(anchor="w", pady=(8, 0))
+            row = ttk.Frame(box)
+            row.pack(anchor="e", pady=(12, 0))
+
+            def say(yes: bool) -> None:
+                answer["yes"] = yes
+                top.destroy()
+
+            ttk.Button(row, text="Yes", command=lambda: say(True)).pack(side="left")
+            no = ttk.Button(row, text="No", command=lambda: say(False), default="active")
+            no.pack(side="left", padx=(8, 0))
+            for key in ("<Return>", "<KP_Enter>", "<Escape>"):
+                top.bind(key, lambda _event: say(False))
+            top.protocol("WM_DELETE_WINDOW", lambda: say(False))
+            no.focus_set()
+            top.grab_set()
+            top.wait_window()
+            dialog.grab_set()
+            return answer["yes"]
+
+        def start_move(item, picked, folder) -> None:
+            slot, replacing = picked
+            title = "Move Player Slot"
+            try:
+                plan = save_tools.plan_move(game(), folder, item[0], slot, overwrite=replacing is not None)
+            except (OSError, save_tools.SaveToolError) as exc:
+                messagebox.showerror(title, str(exc), parent=dialog)
+                return
+            if replacing is not None and not messagebox.askyesno(
+                    title, f"Player {slot} holds the {replacing} player. It will be replaced by {plan.name}, "
+                           f"moved from Player {item[0]} with all its files. The whole save folder ({folder}) is "
+                           f"backed up first, and {replacing}'s files are kept in Backups\\Replaced by move <date>. "
+                           "Replace it?", default="no", icon="warning", parent=dialog):
+                return
+            message = (f"{plan.name} will move from Player {item[0]} to Player {slot}, keeping its name, with its "
+                       f"saves and the patcher's own files for it. Player {item[0]} will be empty. The whole save "
+                       f"folder ({folder}) is backed up first.\n\nEverything that will change "
+                       f"({len(plan.moves)} file(s) moved):")
+            if not ask_preview(title, message, plan.preview(), "Move it?"):
+                return
+            try:
+                report = save_tools.move_slot(game(), folder, item[0], slot, overwrite=replacing is not None,
+                                              expected=plan.signature())
+            except (OSError, save_tools.SaveToolError, save_backup.BackupError) as exc:
+                self.app.status_var.set("Move Player Slot: nothing was moved.")
+                messagebox.showerror(title, str(exc), parent=dialog)
+                load_slots()
+                return
+            self.app.status_var.set(f"Move Player Slot: {report['name']} moved from player {item[0]} to player {slot}.")
+            self._log(f"\n=== Player moved ===\n{folder}: player {item[0]} -> player {slot} {report['name']!r}\n")
+            messagebox.showinfo(
+                title,
+                f"\"{report['name']}\" was moved from player {item[0]} to player {slot} ({folder.name}), with "
+                f"{len(report['moved'])} file(s). Player {item[0]} is empty."
+                + (f"\n\n{report['replaced']}'s files are kept in {report['set_aside']}."
+                   if report["set_aside"] else "")
+                + f"\n\nBackup: {report['backup']}",
+                parent=dialog,
+            )
+            load_slots()
+
+        def start_delete(item, folder) -> None:
+            title = "Delete Player Slot"
+            try:
+                plan = save_tools.plan_delete(game(), folder, item[0])
+            except (OSError, save_tools.SaveToolError) as exc:
+                messagebox.showerror(title, str(exc), parent=dialog)
+                return
+            who = plan.name or "an earlier player"
+            message = (f"Every file of Player {item[0]} ({who}) goes to the Recycle Bin: its saves, the patcher's "
+                       f"own files for it and its files in the backups. Pictures stay where they are. Other slots "
+                       f"are not touched. No new backup is made: anything can be put back from the Recycle Bin. "
+                       f"({folder})\n\n{len(plan.files)} file(s) to the Recycle Bin:")
+            if not ask_preview(title, message, plan.preview(), "Delete it?"):
+                return
+            if not messagebox.askyesno(
+                    title, f"Delete {who} from Player {item[0]}? Its {len(plan.files)} file(s), in this save folder "
+                           "and in its backups, go to the Recycle Bin. Delete it?",
+                    default="no", icon="warning", parent=dialog):
+                return
+            try:
+                report = save_tools.delete_slot(game(), folder, item[0], confirmed_list=True, confirmed_final=True,
+                                                expected=plan.signature())
+            except (OSError, save_tools.SaveToolError) as exc:
+                self.app.status_var.set("Delete Player Slot: nothing was deleted.")
+                messagebox.showerror(title, str(exc), parent=dialog)
+                load_slots()
+                return
+            self.app.status_var.set(f"Delete Player Slot: player {item[0]} sent to the Recycle Bin.")
+            self._log(f"\n=== Player slot deleted ===\n{folder}: player {item[0]} {who!r}, "
+                      f"{len(report['recycled'])} file(s) sent to the Recycle Bin\n")
+            messagebox.showinfo(title, f"Player {item[0]} ({who}) was deleted: {len(report['recycled'])} file(s) "
+                                       "are in the Recycle Bin, where they can be put back.", parent=dialog)
+            load_slots()
+
         def start() -> None:
             item, picked = chosen(), target()
-            if item is None or picked is None or not state["folders"]:
+            mode = mode_var.get()
+            if item is None or (picked is None and mode != "delete") or not state["folders"]:
+                return
+            folder = state["folders"][folder_box.current()]
+            if mode == "delete":
+                start_delete(item, folder)
+                return
+            if mode == "move":
+                start_move(item, picked, folder)
                 return
             slot, replacing = picked
-            folder = state["folders"][folder_box.current()]
             new_name = name_var.get()
             # The same wording as the other LDW patchers' Copy Player Slot; No is the default, so
             # Return and Escape both answer No.
@@ -832,6 +993,7 @@ class ToolsTab:
         target_box.bind("<<ComboboxSelected>>", check)
         slot_list.bind("<<ListboxSelect>>", load_targets)
         name_var.trace_add("write", check)
+        mode_var.trace_add("write", load_slots)      # Delete lists every slot with a file
         frame.columnconfigure(1, weight=1)
         load_folders()
         dialog.grab_set()

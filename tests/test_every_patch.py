@@ -67,6 +67,7 @@ import fish_patcher  # noqa: E402
 import plant_patcher  # noqa: E402
 import translation_strings  # noqa: E402
 import tycoon_fix_patcher as combined  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 try:
     from capstone import CS_ARCH_X86, CS_MODE_32, Cs
@@ -76,7 +77,7 @@ try:
 except ImportError:          # Unicorn or Capstone is not installed
     E = None
 
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA = VANILLA_GAMES
 VANILLA_DIRS = {"fish": VANILLA / "Fish Tycoon", "plant": VANILLA / "Plant Tycoon"}
 PATCHERS = {"fish": fish_patcher, "plant": plant_patcher}
 PROFILES = {"fish": ds_fish_loader.fish_profile, "plant": ds_fish_loader.plant_profile}
@@ -120,7 +121,9 @@ def configurations(game: str) -> dict[str, set[str]]:
     every = {s["id"] for s in m["settings"]}
     ticked = {s["id"] for s in m["settings"] if cheat.in_enable_all(s)}
     # The two Unicode settings exclude each other: Select All and Owner's Defaults keep the
-    # default one (Render Unicode with In-Game Fonts); Use Unicode Font is built on its own.
+    # default one (Render Unicode with In-Game Fonts); Use Unicode Font is built on its own. The two
+    # dead colours exclude each other too: Select All keeps blue; red is built alone.
+    ticked -= {"red_dead"}
     enable_all = ticked - {"unicode_system_font"}
     configs = {
         "Select All Patches": enable_all,
@@ -243,6 +246,9 @@ PROJECTS = {
         "Tank Counts.dll": "ftfp_tank_counts", "Maximizable Window.dll": "ftfp_fish_window",
         "Unicode Text.dll": "ftfp_fish_unicode", "Translations.dll": "ftfp_translations",
         "Snail and Curing.dll": "ftfp_snail_curing", "No C Cheat.dll": "ftfp_no_c_cheat",
+        "Sharp Picture.dll": "ftfp_fish_sharp_picture",
+        "Difficulty Sliders.dll": "ftfp_fish_sliders",
+        "Blue Dead Fish.dll": "ftfp_blue_dead_fish",
     },
     "plant": {
         "Unused Flowers.dll": "ftfp_new_flowers", "Store Upgrades and Items.dll": "ftfp_plant_upgrades",
@@ -251,6 +257,9 @@ PROJECTS = {
         "Extra Greenhouses.dll": "ftfp_extra_greenhouses", "Extra Chemical Slots.dll": "ftfp_chem_slots",
         "Unicode Text.dll": "ftfp_plant_unicode", "Translations.dll": "ftfp_translations",
         "Click to Deselect.dll": "ftfp_greenhouse_deselect", "Prune Zoom.dll": "ftfp_prune_zoom",
+        "Sharp Picture.dll": "ftfp_plant_sharp_picture",
+        "Difficulty Sliders.dll": "ftfp_plant_sliders",
+        "Blue Dead Plants.dll": "ftfp_blue_dead_plant",
     },
 }
 
@@ -260,11 +269,25 @@ SOURCE_SITES = {
     "ftfp_tank_counts": (("OVERLAY_SLOT_VA", 4), ("MOUSE_SLOT_VA", 4)),
     "ftfp_snail_curing": (("CURING_SITE_VA", 42),),
     "ftfp_no_c_cheat": (("CHEAT_SITE_VA", 1),),
+    "ftfp_fish_sliders": (("SALE_MONEY_SITE_VA", 10), ("SALE_EARNED_SITE_VA", 13), ("GROWTH_STEPS_SITE_VA", 22),
+                          ("GROWTH_USED_SITE_VA", 22), ("SICK_SITE_VA", 6), ("HUNGER_L3_SITE_VA", 12),
+                          ("HUNGER_L2_SITE_VA", 12), ("HUNGER_L1_SITE_VA", 10),
+                          # Store Prices: the instructions that use the item table's price reads
+                          ("STORE_LINE_SITE_VA", 6), ("STORE_TEST_SITE_VA", 6), ("STORE_SUPPLY_SITE_VA", 6), ("STORE_SUPPLY_SPENT_SITE_VA", 7), ("STORE_ITEM_SITE_VA", 6), ("STORE_ITEM_SPENT_SITE_VA", 6), ("STORE_REFUND_SITE_VA", 6), ("STORE_REFUND_SPENT_SITE_VA", 6), ("STORE_RESEARCH_1_SITE_VA", 6), ("STORE_RESEARCH_1_SPENT_SITE_VA", 6), ("STORE_RESEARCH_2_SITE_VA", 6), ("STORE_RESEARCH_2_SPENT_SITE_VA", 6), ("STORE_RESEARCH_3_SITE_VA", 6), ("STORE_RESEARCH_3_SPENT_SITE_VA", 6), ("STORE_RESEARCH_4_SITE_VA", 6), ("STORE_RESEARCH_4_SPENT_SITE_VA", 6), ("STORE_RESEARCH_5_SITE_VA", 6), ("STORE_RESEARCH_5_SPENT_SITE_VA", 6), ("STORE_RESEARCH_6_SITE_VA", 6), ("STORE_RESEARCH_6_SPENT_SITE_VA", 6)),
+    "ftfp_plant_sliders": (("SALE_NOTE_SITE_VA", 6), ("SALE_PAY_SITE_VA", 6), ("GROWTH_SITE_VA", 6),
+                           ("INFEST_SITE_VA", 7), ("THIRST_SITE_VA", 5),
+                           # Store Prices: right after each place the purchase dialog's price is set
+                           ("STORE_SEED_1_SITE_VA", 5), ("STORE_SEED_2_SITE_VA", 5), ("STORE_SEED_3_SITE_VA", 5), ("STORE_SEED_4_SITE_VA", 5), ("STORE_SEED_5_SITE_VA", 5), ("STORE_SEED_6_SITE_VA", 5), ("STORE_SEED_7_SITE_VA", 5), ("STORE_SEED_8_SITE_VA", 5), ("STORE_SEED_9_SITE_VA", 5), ("STORE_TOOL_SITE_VA", 12), ("STORE_NURSERY_SITE_VA", 12), ("STORE_CHEM_SITE_VA", 6)),
+    "ftfp_blue_dead_fish": (("CONVERT_SITE_VA", 5),),
+    "ftfp_blue_dead_plant": (("CONVERT_SITE_VA", 5),),
     "ftfp_greenhouse_counts": (("HELD_SITE_VA", 9), ("MOUSE_SLOT_VA", 4)),
     "ftfp_greenhouse_deselect": (("PRESS_SITE_VA", 10), ("SELECT_SITE_VA", 5)),
     "ftfp_prune_zoom": (("DRAW_SITE_VA", 5), ("MOUSE_SLOT_VA", 4), ("ACTIVATE_SLOT_VA", 4), ("SAVE_SLOT_VA", 4)),
     "ftfp_fish_window": (("SET_VIDEO_MODE_SLOT", 4), ("FLIP_SLOT", 4),
                          ("SCREENSAVER_FULLSCREEN_SITE", 5), ("SCREENSAVER_END_SITE", 5)),
+    "ftfp_fish_sharp_picture": (("FLIP_SLOT", 4),),
+    "ftfp_plant_sharp_picture": (("CREATE_WINDOW_SLOT", 4), ("UPDATE_TEXTURE_SLOT", 4), ("RENDER_CLEAR_SLOT", 4),
+                                 ("RENDER_COPY_SLOT", 4), ("RENDER_PRESENT_SLOT", 4)),
     "ftfp_fish_prices": (("SPECIES_VT_COMMAND", 4), ("SPECIES_VT_ACTIVATE", 4),
                          ("SALE_VT_COMMAND", 4), ("SALE_VT_ACTIVATE", 4)),
     "ftfp_plant_prices": (("SELL_VT_COMMAND", 4), ("SELL_VT_ACTIVATE", 4)),
@@ -658,6 +681,15 @@ class World:
             self.last_error = e.arg(0)
             return 0
 
+        def exchange(e) -> int:        # InterlockedExchange (SDL2.dll's spin locks)
+            old = e.read32(e.arg(0))
+            e.write32(e.arg(0), e.arg(1))
+            return old
+
+        def no_variable(e) -> int:     # GetEnvironmentVariableA: SDL2.dll's SDL_DYNAMIC_API is not set
+            self.last_error = 203       # ERROR_ENVVAR_NOT_FOUND
+            return 0
+
         def tick(e) -> int:
             self.tick += 16
             return self.tick
@@ -696,6 +728,8 @@ class World:
             "GetCurrentThreadId": ok(0, 0x5678),
             "GetLastError": (last_error, 0),
             "SetLastError": (set_last_error, 4),
+            "InterlockedExchange": (exchange, 8),
+            "GetEnvironmentVariableA": (no_variable, 12),
             "GetTickCount": (tick, 0),
             "QueryPerformanceCounter": (counter, 4),
             "QueryPerformanceFrequency": (frequency, 4),
@@ -714,6 +748,7 @@ class World:
             "FindNextFileW": ok(8, 0),
             "FindClose": ok(4),
             "GetPrivateProfileIntW": (self._profile_int, 16),
+            "GetPrivateProfileStringW": (self._profile_string, 24),
             "WritePrivateProfileStringW": (self._write_profile, 16),
             "lstrcmpiW": (lambda e: self._compare(e.wstring(e.arg(0)).lower(), e.wstring(e.arg(1)).lower()), 8),
             "lstrcmpiA": (lambda e: self._compare(e.cstring(e.arg(0)).lower(), e.cstring(e.arg(1)).lower()), 8),
@@ -920,6 +955,23 @@ class World:
 
     def _profile_int(self, e) -> int:
         section, key, default, path = e.wstring(e.arg(0)), e.wstring(e.arg(1)), e.arg(2), e.wstring(e.arg(3))
+        value = self._profile_value(path, section, key)
+        try:
+            return int(value) & 0xFFFFFFFF if value is not None else default
+        except ValueError:
+            return 0
+
+    def _profile_string(self, e) -> int:
+        # (single section/key lookups only: no companion DLL asks for a whole section)
+        section, key = e.wstring(e.arg(0)), e.wstring(e.arg(1))
+        default, target, room, path = e.wstring(e.arg(2)) if e.arg(2) else "", e.arg(3), e.arg(4), e.wstring(e.arg(5))
+        value = self._profile_value(path, section, key)
+        text = (default if value is None else value)[:max(room - 1, 0)]
+        if room:
+            e.uc.mem_write(target, text.encode("utf-16-le") + bytes(2))
+        return len(text)
+
+    def _profile_value(self, path: str, section: str, key: str):
         value = self.ini.get((path.lower(), section.lower(), key.lower()))
         if value is None:
             text = (self._contents(path) or b"").decode("latin-1")
@@ -932,10 +984,7 @@ class World:
                     name, _, found = line.partition("=")
                     if name.strip().lower() == key.lower():
                         value = found.strip()
-        try:
-            return int(value) & 0xFFFFFFFF if value is not None else default
-        except ValueError:
-            return 0
+        return value
 
     def _write_profile(self, e) -> int:
         section, key, path = e.wstring(e.arg(0)), e.wstring(e.arg(1)), e.wstring(e.arg(3))
@@ -959,8 +1008,10 @@ class World:
         return len(out)
 
     def log(self, dll: str) -> str | None:
-        """What a companion wrote to "<its name>.log" beside it."""
-        path = str(self.build.dll_folder / (dll[:-4] + ".log")).lower()
+        """What a companion wrote to "<its name>.log" beside it (one DLL serves both dead colours and
+        logs to "Blue Dead.log")."""
+        name = "Blue Dead.log" if dll.startswith("Blue Dead ") else dll[:-4] + ".log"
+        path = str(self.build.dll_folder / name).lower()
         return bytes(self.files[path][1]).decode("latin-1") if path in self.files else None
 
     # ---------------------------------------------------------- startups and writes
@@ -1419,6 +1470,9 @@ CHAINS = {
         Chain(0x422062, 5, ("Multiple Ornaments.dll", "Extra Tanks.dll"),
               "the tank draw's equipment and ornaments (call 0x41EE60): Multiple Ornaments draws the "
               "ornament copies, Extra Tanks lends the extra tank's number for the draw"),
+        Chain(0x4401C8, 4, ("Maximizable Window.dll", "Sharp Picture.dll"),
+              "SDL_Flip's import slot: Maximizable Window draws the picture scaled with GDI, Sharp Picture (a "
+              "loader tail, which needs it) draws it with the 4K filter in the same rectangle, else calls it"),
         Chain(0x43F593, 5, (UNIVERSAL_SLOTS_PAYLOAD, "DS Store Items.dll"),
               "the Universal supply slots payload's use gate (jmp 0x43F5DE, written by the manifest): "
               "DS Store sends Exotic Eggs and its chemicals to their slots there and jumps on to it"),
@@ -1462,6 +1516,9 @@ EVIDENCE = {
         "Translations.dll": ("\xef\xbb\xbfTranslations: installed (", "FtfpTranslationsInstalled"),
         "Snail and Curing.dll": ("Snail and Curing: installed", "FtfpSnailCuringInstalled"),
         "No C Cheat.dll": ("No C Cheat: installed", "FtfpNoCCheatInstalled"),
+        "Sharp Picture.dll": ("Sharp Picture: installed", "FtfpSharpPictureInstalled"),
+        "Difficulty Sliders.dll": ("Difficulty Sliders: installed (", "FtfpFishSlidersInstalled"),
+        "Blue Dead Fish.dll": ("Blue Dead: installed", "FtfpBlueDeadInstalled"),
     },
     "plant": {
         "Unused Flowers.dll": ("New Flowers: installed (all sites)", "FtfpNewFlowersInstalled"),
@@ -1476,6 +1533,9 @@ EVIDENCE = {
         "Translations.dll": ("\xef\xbb\xbfTranslations: installed (", "FtfpTranslationsInstalled"),
         "Click to Deselect.dll": ("Click to Deselect: installed", "FtfpDeselectInstalled"),
         "Prune Zoom.dll": ("Prune Zoom: installed", "FtfpPruneZoomInstalled"),
+        "Sharp Picture.dll": ("Sharp Picture: installed", "FtfpSharpPictureInstalled"),
+        "Difficulty Sliders.dll": ("Difficulty Sliders: installed (", "FtfpPlantSlidersInstalled"),
+        "Blue Dead Plants.dll": ("Blue Dead: installed", "FtfpBlueDeadInstalled"),
     },
 }
 

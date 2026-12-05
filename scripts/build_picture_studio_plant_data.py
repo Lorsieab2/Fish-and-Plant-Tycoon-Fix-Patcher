@@ -30,8 +30,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 OUT = ROOT / "src" / "pictures_plant_data.py"
-EXE = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games" / "Plant Tycoon" / "Plant Tycoon.exe"
+EXE = VANILLA_GAMES / "Plant Tycoon" / "Plant Tycoon.exe"
 EXE_SHA256 = "D1F83E3E3CAFE177452E2F8B6AF4B68CACED783B77A304370389375DB611D6F9"
 NEW_FLOWERS = ROOT / "native" / "ftfp_new_flowers" / "ftfp_new_flowers.c"
 UPGRADE_SITES = ROOT / "native" / "ftfp_plant_upgrades" / "upgrade_sites.h"

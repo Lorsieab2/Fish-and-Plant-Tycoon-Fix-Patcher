@@ -35,8 +35,10 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from picture_image import Image  # noqa: E402
 import text_maker  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA = VANILLA_GAMES
 GAME_FOLDERS = {"fish": "Fish Tycoon", "plant": "Plant Tycoon"}
 ASSETS = {"fish": ROOT / "assets" / "fish_tycoon_unicode", "plant": ROOT / "assets" / "plant_tycoon_unicode"}
 HEADERS = {"fish": ROOT / "native" / "ftfp_fish_unicode" / "unicode_fonts.h",

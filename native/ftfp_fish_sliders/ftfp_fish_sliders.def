@@ -1,0 +1,5 @@
+LIBRARY "Difficulty Sliders"
+EXPORTS
+    FtfpStartup = _FtfpStartup@0
+    FtfpFishSlidersInstalled = _FtfpFishSlidersInstalled@0
+    FtfpStorePrice = _FtfpStorePrice@4

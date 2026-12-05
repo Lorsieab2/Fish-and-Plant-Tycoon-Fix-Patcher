@@ -28,6 +28,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 import ds_fish_loader  # noqa: E402
 import fish_patcher  # noqa: E402
 import plant_patcher  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 try:
     import store_emulator as E
@@ -35,7 +36,7 @@ try:
 except ImportError:          # Unicorn is not installed
     E = None
 
-PLANT_EXE = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games" / "Plant Tycoon" / "Plant Tycoon.exe"
+PLANT_EXE = VANILLA_GAMES / "Plant Tycoon" / "Plant Tycoon.exe"
 DLL = ROOT / "assets" / "plant_tycoon_greenhouses" / "Extra Greenhouses.dll"
 MANIFEST = ROOT / "data" / "plant_manifest.json"
 SETTING = "extra_greenhouses"

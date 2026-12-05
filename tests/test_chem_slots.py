@@ -1432,7 +1432,10 @@ class ArtAndManifestTests(unittest.TestCase):
                                "time_warp", "free_upgrades", "add_money", "everything_free", "extra_greenhouses",
                                "extra_nurseries",
                                "extra_chemical_slots", "unicode_ingame_fonts", "translations", "unicode_system_font",
-                               "copy_paste_text_boxes", "greenhouse_click_deselect", "prune_zoom"])
+                               "copy_paste_text_boxes", "greenhouse_click_deselect", "prune_zoom",
+                               "sharp_picture", "slider_plant_sale_prices", "slider_plant_growth_speed",
+                               "slider_plant_infestation", "slider_plant_thirst", "slider_plant_store_prices",
+                               "blue_dead", "red_dead"])
         files = setting["companion"]["files"]
         data = DLL.read_bytes()
         import hashlib

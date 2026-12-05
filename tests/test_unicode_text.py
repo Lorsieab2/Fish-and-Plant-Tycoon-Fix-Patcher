@@ -33,6 +33,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from picture_image import Image  # noqa: E402
 import text_maker as tm  # noqa: E402
 import unicode_data  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 try:
     import store_emulator as E
@@ -40,7 +41,7 @@ try:
 except ImportError:          # no Unicorn
     E = fde = None
 
-VANILLA = Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA = VANILLA_GAMES
 EXES = {"fish": VANILLA / "Fish Tycoon" / "Fish Tycoon.exe", "plant": VANILLA / "Plant Tycoon" / "Plant Tycoon.exe"}
 ASSETS = {"fish": ROOT / "assets" / "fish_tycoon_unicode", "plant": ROOT / "assets" / "plant_tycoon_unicode"}
 PROJECTS = {"fish": "ftfp_fish_unicode", "plant": "ftfp_plant_unicode"}
@@ -789,7 +790,7 @@ class PatcherTests(unittest.TestCase):
             # Translations is a loader tail too (loaded after this one), and Copy and Paste in Text Boxes
             # ships this same DLL: left out here.
             tails = {SETTING, "translations", "copy_paste_text_boxes", "greenhouse_click_deselect", "snail_curing_stack", "disable_c_cheat",
-                     "prune_zoom"}
+                     "prune_zoom", "sharp_picture", "blue_dead", "red_dead"}
             for others in (defaults - tails, {"fix_vanilla_bugs"}, set()):
                 with self.subTest(game=game, others=sorted(others)):
                     enabled = others | {SETTING}

@@ -29,6 +29,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 import ds_fish_loader  # noqa: E402
 import fish_patcher  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 try:
     import store_emulator as E
@@ -42,7 +43,7 @@ SETTING = "multiple_ornaments"
 MSVC = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231")
 SDK = Path(r"C:\Program Files (x86)\Windows Kits\10")
 SDK_VERSION = "10.0.26100.0"
-VANILLA_EXE = (Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games"
+VANILLA_EXE = (VANILLA_GAMES
                / "Fish Tycoon" / "Fish Tycoon.exe")
 
 ORN_BASE, ORN_STRIDE, TANK_STRIDE = 0x5208, 0x2C, 0x51EC
@@ -332,6 +333,7 @@ class EmulatedTests(unittest.TestCase):
         emu.hook(0x004095C0, lambda e: 37, 0)                           # image height
         emu.hook(0x004095B0, lambda e: 52, 0)                           # image width
         emu.hook(0x00403240, lambda e: 0, 0)                            # Random(n) -> 0
+        emu.hook_import("GetModuleHandleW", lambda e: 0, 4)            # no Difficulty Sliders.dll: stock prices
         emu.hook(0x00416BA0, emu.record("sand", args=2), 8)
         emu.hook(0x00425120, lambda e: 0, 0)
         emu.hook(0x004251A0, emu.record("sound", args=1), 4)            # no sound object: none played

@@ -20,8 +20,9 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import game_mechanics as gm  # noqa: E402
 import game_mechanics_plant as GM  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
 
-VANILLA = (Path.home() / "Downloads" / "Current Modded LDW Games and Dumps" / "Vanilla Games" / "Plant Tycoon"
+VANILLA = (VANILLA_GAMES / "Plant Tycoon"
            / "Plant Tycoon.exe")
 BASE = 0x400000            # .text, .rdata and .data sit at file offset = VA - 0x400000
 
