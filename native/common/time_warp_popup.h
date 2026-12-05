@@ -402,7 +402,9 @@ __declspec(noinline) static int tw_ask_hours(void *parent, const wchar_t *line2)
         __try {
             const char *prompt;
             int room = gp_room_lines();
-            swprintf_s(text, GP_BYTES, L"%ls\n%ls", L"How many hours should pass? (1-72)", line2);
+            wcscpy_s(text, GP_BYTES, L"How many hours should pass? (1-72)");
+            wcscat_s(text, GP_BYTES, L"\n");
+            if (line2 != NULL) wcsncat_s(text, GP_BYTES, line2, _TRUNCATE);
             prompt = gp_prepare(L"Time Warp", text, room);
             if (gp_build(prompt, GP_ASK)) {
                 void *field = gp_add_field(gp_lines(prompt) - room);
@@ -433,7 +435,7 @@ static void tw_done(void *parent, int hours, unsigned int steps, const wchar_t *
     numbers[1] = (int)steps;
     numbers[2] = paid;
     if (!ftfp_counted_w(counted, numbers, 3, text, 160)) {
-        swprintf_s(text, 160, L"Time Warp done: %d hour%ls played (%d %ls%ls). $%d paid.", hours, hours == 1 ? L"" : L"s",
+        swprintf_s(text, 160, L"Time Warp done: %d hour%s played (%d %s%s). $%d paid.", hours, hours == 1 ? L"" : L"s",
                    (int)steps, unit, steps == 1 ? L"" : L"s", paid);
     }
     tw_tell(parent, text);
