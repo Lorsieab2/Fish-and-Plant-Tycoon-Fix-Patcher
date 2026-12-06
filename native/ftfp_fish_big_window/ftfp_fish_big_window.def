@@ -1,0 +1,4 @@
+LIBRARY "Big Window"
+EXPORTS
+    FtfpStartup = _FtfpStartup@0
+    FtfpBigWindowInstalled = _FtfpBigWindowInstalled@0

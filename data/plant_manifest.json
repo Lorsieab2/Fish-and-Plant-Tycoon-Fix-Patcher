@@ -10742,6 +10742,26 @@
       }
     },
     {
+      "id": "big_window",
+      "name": "Big Window (1024x768)",
+      "summary": "The game's window opens at 1024x768 instead of 800x600, and is that size again after full screen. The picture fills it, smoothly scaled, and the mouse lands where you point, in full screen too.",
+      "description": "The game's window opens big: 1024x768 instead of 800x600, the window size of the newer LDW games (bigger still on the screen with Windows display scaling, for example 1536x1152 at 150%). It is that size again after full screen. The picture has the same shape, so it fills the window, smoothly scaled (or with the sharp filter when Sharp Full Screen Picture (4K Filter) is on). The mouse lands where you point at any window size and in full screen: the stock game reads the mouse in the window's own pixels, so in a bigger window or in full screen its clicks landed to the right of and below the pointer. On a screen too small for it, the window is as big as fits, but never smaller than 800x600. You can still resize or maximize the window. Not yet seen in a running game. Runs as a companion DLL the game loads at start, after the others; saves and game files are unchanged.",
+      "category": "main",
+      "default": true,
+      "companion": {
+        "source": "assets/plant_tycoon_big_window",
+        "loader_tail": "Big Window.dll",
+        "files": [
+          {
+            "path": "Big Window.dll",
+            "destination": "Plant Tycoon Fix Patcher DLLs/Big Window.dll",
+            "size": 92672,
+            "sha256": "A7E7D401CFE0334F0C8697B40952E609ADC57BB282A0A2E3261701A5F4B16F21"
+          }
+        ]
+      }
+    },
+    {
       "id": "sharp_picture",
       "name": "Sharp Full Screen Picture (4K Filter)",
       "summary": "Draws the game's picture sharp at your screen's own size, up to 4K: smooth, crisp edges and text instead of blocky, in full screen and in a maximized or resized window.",
@@ -10756,8 +10776,8 @@
           {
             "path": "Sharp Picture.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Sharp Picture.dll",
-            "size": 107008,
-            "sha256": "CE5F5920BD204E4D18EAC71597411EDECA0E8A7BDB5E9745CD26E1A9A4B8BD84"
+            "size": 107520,
+            "sha256": "DD4B038B01CABFB76307DD49BAD954A62C08766B51C12C425BCB4AFB5379FA59"
           }
         ]
       }

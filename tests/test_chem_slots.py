@@ -1433,7 +1433,7 @@ class ArtAndManifestTests(unittest.TestCase):
                                "extra_nurseries",
                                "extra_chemical_slots", "unicode_ingame_fonts", "translations", "unicode_system_font",
                                "copy_paste_text_boxes", "greenhouse_click_deselect", "prune_zoom",
-                               "sharp_picture", "slider_plant_sale_prices", "slider_plant_growth_speed",
+                               "big_window", "sharp_picture", "slider_plant_sale_prices", "slider_plant_growth_speed",
                                "slider_plant_infestation", "slider_plant_thirst", "slider_plant_store_prices",
                                "blue_dead", "red_dead"])
         files = setting["companion"]["files"]

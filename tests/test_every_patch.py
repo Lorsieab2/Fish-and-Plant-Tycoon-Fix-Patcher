@@ -249,6 +249,7 @@ PROJECTS = {
         "Sharp Picture.dll": "ftfp_fish_sharp_picture",
         "Difficulty Sliders.dll": "ftfp_fish_sliders",
         "Blue Dead Fish.dll": "ftfp_blue_dead_fish",
+        "Big Window.dll": "ftfp_fish_big_window",
     },
     "plant": {
         "Unused Flowers.dll": "ftfp_new_flowers", "Store Upgrades and Items.dll": "ftfp_plant_upgrades",
@@ -260,6 +261,7 @@ PROJECTS = {
         "Sharp Picture.dll": "ftfp_plant_sharp_picture",
         "Difficulty Sliders.dll": "ftfp_plant_sliders",
         "Blue Dead Plants.dll": "ftfp_blue_dead_plant",
+        "Big Window.dll": "ftfp_plant_big_window",
     },
 }
 
@@ -286,6 +288,8 @@ SOURCE_SITES = {
     "ftfp_fish_window": (("SET_VIDEO_MODE_SLOT", 4), ("FLIP_SLOT", 4),
                          ("SCREENSAVER_FULLSCREEN_SITE", 5), ("SCREENSAVER_END_SITE", 5)),
     "ftfp_fish_sharp_picture": (("FLIP_SLOT", 4),),
+    "ftfp_fish_big_window": (("SET_VIDEO_MODE_SLOT", 4),),
+    "ftfp_plant_big_window": (("MIN_SIZE_SLOT", 4), ("MOUSE_STATE_SLOT", 4), ("WARP_SLOT", 4)),
     "ftfp_plant_sharp_picture": (("CREATE_WINDOW_SLOT", 4), ("UPDATE_TEXTURE_SLOT", 4), ("RENDER_CLEAR_SLOT", 4),
                                  ("RENDER_COPY_SLOT", 4), ("RENDER_PRESENT_SLOT", 4)),
     "ftfp_fish_prices": (("SPECIES_VT_COMMAND", 4), ("SPECIES_VT_ACTIVATE", 4),
@@ -1473,6 +1477,9 @@ CHAINS = {
         Chain(0x4401C8, 4, ("Maximizable Window.dll", "Sharp Picture.dll"),
               "SDL_Flip's import slot: Maximizable Window draws the picture scaled with GDI, Sharp Picture (a "
               "loader tail, which needs it) draws it with the 4K filter in the same rectangle, else calls it"),
+        Chain(0x440190, 4, ("Maximizable Window.dll", "Big Window.dll"),
+              "SDL_SetVideoMode's import slot: Maximizable Window makes the window resizable, Big Window (a loader "
+              "tail, which needs it) calls it, then makes a windowed 800x600 window's client area 1024x768"),
         Chain(0x43F593, 5, (UNIVERSAL_SLOTS_PAYLOAD, "DS Store Items.dll"),
               "the Universal supply slots payload's use gate (jmp 0x43F5DE, written by the manifest): "
               "DS Store sends Exotic Eggs and its chemicals to their slots there and jumps on to it"),
@@ -1519,6 +1526,7 @@ EVIDENCE = {
         "Sharp Picture.dll": ("Sharp Picture: installed", "FtfpSharpPictureInstalled"),
         "Difficulty Sliders.dll": ("Difficulty Sliders: installed (", "FtfpFishSlidersInstalled"),
         "Blue Dead Fish.dll": ("Blue Dead: installed", "FtfpBlueDeadInstalled"),
+        "Big Window.dll": ("Big Window: installed", "FtfpBigWindowInstalled"),
     },
     "plant": {
         "Unused Flowers.dll": ("New Flowers: installed (all sites)", "FtfpNewFlowersInstalled"),
@@ -1536,6 +1544,7 @@ EVIDENCE = {
         "Sharp Picture.dll": ("Sharp Picture: installed", "FtfpSharpPictureInstalled"),
         "Difficulty Sliders.dll": ("Difficulty Sliders: installed (", "FtfpPlantSlidersInstalled"),
         "Blue Dead Plants.dll": ("Blue Dead: installed", "FtfpBlueDeadInstalled"),
+        "Big Window.dll": ("Big Window: installed", "FtfpBigWindowInstalled"),
     },
 }
 

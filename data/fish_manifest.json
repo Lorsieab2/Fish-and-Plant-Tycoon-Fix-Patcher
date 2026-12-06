@@ -70873,6 +70873,29 @@
       }
     },
     {
+      "id": "big_window",
+      "name": "Big Window (1024x768)",
+      "summary": "The game's window opens at 1024x768 instead of 800x600, and is that size again after full screen. The picture fills it, scaled, and the mouse lands where you point.",
+      "description": "The game's window opens big: 1024x768 instead of 800x600, the window size of the newer LDW games (bigger still on the screen with Windows display scaling, for example 1536x1152 at 150%). It is that size again after full screen and after the screensaver. The picture has the same shape, so it fills the window, scaled with Windows' smoothing (or with the sharp filter when Sharp Full Screen Picture (4K Filter) is on), and the mouse lands where you point. On a screen too small for it, the window is as big as fits, but never smaller than 800x600. You can still resize or maximize the window. Needs Maximizable window. Full screen is unchanged. Not yet seen in a running game. Runs as a companion DLL the game loads at start, after the others; saves and game files are unchanged.",
+      "category": "main",
+      "default": true,
+      "requires_settings": [
+        "maximizable_window"
+      ],
+      "companion": {
+        "source": "assets/fish_tycoon_big_window",
+        "loader_tail": "Big Window.dll",
+        "files": [
+          {
+            "path": "Big Window.dll",
+            "destination": "Fish Tycoon Fix Patcher DLLs/Big Window.dll",
+            "size": 88576,
+            "sha256": "55AA6F58A5619DCAA6AE1638429E7B094838F5E4B3EE828A960FD9D35BFF6BA9"
+          }
+        ]
+      }
+    },
+    {
       "id": "sharp_picture",
       "name": "Sharp Full Screen Picture (4K Filter)",
       "summary": "Draws the game's picture sharp at the window's own size, up to 4K: smooth, crisp edges and text instead of blurred, when the window is maximized, resized or shows the screensaver.",
