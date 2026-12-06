@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.31
+
+- **New setting: Big Window (1024x768), in both games (on by default and in Owner's Defaults).** The game's window opens big: a 1024x768 window (Windows enlarges it by your display scaling, so about 1536x1152 at 150%), as in the Virtual Villagers and Virtual Families patchers, with the Sharp Full Screen Picture (4K Filter) on or off. Leaving full screen and restoring a maximized window bring it back to that size; on a screen too small for it the window takes the largest 4:3 size that fits, never below 800x600. The 800x600 picture is scaled smoothly (or by the 4K filter when that is on) and every click lands where you point. Fish Tycoon: needs Maximizable window (on by default); full screen is unchanged. Plant Tycoon: the mouse is now mapped exactly in a bigger window and in full screen (the stock game's clicks drifted there). It runs as the loader-tail companion `Big Window.dll` in each game (import slots only, all or nothing, a one-line log), so no executable pin changes; Plant Tycoon's `Sharp Picture.dll` is rebuilt.
+
 ## v1.0.30
 
 - **Copy Player Slot can now Move and Delete a slot, as in the Virtual Villagers Fun Patcher.** Move takes a player, with its name, to another slot together with every file tied to its slot (saves, the patcher's own files and their `.previous`/`.tmp`/`.unreadable` copies, the `Names <slot>.dat` sidecar) and updates the player list; the source slot is left empty. It lists every file first, backs the folder up first (`(before move)`), keeps an occupied target's files in `Backups\Replaced by move <date> - Player <n> - <name>` and rolls back if anything fails. Delete sends every file of a slot, including its files inside each backup, to the Recycle Bin (never a permanent delete, pictures stay, no new backup) after a list and a second question. Both games.
