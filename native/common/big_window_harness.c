@@ -116,7 +116,7 @@ static void check_point(unsigned int id, int x, int y, const char *size) {
 }
 
 static int run_plant(const char *sdl_path) {
-    static const int sizes[][2] = {{800, 600}, {1024, 768}, {1920, 1080}, {1366, 768}, {1200, 1000}, {2560, 1440}};
+    static const int sizes[][2] = {{800, 600}, {1024, 768}, {1920, 1080}, {1366, 768}, {1280, 1024}, {2560, 1440}};
     HMODULE sdl = LoadLibraryA(sdl_path);
     init_fn init;
     create_window_fn create_window;
