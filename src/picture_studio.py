@@ -12,7 +12,7 @@ src/pictures_plant.py for Plant Tycoon, picked up as soon as that module exists.
   age or growth and state, by the game's own rules; with Show Spoilers off (the Breeding
   Guide's setting) only the parts the save has discovered.
 * PNGs: transparent, cut to the drawn pixels with a small margin (or none), at the game's
-  size, 2x or 4x (crisp) or any width and height (smooth).
+  size, 2x or 4x (crisp), waifu2x 2x or 4x (src/waifu2x_upscale.py) or any width and height (smooth).
 
 The pictures come from the player's own game copy, kept in "Picture Studio Pictures" beside
 the patcher (picture_image.picture_source); no game art ships with the patcher. Nothing is
@@ -34,6 +34,9 @@ import save_tools
 TITLES = breeding_guide.TITLES
 RENDERER_MODULES = {"fish": "pictures_fish", "plant": "pictures_plant"}
 COMING = "Pictures for this game are coming in a later update."
+# waifu2x sizes (the owner, 2026-12-08: "implement the waifu2x upscaling on the picture studio too"): smooth,
+# redrawn by waifu2x (src/waifu2x_upscale.py) rather than each pixel made a square.
+WAIFU2X_SIZES = {"w2x2": 2, "w2x4": 4}
 PREVIEW = 300                         # the preview area's side, in pixels
 CONTAINERS = {"fish": "tank", "plant": "greenhouse"}
 FACING_LABELS = ("Facing left", "Facing right", "Turning")      # the fish's ways (pictures_fish.FACINGS)
@@ -78,8 +81,9 @@ HELP = (
         "Show Spoilers is the Breeding Guide's setting: off, Make your own offers only the parts your save "
         "has discovered.",
         "Saving: \"Save PNG...\" saves the picture shown. Pick the size first: the game's own size, 2x or 4x "
-        "(each pixel made a crisp square), or your own width and height (smoothly scaled; leave one empty to "
-        "keep the shape). The picture is cut to what is drawn, with a small clear margin, or none if you untick "
+        "(each pixel made a crisp square), waifu2x 2x or 4x (redrawn smooth and sharp by waifu2x, the "
+        "transparent background kept; it takes about 20 seconds, once for a whole \"Save all\"), or your own "
+        "width and height (smoothly scaled; leave one empty to keep the shape). The picture is cut to what is drawn, with a small clear margin, or none if you untick "
         "it. \"Save all in this tank\" (or greenhouse) saves every picture in it into a new folder. In a tank "
         "(greenhouse) with fish (plants), the decorations and creatures are listed in their own \"Decorations and "
         "creatures\" (\"Decorations and other things\") sub-list, and saved in a folder of that name inside it.",
@@ -180,9 +184,50 @@ def export_options(size: str, width: str = "", height: str = "", margin: bool = 
                 raise pi.PictureError("A width or height is a whole number of pixels, 1 or more.")
             return int(text)
         options["size"] = (number(width), number(height))
+    elif size in WAIFU2X_SIZES:
+        options["waifu2x"] = WAIFU2X_SIZES[size]
     else:
         options["scale"] = dict(pi.SIZES).get(size, 1)
     return options
+
+
+class _Saver:
+    """Saves the pictures of a "Save all": at once, or with waifu2x all together at the end (one waifu2x
+    start-up for the lot; it takes about 20 seconds)."""
+
+    def __init__(self, options: dict) -> None:
+        self.options = dict(options)
+        self.factor = self.options.pop("waifu2x", 0)
+        self.queue: list[tuple[pi.Image, Path, str]] = []
+
+    def add(self, image: pi.Image, path: Path, label: str) -> None:
+        if self.factor:
+            taken = {q[1] for q in self.queue}
+            n = 2
+            stem = path.stem
+            while path in taken:                    # not written yet, so unique_path cannot see it
+                path = path.with_name(f"{stem} ({n}){path.suffix}")
+                n += 1
+            self.queue.append((image.cropped(max(0, int(self.options.get("margin", pi.MARGIN)))), path, label))
+        else:
+            pi.save_png(image, path, **self.options)
+
+    def finish(self) -> list[str]:
+        """Writes the queued pictures; the ones that failed, as "label: reason"."""
+        if not self.queue:
+            return []
+        import waifu2x_upscale
+        try:
+            big = waifu2x_upscale.upscale_many({str(i): q[0] for i, q in enumerate(self.queue)}, self.factor)
+        except pi.PictureError as exc:
+            return [f"{label}: {exc}" for _, _, label in self.queue]
+        failed = []
+        for i, (_, path, label) in enumerate(self.queue):
+            try:
+                pi.save_png(big[str(i)], path, margin=0)
+            except (OSError, pi.PictureError) as exc:
+                failed.append(f"{label}: {exc}")
+        return failed
 
 
 # ------------------------------------------------------------------ the window
@@ -278,7 +323,8 @@ class PictureStudio:
         ttk.Checkbutton(options, text="Show Spoilers", variable=self.spoilers_var).pack(side="left")
         ttk.Label(options, text="(every part, not only the ones you have discovered)").pack(side="left", padx=(6, 18))
         ttk.Label(options, text="PNG size:").pack(side="left")
-        for label, value in (("Game size", "1x"), ("2x", "2x"), ("4x", "4x"), ("Custom:", "custom")):
+        for label, value in (("Game size", "1x"), ("2x", "2x"), ("4x", "4x"), ("waifu2x 2x", "w2x2"),
+                             ("waifu2x 4x", "w2x4"), ("Custom:", "custom")):
             ttk.Radiobutton(options, text=label, value=value, variable=self.size_var).pack(side="left", padx=(4, 0))
         self.width_entry = ttk.Entry(options, textvariable=self.width_var, width=6)
         self.width_entry.pack(side="left", padx=(2, 0))
@@ -718,6 +764,7 @@ class PictureStudio:
             self._tell("warning", f"The folder could not be made: {exc}")
             return None
         saved, empty, failed = 0, 0, []
+        saver = _Saver(options)
         for folders, name, spec in batch:
             where = target
             for part in folders:
@@ -728,10 +775,13 @@ class PictureStudio:
                     empty += 1                      # the game draws nothing there (an empty cell)
                     continue
                 where.mkdir(parents=True, exist_ok=True)
-                pi.save_png(image, pi.unique_path(where, pi.safe_file_name(name, 120)), **options)
+                saver.add(image, pi.unique_path(where, pi.safe_file_name(name, 120)), name)
                 saved += 1
             except (OSError, pi.PictureError) as exc:
                 failed.append(f"{name}: {exc}")
+        late = saver.finish()
+        saved -= len(late)
+        failed += late
         text = f"{saved} picture(s) of the {subject.title} tab saved in {target}."
         if empty:
             text += f" {empty} the game draws as nothing (an empty picture) were left out."
@@ -830,6 +880,7 @@ class PictureStudio:
         main_word = {"fish": "fish", "plant": "plant(s)"}.get(self.game_id, "picture(s)")
         counts = {"main": 0, "other": 0}
         others = target / pi.safe_file_name(OTHERS.get(self.game_id, "Others"))
+        saver = _Saver(options)
         for item in self.items:
             if item.location != location:
                 continue
@@ -838,12 +889,15 @@ class PictureStudio:
                 image = self.render_item(item)
                 if other:
                     others.mkdir(exist_ok=True)
-                pi.save_png(image, pi.unique_path(others if other else target, pi.safe_file_name(item.label)),
-                            **options)
+                saver.add(image, pi.unique_path(others if other else target, pi.safe_file_name(item.label)),
+                          item.label)
                 saved += 1
                 counts["other" if other else "main"] += 1
             except (OSError, pi.PictureError) as exc:
                 failed.append(f"{item.label}: {exc}")
+        late = saver.finish()
+        saved -= len(late)
+        failed += late
         text = f"{saved} picture(s) of {location} saved in {target}"
         if counts["other"]:
             text += (f": {counts['main']} {main_word}, and {counts['other']} in the "

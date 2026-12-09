@@ -80,6 +80,41 @@ class Waifu2xUpscaleTests(unittest.TestCase):
             w.upscale(sprite(), 3)
 
 
+class PictureStudioTests(unittest.TestCase):
+    """Picture Studio's "waifu2x 2x / 4x" sizes."""
+
+    def setUp(self):
+        self.calls = []
+        p1 = mock.patch.object(w, "_run_folder", fake_run(self.calls))
+        p2 = mock.patch.object(w, "find_exe", lambda extra=None: Path("waifu2x.exe"))
+        p1.start(); p2.start()
+        self.addCleanup(p1.stop); self.addCleanup(p2.stop)
+
+    def test_sizes_offered_and_chosen(self):
+        import picture_studio as ps
+        self.assertEqual(ps.export_options("w2x2"), {"margin": pi.MARGIN, "waifu2x": 2})
+        self.assertEqual(ps.export_options("w2x4", margin=False), {"margin": 0, "waifu2x": 4})
+        self.assertEqual(ps.export_options("4x")["scale"], 4)
+
+    def test_single_save_upscales(self):
+        out = pi.export(sprite(), margin=0, waifu2x=4)
+        self.assertEqual((out.width, out.height), (24, 24))               # cropped to the 6x6 square, then 4x
+
+    def test_save_all_is_one_waifu2x_run_per_step(self):
+        import tempfile
+        import picture_studio as ps
+        with tempfile.TemporaryDirectory() as tmp:
+            saver = ps._Saver({"margin": 0, "waifu2x": 2})
+            for n in range(3):
+                saver.add(sprite(), Path(tmp) / "same.png", f"p{n}")       # same name: kept apart
+            self.assertEqual(saver.finish(), [])
+            self.assertEqual(sorted(f.name for f in Path(tmp).iterdir()),
+                             ["same (2).png", "same (3).png", "same.png"])
+            self.assertEqual(len(self.calls), 1)
+            big = pi.Image.from_png((Path(tmp) / "same.png").read_bytes())
+            self.assertEqual((big.width, big.height), (12, 12))
+
+
 class MissingTests(unittest.TestCase):
     def test_missing_tool_is_a_picture_error(self):
         with mock.patch.dict(os.environ, {"WAIFU2X_EXE": ""}), \

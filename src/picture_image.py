@@ -456,10 +456,15 @@ def encode_png(image: Image) -> bytes:
 # ------------------------------------------------------------------ export
 
 
-def export(image: Image, *, scale: int = 1, size: tuple[int, int] | None = None, margin: int = MARGIN) -> Image:
+def export(image: Image, *, scale: int = 1, size: tuple[int, int] | None = None, margin: int = MARGIN,
+           waifu2x: int = 0) -> Image:
     """Crop to the drawn pixels plus `margin` (0: none), then scale: `scale` crisply
-    (nearest neighbour) or `size=(w, h)` smoothly; a 0 in size keeps the aspect ratio."""
+    (nearest neighbour), `size=(w, h)` smoothly (a 0 keeps the aspect ratio), or `waifu2x` 2 or 4 times
+    with waifu2x (src/waifu2x_upscale.py, transparency kept)."""
     out = image.cropped(max(0, int(margin)))
+    if waifu2x:
+        import waifu2x_upscale
+        return waifu2x_upscale.upscale(out, int(waifu2x))
     if size is not None:
         w, h = (int(v or 0) for v in size)
         if w <= 0 and h <= 0:
