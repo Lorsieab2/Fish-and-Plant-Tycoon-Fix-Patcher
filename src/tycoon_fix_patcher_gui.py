@@ -78,7 +78,7 @@ PRESET_TITLES = {key: text for text, key in PRESET_BUTTONS}
 # I'd like to have the ingame fonts toggled on." So Render Unicode with In-Game
 # Fonts is on and Use Unicode Font (which excludes it) stays off.
 # The owner (2026-12-08): "turn off the 4k filter for all games" -- Owner's Defaults
-# leaves Sharp Full Screen Picture (4K Filter) off too; it can still be ticked by hand.
+# leaves Sharp Full Screen Picture (AI 4K Filter) off too; it can still be ticked by hand.
 OWNERS_DEFAULTS_OFF = frozenset({"everything_free", "unicode_system_font", "red_dead", "sharp_picture"})
 # The owner (2026-11-01): "anything that sets prices to 0 is DEFAULT OFF".
 # Every setting that makes a price $0; tests pin them off by default and out
@@ -113,7 +113,7 @@ PATCH_HELP = {
             "Cheats and anything free stay off until you tick them: every setting that makes prices "
             "$0 (Free upgrades and Everything is Free), Add Money, Buy Multiple Golden Seahorses "
             "and the Optimize Prices button.",
-            "Sharp Full Screen Picture (4K Filter) stays off too, as in Owner's Defaults; tick it "
+            "Sharp Full Screen Picture (AI 4K Filter) stays off too, as in Owner's Defaults; tick it "
             "yourself to use it.",
             "It replaces the current ticks; any row can still be changed by hand afterwards.",
         ],
@@ -122,7 +122,7 @@ PATCH_HELP = {
         "Owner's Defaults",
         [
             "Ticks the patcher owner's own choice: every patch in both games except Everything is Free, "
-            "Sharp Full Screen Picture (4K Filter) and Use Unicode Font (it keeps Render Unicode with "
+            "Sharp Full Screen Picture (AI 4K Filter) and Use Unicode Font (it keeps Render Unicode with "
             "In-Game Fonts, which excludes it).",
             "On top of Default Patches that includes Free upgrades (every item on the Upgrades "
             "screen costs $0), Add Money, Buy Multiple Golden Seahorses and the Optimize Prices "
@@ -146,12 +146,12 @@ PATCH_HELP = {
 }
 
 
-# Sharp Full Screen Picture (4K Filter)'s Settings window (Plant Tycoon's row): black bars or stretch, as in
+# Sharp Full Screen Picture (AI 4K Filter)'s Settings window (Plant Tycoon's row): black bars or stretch, as in
 # the Virtual Villagers and Virtual Families patchers. Fish Tycoon's always keeps the picture's shape: it draws
 # in Maximizable window's rectangle, whose mouse mapping is for its black bars.
 SHARP_PICTURE_SETTING = "sharp_picture"
 SHARP_PICTURE_FITS = ("bars", "stretch")
-SHARP_PICTURE_SETTINGS_TITLE = "Sharp Full Screen Picture (4K Filter)"
+SHARP_PICTURE_SETTINGS_TITLE = "Sharp Full Screen Picture (AI 4K Filter)"
 SHARP_PICTURE_SETTINGS_INTRO = "How the sharp picture fills a screen wider than the game. Patch again after a change."
 SHARP_PICTURE_BARS_LABEL = "Keep the picture's shape: black bars at the sides"
 SHARP_PICTURE_STRETCH_LABEL = "Stretch the picture to fill the whole screen"
@@ -160,7 +160,7 @@ SETTING_HELP = {
     "sharp_picture_fit": (
         "Black bars or stretch",
         [
-            "Sharp Full Screen Picture (4K Filter): how the picture fills a screen wider than the game.",
+            "Sharp Full Screen Picture (AI 4K Filter): how the picture fills a screen wider than the game.",
             "Black bars (the default) keep the picture's shape, with bars at the sides.",
             "Stretch fills the whole screen; everything looks a little wider.",
             "The mouse is not changed either way: every click lands where it did.",
@@ -192,7 +192,7 @@ def chosen_sharp_picture_fit(app) -> str:
 
 # A patch row's own Settings... window (the Virtual Families and Virtual Villagers patchers': a patch's options sit
 # behind a button on its row). One mechanism for every such row: each Difficulty Slider and Plant Tycoon's Sharp
-# Full Screen Picture (4K Filter).
+# Full Screen Picture (AI 4K Filter).
 PATCH_SETTINGS_BUTTON = "Settings..."
 
 
@@ -1510,7 +1510,7 @@ class App(tk.Tk):
         return dialog
 
     def _sharp_picture_settings(self, frame: ttk.Frame) -> str:
-        """Sharp Full Screen Picture (4K Filter)'s Settings: black bars (the default) or stretch ("Sharp
+        """Sharp Full Screen Picture (AI 4K Filter)'s Settings: black bars (the default) or stretch ("Sharp
         Picture.ini")."""
         ttk.Label(frame, text=SHARP_PICTURE_SETTINGS_INTRO, wraplength=520, justify="left").pack(
             anchor="w", pady=(0, 8))

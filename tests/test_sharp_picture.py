@@ -1,4 +1,4 @@
-"""Sharp Full Screen Picture (4K Filter): "Sharp Picture.dll" in both games (native/ftfp_fish_sharp_picture,
+"""Sharp Full Screen Picture (AI 4K Filter): "Sharp Picture.dll" in both games (native/ftfp_fish_sharp_picture,
 native/ftfp_plant_sharp_picture; the filter is native/common/sharp_picture.h, after the Virtual Villagers and
 Virtual Families patchers).
 
@@ -73,7 +73,7 @@ class TheRows(unittest.TestCase):
     def test_off_by_default_and_a_pinned_loader_tail(self) -> None:
         for game in ("fish", "plant"):
             s = setting(game)
-            self.assertEqual(s["name"], "Sharp Full Screen Picture (4K Filter)")
+            self.assertEqual(s["name"], "Sharp Full Screen Picture (AI 4K Filter)")
             self.assertIs(s["default"], False)
             data = dll(game).read_bytes()
             folder = "Fish Tycoon Fix Patcher DLLs" if game == "fish" else "Plant Tycoon Fix Patcher DLLs"
@@ -381,7 +381,7 @@ def previews(out_dir: Path) -> list[Path]:
             draw = ImageDraw.Draw(sheet)
             stock = "Maximizable window today (smoothing)" if game == "fish" else "Today (SDL, nearest pixel)"
             draw.text((10, 8), f"{title} Tycoon at 1920x1080 - {stock}", fill=(255, 255, 255))
-            draw.text((1960, 8), f"Sharp Full Screen Picture (4K Filter), {'4x' if r['stages'] == 2 else '2x'}",
+            draw.text((1960, 8), f"Sharp Full Screen Picture (AI 4K Filter), {'4x' if r['stages'] == 2 else '2x'}",
                       fill=(255, 255, 255))
             draw.text((10, 1086), "Detail, 4x enlarged", fill=(255, 255, 255))
             path = out_dir / f"Sharp Picture preview - {title}.png"

@@ -1,4 +1,4 @@
-/* Sharp Picture (Fish Tycoon) -- "Sharp Full Screen Picture (4K Filter)": the game's picture drawn sharp at the
+/* Sharp Picture (Fish Tycoon) -- "Sharp Full Screen Picture (AI 4K Filter)": the game's picture drawn sharp at the
    window's own size, up to 4K, with the filter of the Virtual Villagers and Virtual Families patchers
    (../common/sharp_picture.h).
 

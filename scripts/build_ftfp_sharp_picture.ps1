@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-# "Sharp Picture.dll", one per game: the Sharp Full Screen Picture (4K Filter) (see
+# "Sharp Picture.dll", one per game: the Sharp Full Screen Picture (AI 4K Filter) (see
 # native/ftfp_fish_sharp_picture and native/ftfp_plant_sharp_picture; the filter is native/common/sharp_picture.h).
 # Loader tails. Shipped from assets\fish_tycoon_sharp_picture and assets\plant_tycoon_sharp_picture.
 # The shaders (native/common/sharp_picture.hlsl, the Virtual Villagers Fun Patcher's, byte for byte) are compiled

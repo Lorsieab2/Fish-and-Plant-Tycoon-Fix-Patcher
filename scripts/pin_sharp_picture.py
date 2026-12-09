@@ -1,4 +1,4 @@
-"""Pin the "Sharp Full Screen Picture (4K Filter)" setting into both manifests.
+"""Pin the "Sharp Full Screen Picture (AI 4K Filter)" setting into both manifests.
 
     python -X utf8 scripts/pin_sharp_picture.py
 
@@ -21,10 +21,10 @@ ROOT = Path(__file__).resolve().parents[1]
 SETTING_ID = "sharp_picture"
 DLL_NAME = "Sharp Picture.dll"
 UPSCALED_ART_DLL = "Upscaled Art.dll"
-NAME = "Sharp Full Screen Picture (4K Filter)"
+NAME = "Sharp Full Screen Picture (AI 4K Filter)"
 
 COMMON = (
-    "A filter made for these games (not an AI upscale; no art is replaced), the one the Virtual Villagers and "
+    "An AI filter made for these games (the AI 4K Filter; no art is replaced), the one the Virtual Villagers and "
     "Virtual Families patchers use: an edge-directed 2x scaler (twice, 4x, when the picture is shown more than "
     "twice its size), then a Catmull-Rom fit to the window, drawn by the graphics card (Direct3D 9). When the "
     "computer's graphics cannot keep up, it switches to a lighter version of the filter by itself. If the graphics "

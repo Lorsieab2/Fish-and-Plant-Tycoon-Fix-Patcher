@@ -579,7 +579,7 @@ SHARP_PICTURE_STYLES = picture_styles.KEYS                 # the picture kit's s
 def sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], fit: str | None = None,
                       style: str | None = None) -> tuple[str, bytes] | None:
     """(destination, text) of the "Sharp Picture.ini" written beside Plant Tycoon's "Sharp Picture.dll" when
-    Sharp Full Screen Picture (4K Filter) is on: "Stretch=1" when the Settings window chose stretch, else
+    Sharp Full Screen Picture (AI 4K Filter) is on: "Stretch=1" when the Settings window chose stretch, else
     "Stretch=0" (black bars, the default). Always written with the DLL, so a copy patched again keeps no old
     choice."""
     if SHARP_PICTURE_SETTING not in enabled:

@@ -33,7 +33,7 @@ from tycoon_fix_patcher import patch_settings  # noqa: E402
 # by default." Off: the cheats and anything free.
 DEFAULT_OFF = {"everything_free", "free_upgrades", "add_money", "golden_seahorse_repurchase",
                "optimize_prices", "unicode_system_font", "blue_dead", "red_dead",
-               # Sharp Full Screen Picture (4K Filter): off for other players, as in the Virtual Villagers and
+               # Sharp Full Screen Picture (AI 4K Filter): off for other players, as in the Virtual Villagers and
                # Virtual Families patchers, and off in Owner's Defaults too (the owner, 2026-12-08).
                "sharp_picture"}
 # The Difficulty Sliders (the owner, 2026-12-03): off for players, ticked by Owner's Defaults at 1x.
