@@ -233,11 +233,13 @@ def upscale_many(pictures: dict, factor: int, exe: Path | None = None) -> dict:
     tool = find_exe(exe)
     steps = 1 if factor == 2 else 2
     prepared = {name: _prepare(img) for name, img in pictures.items()}
-    flat = {f"{k}__rgb": parts["rgb"] for k, (_, parts) in prepared.items()}
+    keys = list(prepared)                       # temp files by number: a name may hold "/" or odd characters
+    flat = {f"p{i:05d}": prepared[k][1]["rgb"] for i, k in enumerate(keys)}
     with tempfile.TemporaryDirectory(prefix="ftfp_waifu2x_") as tmp:
         big = _upscale_files(tool, flat, steps, Path(tmp))
-    return {k: _finish(pictures[k], used, {"rgb": big[f"{k}__rgb"], "_src": parts.get("_src")}, factor)
-            for k, (used, parts) in prepared.items()}
+    return {k: _finish(pictures[k], prepared[k][0], {"rgb": big[f"p{i:05d}"], "_src": prepared[k][1].get("_src")},
+                       factor)
+            for i, k in enumerate(keys)}
 
 
 def upscale(img: pi.Image, factor: int, exe: Path | None = None) -> pi.Image:
