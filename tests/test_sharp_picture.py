@@ -79,8 +79,12 @@ class TheRows(unittest.TestCase):
             folder = "Fish Tycoon Fix Patcher DLLs" if game == "fish" else "Plant Tycoon Fix Patcher DLLs"
             self.assertEqual(s["companion"], {
                 "source": f"assets/{game}_tycoon_sharp_picture", "loader_tail": DLL_NAME,
-                "files": [{"path": DLL_NAME, "destination": f"{folder}/{DLL_NAME}", "size": len(data),
-                           "sha256": hashlib.sha256(data).hexdigest().upper()}]})
+                "files": [{"path": name, "destination": f"{folder}/{name}", "size": len(blob),
+                           "sha256": hashlib.sha256(blob).hexdigest().upper()}
+                          for name, blob in ((DLL_NAME, data), ("Upscaled Art.dll",
+                                             (dll(game).parent / "Upscaled Art.dll").read_bytes()))]})
+            # Upscaled Art.dll is started by Sharp Picture.dll, only for Style=upscaled-art
+            self.assertIn("sp_start_upscaled_art(ini)", source(game))
             # a loader tail: no executable pin names it
             self.assertFalse(any(SETTING in key.split(",") for key in manifest(game)["patched_sha256_by_settings"]))
         self.assertEqual(setting("fish")["requires_settings"], ["maximizable_window"])

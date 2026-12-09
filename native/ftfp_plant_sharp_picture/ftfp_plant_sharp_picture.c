@@ -248,6 +248,7 @@ int __stdcall FtfpStartup(void) {
             sp_style = sp_read_style(ini);   /* the Picture tab: Pixel-Sharp or AI 4K Filter */
         }
         installed = install();
+        if (installed && beside(ini, L"Sharp Picture.ini")) sp_start_upscaled_art(ini);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         installed = 0;
     }

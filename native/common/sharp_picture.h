@@ -425,4 +425,26 @@ static int sp_read_style(const wchar_t *ini) {
     return lstrcmpiW(value, L"pixel-sharp") == 0 ? SP_STYLE_PIXEL_SHARP : SP_STYLE_AI_4K;
 }
 
+/* The Picture tab's Upscaled Art ("Style=upscaled-art"): "Upscaled Art.dll" beside this DLL (native/common/
+   upscaled_art.h) draws the game with the 4x art, on top of this filter (its fallback). Loaded and started here,
+   after this DLL installed, so it chains on our wrappers; the game's loader is not changed. */
+typedef int(__stdcall *sp_startup_fn)(void);
+static void sp_start_upscaled_art(const wchar_t *ini) {
+    wchar_t value[32], path[1024];
+    wchar_t *slash;
+    HMODULE dll;
+    sp_startup_fn start;
+    GetPrivateProfileStringW(L"Sharp Picture", L"Style", L"", value, 32, ini);
+    if (lstrcmpiW(value, L"upscaled-art") != 0) return;
+    if (wcslen(ini) >= 1000) return;
+    wcscpy_s(path, 1024, ini);
+    if ((slash = wcsrchr(path, L'\\')) == NULL) return;
+    slash[1] = L'\0';
+    wcscat_s(path, 1024, L"Upscaled Art.dll");
+    dll = LoadLibraryExW(path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+    if (dll == NULL) return;
+    start = (sp_startup_fn)GetProcAddress(dll, "FtfpStartup");
+    if (start != NULL) start();
+}
+
 #endif

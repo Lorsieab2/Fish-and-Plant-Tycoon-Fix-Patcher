@@ -76,7 +76,7 @@ BLITTER = {"fish": (0x4041C0, 0x42A5D6, 0x42A5CA, 0x42A600), "plant": (0x404610,
 
 
 def dll(game: str) -> Path:
-    return ROOT / "assets" / f"{game}_tycoon_upscaled_art_dll" / DLL_NAME
+    return ROOT / "assets" / f"{game}_tycoon_sharp_picture" / DLL_NAME
 
 
 def source(game: str) -> str:

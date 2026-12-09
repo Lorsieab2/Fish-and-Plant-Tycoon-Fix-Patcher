@@ -212,6 +212,7 @@ int __stdcall FtfpStartup(void) {
     wchar_t ini[1024];
     DWORD n;
     wchar_t *slash;
+    int sp_style_ini_found = 0;
     if (installed) return 1;
     sp_stretch = 0;   /* Maximizable Window's bars, always */
     sp_round = 0;     /* its rectangle, rounded down as it rounds it */
@@ -221,9 +222,11 @@ int __stdcall FtfpStartup(void) {
         slash[1] = L'\0';
         wcscat_s(ini, 1024, L"Sharp Picture.ini");
         sp_style = sp_read_style(ini);
+        sp_style_ini_found = 1;
     }
     __try {
         installed = install();
+        if (installed && sp_style_ini_found) sp_start_upscaled_art(ini);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         installed = 0;
     }
