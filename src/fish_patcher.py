@@ -612,6 +612,19 @@ def install_sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], stagi
     return [{"setting": SHARP_PICTURE_SETTING, "path": destination, "action": "replaced" if replaced else "added"}]
 
 
+def install_upscaled_art(manifest: dict[str, Any], enabled: set[str], staging: Path, style: str | None,
+                         game_dir: str | Path, which: str) -> list[dict[str, Any]]:
+    """The Picture tab's Upscaled Art: the game's art redrawn 4x by waifu2x (src/upscaled_art.py) into
+    "<companion folder>/Upscaled Art", when Sharp Full Screen Picture is on with that style."""
+    if style != "upscaled-art":
+        return []
+    found = sharp_picture_ini(manifest, enabled, None, style)
+    if found is None:
+        return []
+    import upscaled_art
+    return upscaled_art.install(Path(game_dir), which, staging, Path(found[0]).parent.as_posix(), print)
+
+
 DEAD_COLOUR_SETTINGS = {"blue_dead": "blue", "red_dead": "red"}
 DEAD_COLOUR_INI = "Dead Colour.ini"
 
@@ -886,6 +899,8 @@ def apply_manifest(args: argparse.Namespace) -> int:
         # the Picture tab's style; Fish Tycoon's picture always keeps its shape (Maximizable Window's bars)
         report["companion_files"] += install_sharp_picture_ini(manifest, enabled, staging, "bars",
                                                                getattr(args, "sharp_picture_style", None))
+        report["companion_files"] += install_upscaled_art(manifest, enabled, staging,
+                                                          getattr(args, "sharp_picture_style", None), game_dir, "fish")
         report["companion_files"] += install_dead_colour_ini(manifest, enabled, staging)
         report["companion_files"] += difficulty_sliders.install_ini("fish", manifest, enabled, staging,
                                                                     getattr(args, "sliders", None))
