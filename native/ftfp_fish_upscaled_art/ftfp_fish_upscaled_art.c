@@ -7,7 +7,7 @@
    0x409AB0 (thiscall: the image object, the picture's name; ret 4): "\images\<name>" if there is such a file, else
    the name in Assets\ft.dat; it leaves the SDL surface at the object's +0.  Pictures reach the screen through two
    blitters (tests/fish_draw_emulator.py): 0x404150, SDL_UpperBlit as it is, and 0x4041C0 (thiscall: surface, x, y,
-   the source's x1, y1, x2, y2, scale, alpha, centred; ret 0x28), SDL_UpperBlit at scale 1 and alpha 1, else its own
+   the source's x1, y1, x2, y2, alpha, scale, centred; ret 0x28), SDL_UpperBlit at scale 1 and alpha 1, else its own
    scaled and faded drawing into the screen's pixels.  The text (0x4087E0, or Unicode Text.dll's) blits its letters
    with SDL_UpperBlit or 0x4041C0 too.  Anything else (fills, the game's pixel writes) is caught by the screen's
    check (../common/upscaled_art.h, NEVER WRONG).
@@ -54,7 +54,7 @@ typedef struct sdl_wm_info {
 
 typedef void *(__fastcall *loader_fn)(void *self, void *edx, const char *name);
 typedef void(__fastcall *ex_fn)(void *self, void *edx, void *src, int x, int y, int sx1, int sy1, int sx2, int sy2,
-                                float scale, float alpha, int centred);
+                                float alpha, float scale, int centred);
 typedef int(__cdecl *blit_fn)(void *src, short *sr, void *dst, short *dr);
 typedef void(__cdecl *free_fn)(void *surface);
 typedef int(__cdecl *flip_fn)(void *surface);
@@ -112,7 +112,7 @@ static void *__fastcall loader(void *self, void *edx, const char *name) {
 }
 
 static void __fastcall blit_ex(void *self, void *edx, void *src, int x, int y, int sx1, int sy1, int sx2, int sy2,
-                               float scale, float alpha, int centred) {
+                               float alpha, float scale, int centred) {
     int mirror = 0, plain = 0, c[6], r[4];
     if (ua_live && !ua_failed && src != NULL) {
         __try {
@@ -138,7 +138,7 @@ static void __fastcall blit_ex(void *self, void *edx, void *src, int x, int y, i
         }
     }
     ++in_ex;
-    ((ex_fn)(void *)ex_stock)(self, edx, src, x, y, sx1, sy1, sx2, sy2, scale, alpha, centred);
+    ((ex_fn)(void *)ex_stock)(self, edx, src, x, y, sx1, sy1, sx2, sy2, alpha, scale, centred);
     --in_ex;
     if (mirror && ua_fn.lock(src) == 0) {
         if (lock_screen()) {

@@ -225,6 +225,7 @@ static int ua_art_path(wchar_t *path, const char *prefix, const char *name) {
     return 1;
 }
 
+#ifndef UA_HARNESS   /* (the test harness reads its art from memory) */
 /* The decoded art file as an ARGB8888 SDL surface (NULL when there is none). */
 static void *ua_decode(const wchar_t *path) {
     HANDLE file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -274,6 +275,7 @@ static void *ua_decode(const wchar_t *path) {
     free(data);
     return argb;
 }
+#endif
 
 /* Premultiplied channels of a straight ARGB pixel: out[0..3] = a, r*a, g*a, b*a (each / 255). */
 static __forceinline void ua_premul(unsigned int p, int out[4]) {
@@ -479,56 +481,104 @@ static int ua_clip_screen(int *x, int *y, int *w, int *h) {
     return *w > 0 && *h > 0;
 }
 
-/* Screen pixels in the rectangle that are not their reference: their blocks from the real pixel. */
-static void ua_sync(int x, int y, int w, int h) {
-    const unsigned char *pixels = ua_screen;
-    int pitch = ua_screen_pitch, i, j;
+/* Does the block of screen pixel (x, y) fit it: its average within UA_TOL of the pixel's 3x3 neighbourhood, channel
+   by channel (the shadow and the screen are opaque)?  A block that is just the pixel always does. */
+static int ua_fits(int x, int y) {
+    const unsigned int *block = ua_shadow + (size_t)y * UA_K * UA_SW + (size_t)x * UA_K;
+    unsigned int p = ((const unsigned int *)(ua_screen + (size_t)y * ua_screen_pitch))[x] & 0xFFFFFFu;
+    int sum[3] = {0, 0, 0}, lo[3] = {255, 255, 255}, hi[3] = {0, 0, 0}, i, j, k, same = 1;
+    for (j = 0; j < UA_K; ++j, block += UA_SW) {
+        for (i = 0; i < UA_K; ++i) {
+            unsigned int q = block[i];
+            same &= q == p;
+            sum[0] += (int)((q >> 16) & 0xFFu);
+            sum[1] += (int)((q >> 8) & 0xFFu);
+            sum[2] += (int)(q & 0xFFu);
+        }
+    }
+    if (same) return 1;
+    for (j = y - 1; j <= y + 1; ++j) {
+        const unsigned int *row;
+        if (j < 0 || j >= UA_H) continue;
+        row = (const unsigned int *)(ua_screen + (size_t)j * ua_screen_pitch);
+        for (i = x - 1; i <= x + 1; ++i) {
+            int c[3];
+            if (i < 0 || i >= UA_W) continue;
+            c[0] = (int)((row[i] >> 16) & 0xFFu);
+            c[1] = (int)((row[i] >> 8) & 0xFFu);
+            c[2] = (int)(row[i] & 0xFFu);
+            for (k = 0; k < 3; ++k) {
+                if (c[k] < lo[k]) lo[k] = c[k];
+                if (c[k] > hi[k]) hi[k] = c[k];
+            }
+        }
+    }
+    for (k = 0; k < 3; ++k) {
+        int avg = (sum[k] + UA_K * UA_K / 2) / (UA_K * UA_K);
+        if (avg < lo[k] - UA_TOL || avg > hi[k] + UA_TOL) return 0;
+    }
+    return 1;
+}
+
+/* Every block in the rectangle that does not fit its pixel is painted from the pixel. */
+static void ua_verify(int x, int y, int w, int h) {
+    int i, j;
     if (!ua_clip_screen(&x, &y, &w, &h)) return;
     for (j = y; j < y + h; ++j) {
-        const unsigned int *now = (const unsigned int *)(pixels + (size_t)j * pitch) + x;
-        unsigned int *was = ua_ref + (size_t)j * UA_W + x;
-        if (memcmp(now, was, (size_t)w * 4) == 0) continue;
-        for (i = 0; i < w; ++i) {
-            if (now[i] != was[i]) {
-                was[i] = now[i];
-                ua_fill_block(ua_shadow, UA_SW, x + i, j, now[i] & 0xFFFFFFu);
+        const unsigned int *row = (const unsigned int *)(ua_screen + (size_t)j * ua_screen_pitch);
+        for (i = x; i < x + w; ++i) {
+            if (!ua_fits(i, j)) {
+                ua_fill_block(ua_shadow, UA_SW, i, j, row[i] & 0xFFFFFFu);
                 ua_dirty = 1;
             }
         }
     }
 }
 
-/* After a mirrored draw: the rectangle's real pixels are what the shadow now stands for. */
-static void ua_settle(int x, int y, int w, int h) {
-    const unsigned char *pixels = ua_screen;
-    int pitch = ua_screen_pitch, j;
-    if (!ua_clip_screen(&x, &y, &w, &h)) return;
-    for (j = y; j < y + h; ++j) {
-        memcpy(ua_ref + (size_t)j * UA_W + x, (const unsigned int *)(pixels + (size_t)j * pitch) + x, (size_t)w * 4);
-    }
+/* The pixels just inside and just outside the rectangle's edge (their neighbourhoods changed with it). */
+static void ua_verify_ring(int x, int y, int w, int h) {
+    ua_verify(x - 1, y - 1, w + 2, 2);
+    ua_verify(x - 1, y + h - 1, w + 2, 2);
+    ua_verify(x - 1, y + 1, 2, h - 2);
+    ua_verify(x + w - 1, y + 1, 2, h - 2);
 }
 
-/* After a mirrored draw that the shadow drew its own way (scaled or faded): every block in the rectangle whose
-   average is not within UA_TOL of the real pixel's neighbourhood is painted from the real pixel. */
-static void ua_verify(int x, int y, int w, int h) {
-    const unsigned char *pixels = ua_screen;
-    int pitch = ua_screen_pitch, i, j, jj;
-    unsigned int near_[3 * (UA_W + 2)];
+/* Screen pixels in the rectangle that are not their reference (drawn some way the hooks do not see): their blocks
+   from the real pixel, and their neighbours' blocks checked again. */
+static void ua_sync(int x, int y, int w, int h) {
+    static unsigned char changed[UA_W * UA_H];
+    int i, j, n = 0;
     if (!ua_clip_screen(&x, &y, &w, &h)) return;
     for (j = y; j < y + h; ++j) {
-        /* the rows j-1..j+1, columns x-1..x+w, as straight ARGB, for ua_block_fits (a w+2 x 3 picture) */
-        int x0 = x > 0 ? x - 1 : 0, x1 = x + w < UA_W ? x + w + 1 : UA_W, y0 = j > 0 ? j - 1 : 0,
-            y1 = j + 1 < UA_H ? j + 2 : UA_H, nw = x1 - x0;
-        for (jj = y0; jj < y1; ++jj) {
-            const unsigned int *row = (const unsigned int *)(pixels + (size_t)jj * pitch);
-            for (i = x0; i < x1; ++i) near_[(size_t)(jj - y0) * nw + (i - x0)] = row[i] | 0xFF000000u;
-        }
-        for (i = x; i < x + w; ++i) {
-            const unsigned int *block = ua_shadow + (size_t)j * UA_K * UA_SW + (size_t)i * UA_K;
-            if (!ua_block_fits_at(block, UA_SW, 1, near_, nw, y1 - y0, i - x0, j - y0)) {
-                ua_fill_block(ua_shadow, UA_SW, i, j, near_[(size_t)(j - y0) * nw + (i - x0)] & 0xFFFFFFu);
+        const unsigned int *now = (const unsigned int *)(ua_screen + (size_t)j * ua_screen_pitch) + x;
+        unsigned int *was = ua_ref + (size_t)j * UA_W + x;
+        if (memcmp(now, was, (size_t)w * 4) == 0) continue;
+        for (i = 0; i < w; ++i) {
+            if (now[i] != was[i]) {
+                was[i] = now[i];
+                ua_fill_block(ua_shadow, UA_SW, x + i, j, now[i] & 0xFFFFFFu);
+                changed[(size_t)j * UA_W + x + i] = 1;
+                ++n;
             }
         }
+    }
+    if (n == 0) return;
+    ua_dirty = 1;
+    for (j = y; j < y + h; ++j) {
+        for (i = x; i < x + w; ++i) {
+            if (changed[(size_t)j * UA_W + i]) ua_verify(i - 1, j - 1, 3, 3);
+        }
+    }
+    for (j = y; j < y + h; ++j) memset(changed + (size_t)j * UA_W + x, 0, (size_t)w);
+}
+
+/* After a mirrored draw: the rectangle's real pixels are what the shadow now stands for. */
+static void ua_settle(int x, int y, int w, int h) {
+    int j;
+    if (!ua_clip_screen(&x, &y, &w, &h)) return;
+    for (j = y; j < y + h; ++j) {
+        memcpy(ua_ref + (size_t)j * UA_W + x, (const unsigned int *)(ua_screen + (size_t)j * ua_screen_pitch) + x,
+               (size_t)w * 4);
     }
 }
 
@@ -615,50 +665,79 @@ static void ua_mirror_blit(const ua_source *s, int sx, int sy, int w, int h, int
    bilinear in the 4x source (premultiplied), blended by the pixel's alpha times `alpha`. */
 static void ua_mirror_scaled(const ua_source *s, int sx, int sy, int sw, int sh, int dx, int dy, int dw, int dh,
                              unsigned int alpha) {
+    static int col0[UA_SW], col1[UA_SW];
+    static float colw[UA_SW];
     int X0 = dx * UA_K, Y0 = dy * UA_K, W = dw * UA_K, H = dh * UA_K, x0 = X0, y0 = Y0, x1 = X0 + W, y1 = Y0 + H;
-    int umin = sx * UA_K, vmin = sy * UA_K, umax = (sx + sw) * UA_K - 1, vmax = (sy + sh) * UA_K - 1;
-    double fu = (double)(sw * UA_K) / W, fv = (double)(sh * UA_K) / H;
-    int X, Y;
+    int umin = sx * UA_K, vmin = sy * UA_K, umax = (sx + sw) * UA_K - 1, vmax = (sy + sh) * UA_K - 1, X, Y;
+    double fu, fv;
+    float ga = alpha / 255.0f;
     if (W <= 0 || H <= 0 || sw <= 0 || sh <= 0) return;
+    fu = (double)(sw * UA_K) / W;
+    fv = (double)(sh * UA_K) / H;
     if (x0 < 0) x0 = 0;
     if (y0 < 0) y0 = 0;
     if (x1 > UA_SW) x1 = UA_SW;
     if (y1 > UA_SH) y1 = UA_SH;
+    for (X = x0; X < x1; ++X) {
+        double u = umin + (X - X0 + 0.5) * fu - 0.5;
+        int u0;
+        if (u < umin) u = umin;
+        if (u > umax) u = umax;
+        u0 = (int)u;
+        colw[X] = (float)(u - u0);
+        col0[X] = s->art != NULL ? u0 : u0 / UA_K;
+        col1[X] = s->art != NULL ? (u0 < umax ? u0 + 1 : u0) : (u0 < umax ? u0 + 1 : u0) / UA_K;
+    }
     for (Y = y0; Y < y1; ++Y) {
         double v = vmin + (Y - Y0 + 0.5) * fv - 0.5;
-        int v0, v1, wy;
+        int v0, v1;
+        float wy;
+        const unsigned int *r0, *r1;
         unsigned int *d = ua_shadow + (size_t)Y * UA_SW;
         if (v < vmin) v = vmin;
         if (v > vmax) v = vmax;
         v0 = (int)v;
         v1 = v0 < vmax ? v0 + 1 : v0;
-        wy = (int)((v - v0) * 256.0);
+        wy = (float)(v - v0);
+        if (s->art != NULL) {
+            r0 = s->art + (size_t)v0 * s->art_pitch;
+            r1 = s->art + (size_t)v1 * s->art_pitch;
+        } else {
+            r0 = (const unsigned int *)(s->pixels + (size_t)(v0 / UA_K) * s->pitch);
+            r1 = (const unsigned int *)(s->pixels + (size_t)(v1 / UA_K) * s->pitch);
+        }
         for (X = x0; X < x1; ++X) {
-            double u = umin + (X - X0 + 0.5) * fu - 0.5;
-            int u0, u1, wx, k, c[4][4], out[4];
-            unsigned int t[4];
-            if (u < umin) u = umin;
-            if (u > umax) u = umax;
-            u0 = (int)u;
-            u1 = u0 < umax ? u0 + 1 : u0;
-            wx = (int)((u - u0) * 256.0);
-            t[0] = ua_texel(s, u0, v0);
-            t[1] = ua_texel(s, u1, v0);
-            t[2] = ua_texel(s, u0, v1);
-            t[3] = ua_texel(s, u1, v1);
-            for (k = 0; k < 4; ++k) ua_premul(t[k], c[k]);
+            unsigned int t[4], q = d[X];
+            float wx = colw[X], w4[4], a = 0.0f, r = 0.0f, g = 0.0f, b = 0.0f, inv;
+            int k;
+            t[0] = r0[col0[X]];
+            t[1] = r0[col1[X]];
+            t[2] = r1[col0[X]];
+            t[3] = r1[col1[X]];
+            if (s->art == NULL) {
+                for (k = 0; k < 4; ++k) t[k] = ua_argb(&s->f, t[k]);
+            }
+            if (((t[0] | t[1] | t[2] | t[3]) >> 24) == 0) continue;   /* clear */
+            w4[0] = (1.0f - wx) * (1.0f - wy);
+            w4[1] = wx * (1.0f - wy);
+            w4[2] = (1.0f - wx) * wy;
+            w4[3] = wx * wy;
             for (k = 0; k < 4; ++k) {
-                int top = c[0][k] * (256 - wx) + c[1][k] * wx, bottom = c[2][k] * (256 - wx) + c[3][k] * wx;
-                out[k] = (top * (256 - wy) + bottom * wy + 32768) >> 16;
+                float ta = (float)(t[k] >> 24) * w4[k];
+                a += ta;
+                r += (float)((t[k] >> 16) & 0xFFu) * ta;
+                g += (float)((t[k] >> 8) & 0xFFu) * ta;
+                b += (float)(t[k] & 0xFFu) * ta;
             }
-            /* premultiplied over the shadow: d = src * alpha + d * (1 - a * alpha) */
-            {
-                unsigned int a = ua_div255((unsigned int)out[0] * alpha), q = d[X], inv = 255 - a;
-                if (a == 0) continue;
-                d[X] = ((ua_div255((unsigned int)out[1] * alpha + ((q >> 16) & 0xFFu) * inv)) << 16) |
-                       ((ua_div255((unsigned int)out[2] * alpha + ((q >> 8) & 0xFFu) * inv)) << 8) |
-                       ua_div255((unsigned int)out[3] * alpha + (q & 0xFFu) * inv);
-            }
+            /* premultiplied over the shadow: d = src * ga + d * (1 - a * ga) */
+            a *= ga / 255.0f;
+            if (a <= 0.0f) continue;
+            inv = 1.0f - a;
+            r = r * (ga / 255.0f) + (float)((q >> 16) & 0xFFu) * inv;
+            g = g * (ga / 255.0f) + (float)((q >> 8) & 0xFFu) * inv;
+            b = b * (ga / 255.0f) + (float)(q & 0xFFu) * inv;
+            d[X] = ((unsigned int)(r > 255.0f ? 255.0f : r + 0.5f) << 16) |
+                   ((unsigned int)(g > 255.0f ? 255.0f : g + 0.5f) << 8) | (unsigned int)(b > 255.0f ? 255.0f : b + 0.5f);
         }
     }
     ua_dirty = 1;
@@ -754,6 +833,14 @@ static void ua_after_blit(void *src, const int *c) {
     if (!ua_source_for(src, &s) || (mode = ua_blit_mode(src, &s.f)) < 0) return;   /* the next check paints it */
     ua_mirror_blit(&s, c[0], c[1], c[2], c[3], c[4], c[5], mode, 255);
     ua_settle(c[4], c[5], c[2], c[3]);
+    /* a blend is checked like a scaled draw (what was under it shows through, and the art's edges are its own); an
+       opaque copy only along its edge (its blocks are the art's, checked against the picture when it was loaded,
+       or the pixels' own; the neighbourhoods across the edge changed) */
+    if (mode == 1 || (s.art != NULL && s.f.a >= 0)) {
+        ua_verify(c[4] - 1, c[5] - 1, c[2] + 2, c[3] + 2);
+    } else {
+        ua_verify_ring(c[4], c[5], c[2], c[3]);
+    }
 }
 
 /* The game's blitter with scale and alpha: its rectangle on the screen (made as the game makes it: scaled size

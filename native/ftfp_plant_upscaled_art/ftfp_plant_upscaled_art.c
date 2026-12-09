@@ -7,7 +7,7 @@
    SDL_RenderClear, SDL_RenderCopy and SDL_RenderPresent (the frame routine 0x404050).  It is Fish Tycoon's engine:
    one picture loader, 0x40A4D0 (thiscall: the image object, the picture's name; ret 4; the ARGB8888 surface at the
    object's +0), and two blitters, 0x4045A0 (SDL_UpperBlit as it is) and 0x404610 (thiscall: surface, x, y, the
-   source's x1, y1, x2, y2, scale, alpha, centred; ret 0x28: SDL_UpperBlit at scale 1 and alpha 1, else its own
+   source's x1, y1, x2, y2, alpha, scale, centred; ret 0x28: SDL_UpperBlit at scale 1 and alpha 1, else its own
    scaled and faded drawing).  Anything else (fills, the game's pixel writes) is caught by the screen's check
    (../common/upscaled_art.h, NEVER WRONG).
 
@@ -66,7 +66,7 @@ typedef struct {
 typedef void(__cdecl *get_version_fn)(sdl_version *);
 typedef void *(__fastcall *loader_fn)(void *self, void *edx, const char *name);
 typedef void(__fastcall *ex_fn)(void *self, void *edx, void *src, int x, int y, int sx1, int sy1, int sx2, int sy2,
-                                float scale, float alpha, int centred);
+                                float alpha, float scale, int centred);
 typedef int(__cdecl *blit_fn)(void *src, int *sr, void *dst, int *dr);
 typedef void(__cdecl *free_fn)(void *surface);
 typedef void *(__cdecl *create_window_fn)(const char *, int, int, int, int, unsigned int);
@@ -127,7 +127,7 @@ static void *__fastcall loader(void *self, void *edx, const char *name) {
 }
 
 static void __fastcall blit_ex(void *self, void *edx, void *src, int x, int y, int sx1, int sy1, int sx2, int sy2,
-                               float scale, float alpha, int centred) {
+                               float alpha, float scale, int centred) {
     int mirror = 0, plain = 0, c[6], r[4];
     void *dst = NULL;
     if (ua_live && !ua_failed && src != NULL) {
@@ -154,7 +154,7 @@ static void __fastcall blit_ex(void *self, void *edx, void *src, int x, int y, i
         }
     }
     ++in_ex;
-    ((ex_fn)(void *)ex_stock)(self, edx, src, x, y, sx1, sy1, sx2, sy2, scale, alpha, centred);
+    ((ex_fn)(void *)ex_stock)(self, edx, src, x, y, sx1, sy1, sx2, sy2, alpha, scale, centred);
     --in_ex;
     if (mirror && ua_fn.lock(src) == 0) {
         if (lock_screen(dst)) {
