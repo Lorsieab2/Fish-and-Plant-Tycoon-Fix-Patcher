@@ -151,6 +151,16 @@ static int run_check(const char *orig_path, const char *art_path, int w, int h) 
     }
     accepted = ua_check_art(art, 4 * w, orig, w, h);
     printf("bad %d of %d accepted %d\n", bad, w * h, accepted);
+    {   /* the checked art, beside the art file */
+        char out[1024];
+        FILE *f;
+        snprintf(out, sizeof out, "%s.checked", art_path);
+        f = fopen(out, "wb");
+        if (f != NULL) {
+            fwrite(art, 4, (size_t)w * h * 16, f);
+            fclose(f);
+        }
+    }
     return 0;
 }
 
