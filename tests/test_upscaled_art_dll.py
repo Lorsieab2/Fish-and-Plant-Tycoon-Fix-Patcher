@@ -1,4 +1,4 @@
-"""Upscaled Art: "Upscaled Art.dll" in both games (native/ftfp_fish_upscaled_art, native/ftfp_plant_upscaled_art;
+"""Upscaled Art.dll in both games (native/ftfp_fish_upscaled_art, native/ftfp_plant_upscaled_art;
 the drawing, checking and showing is native/common/upscaled_art.h).
 
 * The DLLs: one export, no Direct3D import (d3d9.dll is found at run time), no debug output, no log; active only
