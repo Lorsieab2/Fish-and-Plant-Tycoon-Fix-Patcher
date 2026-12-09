@@ -109,6 +109,8 @@ FILES = [
     "src/picture_formats.py",
     "src/pictures_screens.py",
     "src/picture_studio.py",
+    "src/upscaled_art.py",
+    "src/waifu2x_upscale.py",
     "src/pictures_fish.py",
     "src/pictures_fish_ds.py",
     "src/pictures_fish_art_table.py",
@@ -144,6 +146,13 @@ FILES = [
     "src/difficulty_sliders.py",
     "src/tycoon_fix_patcher.py",
     "src/tycoon_fix_patcher_gui.py",
+    # waifu2x-ncnn-vulkan 20250915 (MIT, nihui): the Picture tab's Upscaled Art makes the 4x art with it; only the
+    # one model used (cunet, noise 0, 2x)
+    "tools/waifu2x/LICENSE",
+    "tools/waifu2x/waifu2x-ncnn-vulkan.exe",
+    "tools/waifu2x/vcomp140.dll",
+    "tools/waifu2x/models-cunet/noise0_scale2.0x_model.bin",
+    "tools/waifu2x/models-cunet/noise0_scale2.0x_model.param",
 ]
 
 

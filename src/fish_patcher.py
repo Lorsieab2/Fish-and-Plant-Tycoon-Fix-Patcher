@@ -570,9 +570,13 @@ SHARP_PICTURE_SETTING = "sharp_picture"
 SHARP_PICTURE_DLL = "Sharp Picture.dll"
 SHARP_PICTURE_INI = "Sharp Picture.ini"
 SHARP_PICTURE_FITS = ("bars", "stretch")
+# The Picture tab's styles ("Style=" in the ini; the owner, 2026-12-08): AI 4K Filter (the edge-directed filter, the
+# default), Pixel-Sharp (whole-number blocks, seams blended), Upscaled Art (waifu2x 4x art, its own companion).
+SHARP_PICTURE_STYLES = ("ai-4k", "pixel-sharp", "upscaled-art")
 
 
-def sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], fit: str | None = None) -> tuple[str, bytes] | None:
+def sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], fit: str | None = None,
+                      style: str | None = None) -> tuple[str, bytes] | None:
     """(destination, text) of the "Sharp Picture.ini" written beside Plant Tycoon's "Sharp Picture.dll" when
     Sharp Full Screen Picture (4K Filter) is on: "Stretch=1" when the Settings window chose stretch, else
     "Stretch=0" (black bars, the default). Always written with the DLL, so a copy patched again keeps no old
@@ -588,15 +592,16 @@ def sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], fit: str | No
         return None
     folder = Path(str(dll["destination"])).parent.as_posix()
     stretch = 1 if fit == "stretch" else 0
+    style = style if style in SHARP_PICTURE_STYLES else SHARP_PICTURE_STYLES[0]
     newline = chr(13) + chr(10)
-    text = (f"; Written by the patcher for Sharp Full Screen Picture (4K Filter).{newline}"
-            f"[Sharp Picture]{newline}Stretch={stretch}{newline}")
+    text = (f"; Written by the patcher for Sharp Full Screen Picture (the Picture tab).{newline}"
+            f"[Sharp Picture]{newline}Style={style}{newline}Stretch={stretch}{newline}")
     return f"{folder}/{SHARP_PICTURE_INI}", text.encode("utf-8")
 
 
 def install_sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], staging: Path,
-                              fit: str | None) -> list[dict[str, Any]]:
-    found = sharp_picture_ini(manifest, enabled, fit)
+                              fit: str | None, style: str | None = None) -> list[dict[str, Any]]:
+    found = sharp_picture_ini(manifest, enabled, fit, style)
     if found is None:
         return []
     destination, data = found
@@ -605,6 +610,19 @@ def install_sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], stagi
     replaced = target.exists()
     target.write_bytes(data)
     return [{"setting": SHARP_PICTURE_SETTING, "path": destination, "action": "replaced" if replaced else "added"}]
+
+
+def install_upscaled_art(manifest: dict[str, Any], enabled: set[str], staging: Path, style: str | None,
+                         game_dir: str | Path, which: str) -> list[dict[str, Any]]:
+    """The Picture tab's Upscaled Art: the game's art redrawn 4x by waifu2x (src/upscaled_art.py) into
+    "<companion folder>/Upscaled Art", when Sharp Full Screen Picture is on with that style."""
+    if style != "upscaled-art":
+        return []
+    found = sharp_picture_ini(manifest, enabled, None, style)
+    if found is None:
+        return []
+    import upscaled_art
+    return upscaled_art.install(Path(game_dir), which, staging, Path(found[0]).parent.as_posix(), print)
 
 
 DEAD_COLOUR_SETTINGS = {"blue_dead": "blue", "red_dead": "red"}
@@ -878,6 +896,11 @@ def apply_manifest(args: argparse.Namespace) -> int:
             translations.write_choice_into(staging, "fish")
         report["companion_files"] += install_unicode_ini(manifest, enabled, staging, getattr(args, "unicode_font", None),
                                                          getattr(args, "unicode_font_file", None))
+        # the Picture tab's style; Fish Tycoon's picture always keeps its shape (Maximizable Window's bars)
+        report["companion_files"] += install_sharp_picture_ini(manifest, enabled, staging, "bars",
+                                                               getattr(args, "sharp_picture_style", None))
+        report["companion_files"] += install_upscaled_art(manifest, enabled, staging,
+                                                          getattr(args, "sharp_picture_style", None), game_dir, "fish")
         report["companion_files"] += install_dead_colour_ini(manifest, enabled, staging)
         report["companion_files"] += difficulty_sliders.install_ini("fish", manifest, enabled, staging,
                                                                     getattr(args, "sliders", None))
