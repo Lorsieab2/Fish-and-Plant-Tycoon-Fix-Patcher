@@ -11,9 +11,11 @@
    scaled and faded drawing).  Anything else (fills, the game's pixel writes) is caught by the screen's check
    (../common/upscaled_art.h, NEVER WRONG).
 
-   THE HOOKS.  Two entries and seven import slots, all checked and written, or none (../ftfp_ds_fish/
+   THE HOOKS.  Two entries, one call and seven import slots, all checked and written, or none (../ftfp_ds_fish/
    install_sites.h):
      0x40A4D0 (81 EC 40 01 00 00): a jump to loader(); 0x404610 (83 EC 5C D9 EE): a jump to blit_ex().
+     0x408E8A (E8 to 0x402700), the text's call of its font recolouring: to recolour(), which notes the coloured
+       copy with its font sheet (its art is the sheet's art in that colour).
      SDL_UpperBlit 0x46520C, SDL_FreeSurface 0x46517C: SDL2.dll's own.
      SDL_CreateWindow 0x4651B8, SDL_UpdateTexture 0x4651F8, SDL_RenderClear 0x4651FC, SDL_RenderCopy 0x465200,
      SDL_RenderPresent 0x465204: SDL2.dll's own or Sharp Picture.dll's (which installs first).
@@ -28,6 +30,8 @@
 #include "../ftfp_ds_fish/install_sites.h"
 
 #define LOADER_VA 0x0040A4D0u
+#define RECOLOUR_CALL_VA 0x00408E8Au   /* the text's call of the font recolouring 0x402700 */
+#define RECOLOUR_VA 0x00402700u
 #define EX_VA 0x00404610u
 #define GRAPHICS_SCREEN 0x30
 
@@ -41,6 +45,7 @@
 extern IMAGE_DOS_HEADER __ImageBase;
 
 static const unsigned char LOADER_STOCK[6] = {0x81, 0xEC, 0x40, 0x01, 0x00, 0x00};
+static const unsigned char RECOLOUR_CALL_STOCK[5] = {0xE8, 0x71, 0x98, 0xFF, 0xFF};
 static const unsigned char EX_STOCK[5] = {0x83, 0xEC, 0x5C, 0xD9, 0xEE};
 
 enum { I_BLIT, I_FREE, I_WINDOW, I_UPDATE, I_CLEAR, I_COPY, I_PRESENT, IMPORTS_N };
@@ -65,6 +70,7 @@ typedef struct {
 } sdl_version;
 typedef void(__cdecl *get_version_fn)(sdl_version *);
 typedef void *(__fastcall *loader_fn)(void *self, void *edx, const char *name);
+typedef void *(__fastcall *recolour_fn)(void *font, void *edx, unsigned int colour);
 typedef void(__fastcall *ex_fn)(void *self, void *edx, void *src, int x, int y, int sx1, int sy1, int sx2, int sy2,
                                 float alpha, float scale, int centred);
 typedef int(__cdecl *blit_fn)(void *src, int *sr, void *dst, int *dr);
@@ -124,6 +130,22 @@ static void *__fastcall loader(void *self, void *edx, const char *name) {
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
     return result;
+}
+
+/* The text's font in a colour (0x402700, thiscall: the font, the colour 0x00BBGGRR; ret 4): a copy of the
+   font's sheet with each pixel ANDed with the colour (the sheet is white), made once a colour and kept.  The copy
+   is noted with its sheet, so its art is the sheet's art in that colour. */
+static void *__fastcall recolour(void *font, void *edx, unsigned int colour) {
+    void *made = ((recolour_fn)(void *)(UINT_PTR)RECOLOUR_VA)(font, edx, colour);
+    __try {
+        void *image = font != NULL ? *(void **)((char *)font + 0xC) : NULL;
+        void *sheet = image != NULL ? *(void **)image : NULL;
+        if (made != NULL && sheet != NULL && made != sheet) {
+            ua_recoloured(made, sheet, ((colour & 0xFFu) << 16) | (colour & 0xFF00u) | ((colour >> 16) & 0xFFu));
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return made;
 }
 
 static void __fastcall blit_ex(void *self, void *edx, void *src, int x, int y, int sx1, int sy1, int sx2, int sy2,
@@ -321,7 +343,7 @@ static int install(void) {
     static void *const hooks[IMPORTS_N] = {(void *)hook_blit, (void *)hook_free, (void *)hook_create_window,
                                            (void *)hook_update_texture, (void *)hook_render_clear,
                                            (void *)hook_render_copy, (void *)hook_render_present};
-    ftfp_site_write w[2 + IMPORTS_N];
+    ftfp_site_write w[3 + IMPORTS_N];
     get_version_fn get_version;
     sdl_version version;
     int i;
@@ -363,7 +385,8 @@ static int install(void) {
         memcpy(expect[i], &now, 4);
         ftfp_site_imm32(&w[2 + i], IMPORTS[i].slot, 4, expect[i], 0, (unsigned int)(UINT_PTR)hooks[i]);
     }
-    return ftfp_install_sites(w, 2 + IMPORTS_N);
+    ftfp_site_branch(&w[2 + IMPORTS_N], RECOLOUR_CALL_VA, 5, RECOLOUR_CALL_STOCK, 0xE8, (const void *)recolour);
+    return ftfp_install_sites(w, 3 + IMPORTS_N);
 }
 
 /* Called once by the executable's startup loader, before WinMain (a loader tail). */
