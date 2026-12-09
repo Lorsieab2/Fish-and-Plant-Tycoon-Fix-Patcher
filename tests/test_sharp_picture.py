@@ -92,11 +92,19 @@ class TheRows(unittest.TestCase):
         for fit, value in (("bars", 0), (None, 0), ("stretch", 1), ("anything", 0)):
             path, data = fish_patcher.sharp_picture_ini(m, {SETTING}, fit)
             self.assertEqual(path, "Plant Tycoon Fix Patcher DLLs/Sharp Picture.ini")
-            self.assertIn(f"[Sharp Picture]\r\nStretch={value}\r\n".encode(), data)
+            self.assertIn(f"\r\nStretch={value}\r\n".encode(), data)
+            self.assertIn(b"[Sharp Picture]\r\nStyle=ai-4k\r\n", data)
         with tempfile.TemporaryDirectory() as tmp:
             done = fish_patcher.install_sharp_picture_ini(m, {SETTING}, Path(tmp), "stretch")
             self.assertEqual(done[0]["path"], "Plant Tycoon Fix Patcher DLLs/Sharp Picture.ini")
             self.assertIn(b"Stretch=1", (Path(tmp) / done[0]["path"]).read_bytes())
+        # the Picture tab's style, for either game (an unknown one is the AI 4K Filter)
+        for game in ("fish", "plant"):
+            for style, written in (("pixel-sharp", "pixel-sharp"), ("upscaled-art", "upscaled-art"),
+                                   (None, "ai-4k"), ("odd", "ai-4k")):
+                _, data = fish_patcher.sharp_picture_ini(manifest(game), {SETTING}, "bars", style)
+                self.assertIn(f"Style={written}\r\n".encode(), data)
+            self.assertIn("sp_read_style(ini)", source(game))
         # the DLL reads exactly that key
         self.assertIn('GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini)', source("plant"))
 

@@ -170,6 +170,26 @@ SETTING_HELP = {
 }
 
 
+# The Picture tab (the owner, 2026-12-08: "how about putting the upscale stuff in a new patcher tab? settings for
+# each game!!"): each game's picture style when Sharp Full Screen Picture is ticked. Written as "Style=" into
+# "Sharp Picture.ini"; the black bars or stretch choice (Plant Tycoon) sits there too.
+PICTURE_STYLES = (
+    ("ai-4k", "AI 4K Filter", "The game's picture redrawn sharp and smooth by the 4K filter (the default)."),
+    ("pixel-sharp", "Pixel-Sharp", "Each game pixel a crisp square block, only the seams softened: the original art, "
+                                   "big."),
+    ("upscaled-art", "Upscaled Art", "The game's art redrawn 4x by waifu2x and drawn into a 4x picture (falls back "
+                                     "to the AI 4K Filter where the art is not available)."),
+)
+PICTURE_TAB_INTRO = ("How each game's picture looks when Sharp Full Screen Picture is ticked and the window is bigger "
+                     "than the game. Patch again after a change.")
+
+
+def chosen_sharp_picture_style(app, game_id: str) -> str:
+    variable = vars(app).get("picture_styles", {}).get(game_id)
+    value = variable.get() if variable is not None else ""
+    return value if value in {s[0] for s in PICTURE_STYLES} else PICTURE_STYLES[0][0]
+
+
 def chosen_sharp_picture_fit(app) -> str:
     variable = vars(app).get("sharp_picture_fit")
     value = variable.get() if variable is not None else ""
@@ -318,6 +338,7 @@ class App(tk.Tk):
         self.unicode_font = tk.StringVar(master=self, value=DEFAULT_UNICODE_FONT)
         self.unicode_font_file = tk.StringVar(master=self, value="")   # the Unicode Font window's file
         self.sharp_picture_fit = tk.StringVar(master=self, value="bars")   # its Settings window: bars or stretch
+        self.picture_styles = {gid: tk.StringVar(master=self, value=PICTURE_STYLES[0][0]) for gid in GAMES}
         self.path_vars = {
             game_id: {
                 "vanilla": tk.StringVar(master=self),
@@ -488,11 +509,14 @@ class App(tk.Tk):
         one = ttk.Frame(notebook, padding=14)
         both = ttk.Frame(notebook, padding=14)
         tools = ttk.Frame(notebook, padding=14)
+        picture = ttk.Frame(notebook, padding=14)
         notebook.add(one, text="One Game")
         notebook.add(both, text="Both Games")
+        notebook.add(picture, text="Picture")
         notebook.add(tools, text="Tools")
         self._build_one_tab(one)
         self._build_both_tab(both)
+        self._build_picture_tab(picture)
         self._build_tools_tab(tools)
 
         status = ttk.LabelFrame(outer, text="Status and verification log", padding=10)
@@ -1047,6 +1071,22 @@ class App(tk.Tk):
 
     # --- Tools: save backups and player slot names --------------------------
 
+    def _build_picture_tab(self, tab: ttk.Frame) -> None:
+        """The Picture tab: each game's style (AI 4K Filter, Pixel-Sharp, Upscaled Art) and, for Plant Tycoon,
+        black bars or stretch (Fish Tycoon's picture always keeps its shape)."""
+        ttk.Label(tab, text=PICTURE_TAB_INTRO, wraplength=860, justify="left").pack(anchor="w", pady=(0, 8))
+        for gid, spec in GAMES.items():
+            box = ttk.LabelFrame(tab, text=spec.title, padding=8)
+            box.pack(fill="x", pady=(0, 8))
+            for value, label, about in PICTURE_STYLES:
+                ttk.Radiobutton(box, text=f"{label}: {about}", value=value, variable=self.picture_styles[gid],
+                                command=self._save_settings).pack(anchor="w")
+            if gid == "plant":
+                ttk.Separator(box).pack(fill="x", pady=4)
+                for value, label in (("bars", SHARP_PICTURE_BARS_LABEL), ("stretch", SHARP_PICTURE_STRETCH_LABEL)):
+                    ttk.Radiobutton(box, text=label, value=value, variable=self.sharp_picture_fit,
+                                    command=self._save_settings).pack(anchor="w")
+
     def _build_tools_tab(self, tab: ttk.Frame) -> None:
         """The Tools tab, laid out and working like the Virtual Villagers Fun
         Patcher's (src/tools_tab.py)."""
@@ -1245,6 +1285,7 @@ class App(tk.Tk):
                 "unicode_font": chosen_unicode_font(self),
                 "unicode_font_file": chosen_unicode_font_file(self),
                 "sharp_picture_fit": chosen_sharp_picture_fit(self),
+                "sharp_picture_style": chosen_sharp_picture_style(self, game_id),
                 "sliders": {s.setting_id: self.slider_number(s.setting_id) for s in sliders.game_sliders(game_id)},
             }
         return configs
@@ -1414,6 +1455,11 @@ class App(tk.Tk):
             self.unicode_font_file.set(str(data.get("unicode_font_file", "")).strip())
         if "sharp_picture_fit" in vars(self):
             self.sharp_picture_fit.set("stretch" if data.get("sharp_picture_fit") == "stretch" else "bars")
+        if "picture_styles" in vars(self):
+            saved_styles = data.get("picture_styles") if isinstance(data.get("picture_styles"), dict) else {}
+            for gid, variable in self.picture_styles.items():
+                variable.set(saved_styles.get(gid) if saved_styles.get(gid) in {s[0] for s in PICTURE_STYLES}
+                             else PICTURE_STYLES[0][0])
         if "slider_values" in vars(self):
             self.slider_values = load_slider_settings(data)
         breeding = data.get("breeding_guide")
@@ -1578,6 +1624,7 @@ class App(tk.Tk):
             "unicode_font": chosen_unicode_font(self),
             "unicode_font_file": chosen_unicode_font_file(self),
             "sharp_picture_fit": chosen_sharp_picture_fit(self),
+            "picture_styles": {gid: chosen_sharp_picture_style(self, gid) for gid in GAMES},
             "difficulty_sliders": sliders.clean_values(vars(self).get("slider_values")),
         }
         try:
