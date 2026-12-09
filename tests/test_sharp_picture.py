@@ -2,7 +2,7 @@
 native/ftfp_plant_sharp_picture; the filter is native/common/sharp_picture.h, after the Virtual Villagers and
 Virtual Families patchers).
 
-* The rows: off by default (Owner's Defaults ticks it: tests/test_patch_presets.py), loader tails pinned by size and
+* The rows: off by default and in Owner's Defaults (tests/test_patch_presets.py), loader tails pinned by size and
   SHA-256, Fish Tycoon's needs Maximizable window; Plant Tycoon's Settings window writes "Sharp Picture.ini".
 * The DLLs: two exports, no Direct3D import (d3d9.dll is found at run time), no debug output, the sites they write.
 * The vanilla executables (when present): every site holds the bytes the DLLs check.
