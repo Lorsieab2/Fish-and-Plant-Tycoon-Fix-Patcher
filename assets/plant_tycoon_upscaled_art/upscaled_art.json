@@ -1,4 +1,32 @@
 {
+ "icon.bmp": {
+  "file": "icon.bmp.png",
+  "png_sha256": "185b1ca0c452b3f40ecbfa416762a4bf09c93578faff83a9c81526e7341db1ba",
+  "png_size": 24658,
+  "sha256": "30d5fdf0b4fc9db757dcd7dff14946f90ab2e0ecb6e5e4a15a9227f10c65a4e0",
+  "size": [
+   32,
+   32
+  ],
+  "upscaled": [
+   128,
+   128
+  ]
+ },
+ "images/30dayguarantee.gif": {
+  "file": "images/30dayguarantee.gif.png",
+  "png_sha256": "906cbdaac6e7d79d1b55a92b445af4783cb08293f9500cf06d86234521161eee",
+  "png_size": 167925,
+  "sha256": "5ab580add76a0597ceb2a9acbc3b0c849735f205b078f00380ca8b076e3f0436",
+  "size": [
+   141,
+   90
+  ],
+  "upscaled": [
+   564,
+   360
+  ]
+ },
  "images/addlseedbox.png": {
   "file": "images/addlseedbox.png.png",
   "png_sha256": "b18baf47f3a6e95541471f13cb2f0695e6ba9fa0dd71141a95356d76dc6fad8b",
@@ -823,6 +851,20 @@
   "upscaled": [
    560,
    2520
+  ]
+ },
+ "images/chemicals_grid_upgrades.png": {
+  "file": "images/chemicals_grid_upgrades.png.png",
+  "png_sha256": "0668253caf9d92d9aa3b4adc86b7ac6ea1e04f5b86730228e36d75191fd84cfe",
+  "png_size": 1075620,
+  "sha256": "751c160f9ebf761823a3d1749ba7d64b5e3f18c191b5c6a5956d735f0458ec47",
+  "size": [
+   140,
+   1610
+  ],
+  "upscaled": [
+   560,
+   6440
   ]
  },
  "images/cherub1.png": {
@@ -1987,6 +2029,20 @@
    2400
   ]
  },
+ "images/logo1.gif": {
+  "file": "images/logo1.gif.png",
+  "png_sha256": "29c41a57427acef78cd5173ab85cd1e34e0bcd15f1d9274fe6e8849bd4d595dc",
+  "png_size": 36729,
+  "sha256": "2b7784e6298183078245ef269b3f3fe40ea73b5bf0dd4b896f49471909f5c3c7",
+  "size": [
+   98,
+   80
+  ],
+  "upscaled": [
+   392,
+   320
+  ]
+ },
  "images/logo1.png": {
   "file": "images/logo1.png.png",
   "png_sha256": "70470e57d50e97fbb8dce3d7a290cf54f2e23918a34f8dac08627fef5c8befeb",
@@ -2099,6 +2155,20 @@
    7800
   ]
  },
+ "images/max_prices_button.png": {
+  "file": "images/max_prices_button.png.png",
+  "png_sha256": "56f2f845c3ac01d2e658e616822deb5145bae5b656fab4b937109e54d33c9363",
+  "png_size": 281643,
+  "sha256": "1ca680538a1ff454349d3797c22b05bac737d374b1ff765aa671ebab32febee8",
+  "size": [
+   489,
+   39
+  ],
+  "upscaled": [
+   1956,
+   156
+  ]
+ },
  "images/menu_bg.jpg": {
   "file": "images/menu_bg.jpg.png",
   "png_sha256": "9faa518e95681b2c13a232b2fb07a55f55750826fa491b6420594402d3a087a3",
@@ -2209,6 +2279,20 @@
   "upscaled": [
    3072,
    768
+  ]
+ },
+ "images/optimize_prices_button.png": {
+  "file": "images/optimize_prices_button.png.png",
+  "png_sha256": "c189017051a155cef0bd807cede60b8650dbce9ed9d6cd2584e9b7574dd7df4e",
+  "png_size": 311575,
+  "sha256": "65fdfa52bd12dcac62da99e35aefece81a877b1c2cdd5960dec14eb8a55b26db",
+  "size": [
+   489,
+   39
+  ],
+  "upscaled": [
+   1956,
+   156
   ]
  },
  "images/options_button.png": {
@@ -2519,6 +2603,34 @@
    384
   ]
  },
+ "images/ptfontsmall_unicode.png": {
+  "file": "images/ptfontsmall_unicode.png.png",
+  "png_sha256": "e49fb2f35709030ec4a630f56227947ff2192e36bcd84f344baf1b7c3eeda965",
+  "png_size": 113364,
+  "sha256": "c6e9c590a161d486f48a5b43f7b6096de36eb1210fa2148e7afb02751afda241",
+  "size": [
+   512,
+   118
+  ],
+  "upscaled": [
+   2048,
+   472
+  ]
+ },
+ "images/ptwinbuy.gif": {
+  "file": "images/ptwinbuy.gif.png",
+  "png_sha256": "303005f37770e9a2c383de3dfdef42dba3de1cf86e796fc0e311aaad3e9a21fe",
+  "png_size": 2766346,
+  "sha256": "fc3d291247014e382a87b260b2978ec798abc3029a4cd19d82a825a77c502651",
+  "size": [
+   450,
+   240
+  ],
+  "upscaled": [
+   1800,
+   960
+  ]
+ },
  "images/purpleptbutton.png": {
   "file": "images/purpleptbutton.png.png",
   "png_sha256": "378091be5124d6b50cfb9b2446e0757530233ff7cf133c1a32b949ae7246aa24",
@@ -2657,6 +2769,20 @@
   "upscaled": [
    3200,
    1200
+  ]
+ },
+ "images/seed_grid_legendary.png": {
+  "file": "images/seed_grid_legendary.png.png",
+  "png_sha256": "5fd5a6176949a06363725a767a46322e61a950d52b02a9e119b9cc83d55e1340",
+  "png_size": 1817120,
+  "sha256": "ea371ce1a680c78d7c3880f84a788a56dfadd0e047d96174521ac4ebeded11ca",
+  "size": [
+   800,
+   400
+  ],
+  "upscaled": [
+   3200,
+   1600
   ]
  },
  "images/seedbox_bg.jpg": {
@@ -2853,6 +2979,20 @@
   "upscaled": [
    396,
    640
+  ]
+ },
+ "images/sort_seeds_button.png": {
+  "file": "images/sort_seeds_button.png.png",
+  "png_sha256": "3c0fabd8e4b1620d6ec973471e8299603bc6257c2cc9c8258f5b90872551b471",
+  "png_size": 13782,
+  "sha256": "df57e04b182d77e51397260a827eda37b66b66d15084bfb159bf59e6ef3bde47",
+  "size": [
+   213,
+   17
+  ],
+  "upscaled": [
+   852,
+   68
   ]
  },
  "images/sparklestrip.png": {
@@ -3273,6 +3413,20 @@
   "upscaled": [
    396,
    480
+  ]
+ },
+ "images/upgrades_link.png": {
+  "file": "images/upgrades_link.png.png",
+  "png_sha256": "9f708f94de528a8ac9c5b8ddb263778eb65ff98c46ca1387c11c25fc20477ec1",
+  "png_size": 10728,
+  "sha256": "a4476540585a846e020d5e2b42a888af7264014a0d9ee72b0da600fcc5e562ef",
+  "size": [
+   128,
+   17
+  ],
+  "upscaled": [
+   512,
+   68
   ]
  },
  "images/waterbarrel1.png": {

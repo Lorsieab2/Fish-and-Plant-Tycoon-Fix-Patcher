@@ -24,7 +24,7 @@ import waifu2x_upscale
 ROOT = Path(__file__).resolve().parents[1]
 FOLDER = "Upscaled Art"             # beside the game's companion DLLs
 LISTING = "upscaled_art.json"
-EXTENSIONS = (".png", ".bmp", ".jpg", ".jpeg")
+EXTENSIONS = (".png", ".bmp", ".jpg", ".jpeg", ".gif", ".tga")   # every picture kind (the owner: "every single graphic")
 BATCH = 80                          # pictures per waifu2x run (memory); each run costs ~20 s to start
 
 
@@ -43,6 +43,21 @@ def sources(game: Path, which: str) -> dict[str, bytes]:
         for path in images.rglob("*"):
             if path.suffix.lower() in EXTENSIONS:
                 out.setdefault("images/" + path.relative_to(images).as_posix().lower(), path.read_bytes())
+    for path in game.iterdir():                # pictures beside the exe (icon.bmp)
+        if path.is_file() and path.suffix.lower() in EXTENSIONS:
+            out.setdefault(path.name.lower(), path.read_bytes())
+    # every picture the patcher's own settings add (DS fish, store items, buttons, font sheets, ...): the game
+    # loads them by the same names; a vanilla picture of the same name stays the game's (the patcher keeps it)
+    manifest = json.loads((ROOT / "data" / f"{which}_manifest.json").read_text(encoding="utf-8"))
+    for setting in manifest["settings"]:
+        for key in ("asset_merge", "companion"):
+            bundle = setting.get(key)
+            if not isinstance(bundle, dict):
+                continue
+            for entry in bundle["files"]:
+                destination = str(entry.get("destination", entry["path"])).replace("\\", "/").lower()
+                if destination.endswith(EXTENSIONS) and destination.startswith("images/"):
+                    out.setdefault(destination, (ROOT / bundle["source"] / entry["path"]).read_bytes())
     return out
 
 

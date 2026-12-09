@@ -48,6 +48,12 @@ class UpscaledArtTests(unittest.TestCase):
                                   lambda p, f: self.calls.append(len(p)) or fake_many(p, f))
         patch.start()
         self.addCleanup(patch.stop)
+        # a patcher with no settings of its own (its pictures: test_upscaled_art_coverage.py)
+        (self.tmp / "data").mkdir()
+        (self.tmp / "data" / "fish_manifest.json").write_text('{"settings": []}', encoding="utf-8")
+        root = mock.patch.object(ua, "ROOT", self.tmp)
+        root.start()
+        self.addCleanup(root.stop)
         self.fish = self.tmp / "Fish Tycoon"
         (self.fish / "Assets").mkdir(parents=True)
         (self.fish / "Images").mkdir()
@@ -58,9 +64,10 @@ class UpscaledArtTests(unittest.TestCase):
             z.writestr("readme.txt", b"no")
         (self.fish / "Assets" / "ft.dat").write_bytes(buf.getvalue())
         (self.fish / "Images" / "Loose.png").write_bytes(png(3, 3))
+        (self.fish / "icon.bmp").write_bytes(b"BM not a picture")                # unreadable: left to the game
 
     def test_sources_and_build(self):
-        self.assertEqual(sorted(ua.sources(self.fish, "fish")), ["images/loose.png", "tank_grid.png"])
+        self.assertEqual(sorted(ua.sources(self.fish, "fish")), ["icon.bmp", "images/loose.png", "tank_grid.png"])
         listing = ua.build(self.fish, "fish", self.tmp / "cache")
         self.assertEqual(listing["tank_grid.png"]["upscaled"], [32, 16])     # exactly 4x: sprite grids stay exact
         self.assertEqual(listing["images/loose.png"]["file"], "images/loose.png.png")
