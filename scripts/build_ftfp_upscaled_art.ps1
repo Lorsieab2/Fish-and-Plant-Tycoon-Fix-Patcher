@@ -2,8 +2,8 @@ $ErrorActionPreference = "Stop"
 
 # "Upscaled Art.dll", one per game: the Upscaled Art picture style (see native/ftfp_fish_upscaled_art and
 # native/ftfp_plant_upscaled_art; the shared drawing and showing is native/common/upscaled_art.h).
-# Loader tails. Shipped from assetsish_tycoon_upscaled_art_dll and assetsplant_tycoon_upscaled_art_dll (the art
-# itself: assets<game>_tycoon_upscaled_art).
+# Loader tails. Shipped from assets\fish_tycoon_upscaled_art_dll and assets\plant_tycoon_upscaled_art_dll (the art
+# itself: assets\<game>_tycoon_upscaled_art, copied to "<Game> Fix Patcher DLLs\Upscaled Art\").
 # The shaders (native/common/upscaled_art.hlsl) are compiled first with the Windows SDK's fxc into headers the DLLs
 # include (shader model 3, optimised).
 # Same toolchain and flags as the other companions: MSVC x86, static CRT, /Brepro for a byte-identical rebuild.
