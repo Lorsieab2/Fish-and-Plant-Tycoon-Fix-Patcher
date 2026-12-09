@@ -267,6 +267,8 @@ class GameArt:
             raise PictureError("That picture has no such frame.")
         image = self.image(sheet)
         left, top, right, bottom = self.pi.cell_rect(image.width, image.height, sheet.cols, sheet.rows, frame)
+        if self.pi.upscaling() != 1:                    # Upscaled Art: the cell of the 4x art
+            return self.pi.piece4(sheet.name, image, (left, top, right, bottom))
         out = self.pi.Image(right - left, bottom - top)
         out.draw(image.sub(left, top, right - left, bottom - top), 0, 0)
         return out

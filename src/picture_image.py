@@ -653,14 +653,92 @@ class Sheets:
         return True
 
 
+# ------------------------------------------------------------------ Upscaled Art (the Picture tab's 4x art)
+# The owner (2026-12-09): "make sure picture studio can have the upscaled art too". While upscaled_art(game) is on,
+# every picture is drawn 4x: each cell cut from the bundled 4x art (assets/<game>_tycoon_upscaled_art, made by
+# waifu2x) and placed at 4x its place, so the picture keeps the game's layout exactly. A picture with no 4x art
+# is enlarged smoothly instead.
+
+UPSCALE = 4
+_upscaled: dict | None = None          # {"game": ..., "images": {name: Image}} while on
+
+
+class upscaled_art:
+    """with upscaled_art("fish"): ... -- the drawing below is 4x with the upscaled art."""
+
+    def __init__(self, game: str) -> None:
+        self.game = game
+
+    def __enter__(self):
+        global _upscaled
+        self._before = _upscaled
+        _upscaled = {"game": self.game, "images": {}, "listing": _art_listing(self.game)}
+        return self
+
+    def __exit__(self, *exc) -> None:
+        global _upscaled
+        _upscaled = self._before
+
+
+def upscaling() -> int:
+    """4 while upscaled_art is on, else 1."""
+    return UPSCALE if _upscaled is not None else 1
+
+
+def _art_listing(game: str) -> dict:
+    import json
+    path = Path(__file__).resolve().parents[1] / "assets" / f"{game}_tycoon_upscaled_art" / "upscaled_art.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def art4(name: str, small: Image) -> Image:
+    """The 4x version of game picture `name` (whose game-size picture is `small`): the bundled upscaled art when
+    there is one of exactly 4x the size, else `small` enlarged smoothly."""
+    state = _upscaled
+    key = name.casefold().replace("\\", "/")
+    cached = state["images"].get(key)
+    if cached is not None:
+        return cached
+    big = None
+    listing = state["listing"]
+    entry = listing.get(key) or listing.get(f"images/{key.split('/')[-1]}") or listing.get(key.split("/")[-1])
+    if entry is not None:
+        path = Path(__file__).resolve().parents[1] / "assets" / f"{state['game']}_tycoon_upscaled_art" / entry["file"]
+        try:
+            big = decode_png(path.read_bytes())
+        except (OSError, PictureError):
+            big = None
+    if big is None or (big.width, big.height) != (small.width * UPSCALE, small.height * UPSCALE):
+        big = small.resized(small.width * UPSCALE, small.height * UPSCALE)
+    state["images"][key] = big
+    return big
+
+
+def piece4(name: str, sheet: Image, rect: tuple, scale: int = 100, flip: bool = False) -> Image:
+    """The 4x picture of `rect` (game-size coordinates) of sheet `name`, scaled by `scale` percent as the game
+    scales it."""
+    big = art4(name, sheet)
+    rect4 = tuple(v * UPSCALE for v in rect)
+    piece = scaled_cell(big, rect4, scale)[0]
+    return piece.flipped() if flip else piece
+
+
 def composite(sheets: Sheets, plan, width: int, height: int, origin: tuple[int, int] = (0, 0)) -> Image:
     """Draw a plan (Draw calls, in order) on a transparent width x height canvas, each call
-    moved by -origin."""
-    canvas = Image(width, height)
+    moved by -origin. With Upscaled Art on: a 4x canvas, each cell from the 4x art at 4x its place."""
+    f = upscaling()
+    canvas = Image(width * f, height * f)
     ox, oy = origin
     for call in plan:
         piece, dx, dy = _piece(sheets, call)
-        canvas.draw(piece, call.x + dx - ox, call.y + dy - oy, call.alpha, call.tint)
+        if f != 1:
+            sheet = sheets.image(call.file)
+            rect = cell_rect(sheet.width, sheet.height, call.cols, call.rows, call.cell)
+            piece = piece4(call.file, sheet, rect, call.scale, call.flip)
+        canvas.draw(piece, (call.x + dx - ox) * f, (call.y + dy - oy) * f, call.alpha, call.tint)
     return canvas
 
 

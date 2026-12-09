@@ -37,6 +37,9 @@ COMING = "Pictures for this game are coming in a later update."
 # waifu2x sizes (the owner, 2026-12-08: "implement the waifu2x upscaling on the picture studio too"): smooth,
 # redrawn by waifu2x (src/waifu2x_upscale.py) rather than each pixel made a square.
 WAIFU2X_SIZES = {"w2x2": 2, "w2x4": 4}
+# Upscaled Art (the owner, 2026-12-09: "make sure picture studio can have the upscaled art too"): drawn 4x from the
+# patcher's bundled 4x game art (picture_image.upscaled_art), the same art the Picture tab's Upscaled Art shows.
+UPSCALED_ART_SIZE = "art4"
 PREVIEW = 300                         # the preview area's side, in pixels
 CONTAINERS = {"fish": "tank", "plant": "greenhouse"}
 FACING_LABELS = ("Facing left", "Facing right", "Turning")      # the fish's ways (pictures_fish.FACINGS)
@@ -81,7 +84,8 @@ HELP = (
         "Show Spoilers is the Breeding Guide's setting: off, Make your own offers only the parts your save "
         "has discovered.",
         "Saving: \"Save PNG...\" saves the picture shown. Pick the size first: the game's own size, 2x or 4x "
-        "(each pixel made a crisp square), waifu2x 2x or 4x (redrawn smooth and sharp by waifu2x, the "
+        "(each pixel made a crisp square), Upscaled Art 4x (drawn from the game art the "
+        "patcher ships redrawn 4x, as the Picture tab's Upscaled Art shows the game), waifu2x 2x or 4x (redrawn smooth and sharp by waifu2x, the "
         "transparent background kept; it takes about 20 seconds, once for a whole \"Save all\"), or your own "
         "width and height (smoothly scaled; leave one empty to keep the shape). The picture is cut to what is drawn, with a small clear margin, or none if you untick "
         "it. \"Save all in this tank\" (or greenhouse) saves every picture in it into a new folder. In a tank "
@@ -186,6 +190,9 @@ def export_options(size: str, width: str = "", height: str = "", margin: bool = 
         options["size"] = (number(width), number(height))
     elif size in WAIFU2X_SIZES:
         options["waifu2x"] = WAIFU2X_SIZES[size]
+    elif size == UPSCALED_ART_SIZE:
+        options["upscaled_art"] = True             # drawn 4x (the margin too)
+        options["margin"] *= pi.UPSCALE
     else:
         options["scale"] = dict(pi.SIZES).get(size, 1)
     return options
@@ -197,6 +204,7 @@ class _Saver:
 
     def __init__(self, options: dict) -> None:
         self.options = dict(options)
+        self.options.pop("upscaled_art", None)          # already drawn 4x (PictureStudio.drawn)
         self.factor = self.options.pop("waifu2x", 0)
         self.queue: list[tuple[pi.Image, Path, str]] = []
 
@@ -323,8 +331,8 @@ class PictureStudio:
         ttk.Checkbutton(options, text="Show Spoilers", variable=self.spoilers_var).pack(side="left")
         ttk.Label(options, text="(every part, not only the ones you have discovered)").pack(side="left", padx=(6, 18))
         ttk.Label(options, text="PNG size:").pack(side="left")
-        for label, value in (("Game size", "1x"), ("2x", "2x"), ("4x", "4x"), ("waifu2x 2x", "w2x2"),
-                             ("waifu2x 4x", "w2x4"), ("Custom:", "custom")):
+        for label, value in (("Game size", "1x"), ("2x", "2x"), ("4x", "4x"), ("Upscaled Art 4x", UPSCALED_ART_SIZE),
+                             ("waifu2x 2x", "w2x2"), ("waifu2x 4x", "w2x4"), ("Custom:", "custom")):
             ttk.Radiobutton(options, text=label, value=value, variable=self.size_var).pack(side="left", padx=(4, 0))
         self.width_entry = ttk.Entry(options, textvariable=self.width_var, width=6)
         self.width_entry.pack(side="left", padx=(2, 0))
@@ -770,7 +778,7 @@ class PictureStudio:
             for part in folders:
                 where = where / pi.safe_file_name(part)
             try:
-                image = self.renderer.render_custom(spec)
+                image = self.drawn(options, lambda: self.renderer.render_custom(spec))
                 if image.bbox() is None:
                     empty += 1                      # the game draws nothing there (an empty cell)
                     continue
@@ -827,6 +835,25 @@ class PictureStudio:
                     parts.append(option_label(box["options"][index]).replace("  (", " ("))
         return pi.safe_file_name(" - ".join(parts) or spec.get("subject", "picture"), 120)
 
+    def drawn(self, options: dict, render):
+        """render(), drawn 4x from the upscaled art when the options say Upscaled Art."""
+        if not options.get("upscaled_art"):
+            return render()
+        with pi.upscaled_art(self.game_id):
+            return render()
+
+    def render_again(self, which: str):
+        """The shown picture drawn again (for Upscaled Art)."""
+        if which == "save":
+            item = self.selected_item()
+            if item is None:
+                raise pi.PictureError("Pick a picture first.")
+            return self.render_item(item)
+        spec = self.custom_spec()
+        if spec is None:
+            raise pi.PictureError("Pick a picture first.")
+        return self.renderer.render_custom(spec)
+
     def save_png(self, which: str, path: str | None = None) -> Path | None:
         image = self.shown.get(which)
         if image is None:
@@ -844,6 +871,8 @@ class PictureStudio:
         if not path:
             return None
         try:
+            if options.pop("upscaled_art", False):
+                image = self.drawn({"upscaled_art": True}, lambda: self.render_again(which))
             return pi.save_png(image, path, **options)
         except (OSError, pi.PictureError) as exc:
             self._tell("warning", f"The picture could not be saved: {exc}")
@@ -886,7 +915,7 @@ class PictureStudio:
                 continue
             other = self.is_other(item)
             try:
-                image = self.render_item(item)
+                image = self.drawn(options, lambda: self.render_item(item))
                 if other:
                     others.mkdir(exist_ok=True)
                 saver.add(image, pi.unique_path(others if other else target, pi.safe_file_name(item.label)),

@@ -41,6 +41,7 @@ import random
 import struct
 
 import pictures_plant_data as D
+import picture_image as pi
 from picture_image import (Draw, Field, Image, Option, PictureError, SavedItem, Sheets, Subject,
                            decode_png)
 
@@ -490,9 +491,21 @@ def composite(sheets: Sheets, plan, origin=(0, 0), size=None) -> Image:
         return Image(1, 1)
     if size is None:
         origin, size = (left, top), (right - left, bottom - top)
-    canvas = Image(*size)
+    f = pi.upscaling()                       # Upscaled Art (picture_image.upscaled_art): 4x, from the 4x art
+    canvas = Image(size[0] * f, size[1] * f)
     for piece, call in pieces:
-        canvas.draw(piece, call.x - origin[0], call.y - origin[1], call.alpha, call.tint)
+        if f != 1:
+            sheet = sheets.image(call.file)
+            rect = getattr(call, "rect", None) or _cell_rect(sheet, call)
+            big = pi.art4(call.file, sheet)
+            piece = big.sub(*(v * f for v in (rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1])))
+            if call.flip:
+                piece = piece.flipped()
+            percent = getattr(call, "scale", 100)
+            if percent != 100:
+                small = resample(sheet.sub(rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1]), percent)
+                piece = piece.resized(max(1, small.width * f), max(1, small.height * f))
+        canvas.draw(piece, (call.x - origin[0]) * f, (call.y - origin[1]) * f, call.alpha, call.tint)
     return canvas
 
 

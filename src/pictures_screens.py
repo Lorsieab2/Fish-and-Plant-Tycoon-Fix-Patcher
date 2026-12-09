@@ -1448,6 +1448,16 @@ class Composer:
         return tuple(picture.make(self)) if picture.make is not None else picture.pieces
 
     def render(self, picture: Picture) -> Image:
+        import picture_image as pi
+        if pi.upscaling() != 1:
+            # Upscaled Art: a screen (text, shading, blends over many pieces) is drawn at the game's size, then
+            # enlarged smoothly 4x
+            state, pi._upscaled = pi._upscaled, None
+            try:
+                small = self.render(picture)
+            finally:
+                pi._upscaled = state
+            return small.resized(small.width * pi.UPSCALE, small.height * pi.UPSCALE)
         drawn = []
         for p in self.pieces(picture):
             if p.text is not None:
