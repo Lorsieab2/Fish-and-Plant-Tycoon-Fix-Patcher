@@ -1452,9 +1452,25 @@ static void ua_after_ex(void *src, int sx, int sy, int sw, int sh, const int r[4
     unsigned int a = alpha >= 1.0f ? 255u : (unsigned int)(alpha * 255.0f + 0.5f);
     if (!ua_live) return;
     if (ua_source_for(src, &s) && s.art != NULL && sx >= 0 && sy >= 0 && sx + sw <= s.w && sy + sh <= s.h) {
+        int x = r[0] - 1, y = r[1] - 1, w = r[2] + 2, h = r[3] + 2, i, j, off = 0;
         ua_mirror_scaled(&s, sx, sy, sw, sh, r[0], r[1], r[2], r[3], a);
-        ua_settle(r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2);
-        ua_verify(r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2);
+        ua_settle(x, y, w, h);
+        if (!ua_clip_screen(&x, &y, &w, &h)) return;
+        for (j = y; j < y + h; ++j) {
+            for (i = x; i < x + w; ++i) off += !ua_fits(i, j);
+        }
+        if (off * 10 > w * h) {
+            /* the game's own scaling (nearest, from the 1x picture) differs from the art's in many places: the
+               whole draw made again from the screen's pixels, so it is one even picture, not a patchwork */
+            ua_sp.mask = ua_screen_marks;
+            ua_sp.w = UA_W;
+            for (j = y; j < y + h; ++j) {
+                for (i = x; i < x + w; ++i) ua_mark(&ua_sp, i, j);
+            }
+            ua_flush();
+        } else if (off > 0) {
+            ua_verify(x, y, w, h);
+        }
     }
 }
 
