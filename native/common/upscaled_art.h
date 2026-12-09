@@ -720,6 +720,26 @@ static int ua_check_art(unsigned int *art, int pitch, const unsigned int *orig, 
     }
     if (p.mask != NULL) {
         if ((long long)bad * 100 <= (long long)UA_MAX_BAD * w * h) {
+            /* and the blocks two pixels around them: where the art is missing a part (a cell the patcher added to
+               a sheet), the part's edge passes the check against its see-through neighbours */
+            int pass;
+            for (pass = 0; pass < 2 && bad > 0; ++pass) {
+                for (y = 0; y < h; ++y) {
+                    for (x = 0; x < w; ++x) {
+                        unsigned char *m = p.mask + (size_t)y * w + x;
+                        if (*m != 0) continue;
+                        if ((x > 0 && m[-1] == pass + 1) || (x + 1 < w && m[1] == pass + 1) ||
+                            (y > 0 && m[-w] == pass + 1) || (y + 1 < h && m[w] == pass + 1)) {
+                            *m = (unsigned char)(pass + 2);
+                        }
+                    }
+                }
+            }
+            for (y = 0; y < h; ++y) {
+                for (x = 0; x < w; ++x) {
+                    if (p.mask[(size_t)y * w + x] != 0) ua_mark(&p, x, y);
+                }
+            }
             p.pixels = (const unsigned char *)orig;
             p.pitch = w * 4;
             p.w = w;
