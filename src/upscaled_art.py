@@ -41,8 +41,9 @@ def sources(game: Path, which: str) -> dict[str, bytes]:
     for path in game.iterdir():                # pictures beside the exe (icon.bmp)
         if path.is_file() and path.suffix.lower() in EXTENSIONS:
             out.setdefault(path.name.lower(), path.read_bytes())
-    # every picture the patcher's own settings add (DS fish, store items, buttons, font sheets, ...): the game
-    # loads them by the same names; a vanilla picture of the same name stays the game's (the patcher keeps it)
+    # every picture the patcher's own settings add or replace (DS fish, store items, buttons, font sheets, Plant
+    # Tycoon's flower sheet with the new flowers, ...): the game loads them by the same names, so the patcher's
+    # picture is the one upscaled (the DLL remakes any cell that differs from the picture the game really loaded)
     manifest = json.loads((ROOT / "data" / f"{which}_manifest.json").read_text(encoding="utf-8"))
     for setting in manifest["settings"]:
         for key in ("asset_merge", "companion"):
@@ -52,7 +53,7 @@ def sources(game: Path, which: str) -> dict[str, bytes]:
             for entry in bundle["files"]:
                 destination = str(entry.get("destination", entry["path"])).replace("\\", "/").lower()
                 if destination.endswith(EXTENSIONS) and destination.startswith("images/"):
-                    out.setdefault(destination, (ROOT / bundle["source"] / entry["path"]).read_bytes())
+                    out[destination] = (ROOT / bundle["source"] / entry["path"]).read_bytes()
     return out
 
 

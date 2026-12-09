@@ -1387,9 +1387,9 @@
  },
  "images/flowers64x64_grid.png": {
   "file": "images/flowers64x64_grid.png.png",
-  "png_sha256": "8d2fbfcf694cb1322bf98713015463d1224029e7f5c13e8e311b60f84ea5ea40",
-  "png_size": 810216,
-  "sha256": "91480a728e7199df3bb7cdea095d280673f1222367fe6f26c5403a5164a330a1",
+  "png_sha256": "f819fd27f9e5f6505d2ed81117c1ec79683911b12476eb433c5322e69488dcff",
+  "png_size": 855376,
+  "sha256": "a93c0f3bcdfe7bcdd34011604c6ca9c172233f508e013b577ce61891dbbb1df3",
   "size": [
    768,
    192
@@ -1401,9 +1401,9 @@
  },
  "images/flowers64x64_grid_mask.png": {
   "file": "images/flowers64x64_grid_mask.png.png",
-  "png_sha256": "28ac19f09b211714911bd9dbb85b1c4944ff975173dbbe4f90e0f7cd14b7af42",
-  "png_size": 133513,
-  "sha256": "6c26f392a9dfa53e916bb7bc7e11cdfb5fd52c1f71f5436aed51414ef4613f05",
+  "png_sha256": "6e6bb067ddd54b2cf20d1cf71261e9469d626e38b57a407a0fbf6ff60942bd17",
+  "png_size": 139884,
+  "sha256": "a83d64de895103f398d09b4d4550074a960adfd299349a165c0d7c63705fbf1d",
   "size": [
    768,
    192
@@ -1863,16 +1863,16 @@
  },
  "images/ldwarialbold.png": {
   "file": "images/ldwarialbold.png.png",
-  "png_sha256": "7c6cfe24f1597b6504abc35fee558b9c466f8a77c0cd6310595b04c93674f8d9",
-  "png_size": 39709,
-  "sha256": "d4613634324e45943bd4056a2e8f7e358771dab6a15367c168cc4939007a66fb",
+  "png_sha256": "cf274e5d9a4a232604c1a193a7740bc64bf9c08346dcf0ac68f5cb1881f65f46",
+  "png_size": 77419,
+  "sha256": "6859f38ff99479004aaa20d798ef7d2e40bed68ac29464975d0d4fc94c8de619",
   "size": [
-   728,
-   40
+   2057,
+   21
   ],
   "upscaled": [
-   2912,
-   160
+   8228,
+   84
   ]
  },
  "images/leftarrow.png": {
@@ -2577,30 +2577,30 @@
  },
  "images/ptfontbig.png": {
   "file": "images/ptfontbig.png.png",
-  "png_sha256": "2ce51dabaa4c98aae0688cf46107abd3e7638bde9919c3bb071d801f3e9052d2",
-  "png_size": 65280,
-  "sha256": "5478eb3ccaa996f22223bf09d64b8380d1b464c96ea398ba3034d6385172d0f5",
+  "png_sha256": "e93b84de7162beeb95d1fad45bc2db6f9fb3c2b77f3fd342d04cb635b4d38850",
+  "png_size": 121412,
+  "sha256": "984025a3e9e3d35a2bc5263e6a50f8c5a5b10bfedd0d95e8cc7f0f3f694cd7e5",
   "size": [
-   1440,
+   2632,
    28
   ],
   "upscaled": [
-   5760,
+   10528,
    112
   ]
  },
  "images/ptfontsmall.png": {
   "file": "images/ptfontsmall.png.png",
-  "png_sha256": "3d5598f80552b3b0a16d782955b11ec75261389a1952e35d6b121f948bf85979",
-  "png_size": 96373,
-  "sha256": "3376bc148422bf5aed16b9ffb0bb22413d1e8a5429620f7f9c265bda739c1316",
+  "png_sha256": "70c0f3960a0c4cd470b5d588a4a09d6657fcc5e136ddccec64dd6ee8feff2f28",
+  "png_size": 85206,
+  "sha256": "bb164652bfb73bb7f9cdb4e8be1e5dc4e20762fbb435b1887002de6751dfb9b2",
   "size": [
-   512,
-   96
+   1902,
+   21
   ],
   "upscaled": [
-   2048,
-   384
+   7608,
+   84
   ]
  },
  "images/ptfontsmall_unicode.png": {
@@ -2913,9 +2913,9 @@
  },
  "images/small_logo.png": {
   "file": "images/small_logo.png.png",
-  "png_sha256": "1e5f0581b935bb45bfdb9faefb03f7606a9beaebde9679b8e5f9c11fcf99ce56",
-  "png_size": 33316,
-  "sha256": "be30a849b9f547e363ee4e8d6e46dd608e3693aef67ec8ae0b365a8874a151d3",
+  "png_sha256": "cea66c22592f621c7d635c8eaee0234a97609656ff290c6701f44ecc3d4226a7",
+  "png_size": 129443,
+  "sha256": "a994d7ead5929fca8a54dd98dbbc47f0b519d74501850761c57e06255e782c52",
   "size": [
    422,
    181
@@ -3053,9 +3053,9 @@
  },
  "images/splash_bg.jpg": {
   "file": "images/splash_bg.jpg.png",
-  "png_sha256": "ad1804bbebf107fe62943cff45910e78795fec4e95706a9e85c26bd89852393b",
-  "png_size": 1690883,
-  "sha256": "6ae3c0abaf239f921c0a35230471494bbe016978f1dd6febbe152d6fa8ff6252",
+  "png_sha256": "af083a50ef0dd0e272e2ac4df1494c3159394782b6f21a8d1f49de18d4aa96dc",
+  "png_size": 617498,
+  "sha256": "61b7fd07477f109b7d3a0e3e22a45664709bd44bafeed3438f63c7899f9c5b92",
   "size": [
    800,
    600

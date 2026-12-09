@@ -66,6 +66,19 @@ class UpscaledArtTests(unittest.TestCase):
         (self.fish / "Images" / "Loose.png").write_bytes(png(3, 3))
         (self.fish / "icon.bmp").write_bytes(b"BM not a picture")                # unreadable: left to the game
 
+    def test_a_picture_the_patcher_replaces_is_the_patchers(self):
+        # Plant Tycoon's new flowers: the patcher installs its own flowers64x64_grid.png over the game's
+        (self.tmp / "mine" / "Images").mkdir(parents=True)
+        (self.tmp / "mine" / "Images" / "Loose.png").write_bytes(png(5, 5))
+        (self.tmp / "mine" / "Images" / "Extra.png").write_bytes(png(2, 2))
+        manifest = {"settings": [{"id": "x", "asset_merge": {"source": "mine", "files": [
+            {"path": "Images/Loose.png", "destination": "Images/Loose.png"},
+            {"path": "Images/Extra.png", "destination": "Images/Extra.png"}]}}]}
+        (self.tmp / "data" / "fish_manifest.json").write_text(__import__("json").dumps(manifest), encoding="utf-8")
+        found = ua.sources(self.fish, "fish")
+        self.assertEqual(found["images/loose.png"], png(5, 5))
+        self.assertEqual(found["images/extra.png"], png(2, 2))
+
     def test_sources_and_build(self):
         self.assertEqual(sorted(ua.sources(self.fish, "fish")), ["icon.bmp", "images/loose.png", "tank_grid.png"])
         listing = ua.build(self.fish, "fish", self.tmp / "cache")
