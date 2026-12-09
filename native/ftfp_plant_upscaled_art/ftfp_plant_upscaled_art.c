@@ -14,8 +14,8 @@
    THE HOOKS.  Two entries, one call and seven import slots, all checked and written, or none (../ftfp_ds_fish/
    install_sites.h):
      0x40A4D0 (81 EC 40 01 00 00): a jump to loader(); 0x404610 (83 EC 5C D9 EE): a jump to blit_ex().
-     0x408E8A (E8 to 0x402700), the text's call of its font recolouring: to recolour(), which notes the coloured
-       copy with its font sheet (its art is the sheet's art in that colour).
+     0x408E8A (E8 to 0x402700), the text's call of its font recoloring: to recolor(), which notes the colored
+       copy with its font sheet (its art is the sheet's art in that color).
      SDL_UpperBlit 0x46520C, SDL_FreeSurface 0x46517C: SDL2.dll's own.
      SDL_CreateWindow 0x4651B8, SDL_UpdateTexture 0x4651F8, SDL_RenderClear 0x4651FC, SDL_RenderCopy 0x465200,
      SDL_RenderPresent 0x465204: SDL2.dll's own or Sharp Picture.dll's (which installs first).
@@ -30,9 +30,16 @@
 #include "../ftfp_ds_fish/install_sites.h"
 
 #define LOADER_VA 0x0040A4D0u
-#define RECOLOUR_CALL_VA 0x00408E8Au   /* the text's call of the font recolouring 0x402700 */
-#define RECOLOUR_VA 0x00402700u
+#define RECOLOR_CALL_VA 0x00408E8Au   /* the text's call of the font recoloring 0x402700 */
+#define RECOLOR_VA 0x00402700u
 #define EX_VA 0x00404610u
+#define BLIT_SLOT 0x0046520Cu
+#define FREE_SLOT 0x0046517Cu
+#define CREATE_WINDOW_SLOT 0x004651B8u
+#define UPDATE_TEXTURE_SLOT 0x004651F8u
+#define RENDER_CLEAR_SLOT 0x004651FCu
+#define RENDER_COPY_SLOT 0x00465200u
+#define RENDER_PRESENT_SLOT 0x00465204u
 #define GRAPHICS_SCREEN 0x30
 
 /* SDL_Renderer (2.0.3), as Big Window reads it: logical_w, the viewport (window pixels) and the scale. */
@@ -45,7 +52,7 @@
 extern IMAGE_DOS_HEADER __ImageBase;
 
 static const unsigned char LOADER_STOCK[6] = {0x81, 0xEC, 0x40, 0x01, 0x00, 0x00};
-static const unsigned char RECOLOUR_CALL_STOCK[5] = {0xE8, 0x71, 0x98, 0xFF, 0xFF};
+static const unsigned char RECOLOR_CALL_STOCK[5] = {0xE8, 0x71, 0x98, 0xFF, 0xFF};
 static const unsigned char EX_STOCK[5] = {0x83, 0xEC, 0x5C, 0xD9, 0xEE};
 
 enum { I_BLIT, I_FREE, I_WINDOW, I_UPDATE, I_CLEAR, I_COPY, I_PRESENT, IMPORTS_N };
@@ -56,13 +63,13 @@ static const struct {
     const char *name;
     int shared;
 } IMPORTS[IMPORTS_N] = {
-    {0x0046520Cu, 0x0044E696u, "SDL_UpperBlit", 0},
-    {0x0046517Cu, 0x0044E66Cu, "SDL_FreeSurface", 0},
-    {0x004651B8u, 0x0044E714u, "SDL_CreateWindow", 1},
-    {0x004651F8u, 0x0044E6B4u, "SDL_UpdateTexture", 1},
-    {0x004651FCu, 0x0044E6AEu, "SDL_RenderClear", 1},
-    {0x00465200u, 0x0044E6A8u, "SDL_RenderCopy", 1},
-    {0x00465204u, 0x0044E6A2u, "SDL_RenderPresent", 1},
+    {BLIT_SLOT, 0x0044E696u, "SDL_UpperBlit", 0},
+    {FREE_SLOT, 0x0044E66Cu, "SDL_FreeSurface", 0},
+    {CREATE_WINDOW_SLOT, 0x0044E714u, "SDL_CreateWindow", 1},
+    {UPDATE_TEXTURE_SLOT, 0x0044E6B4u, "SDL_UpdateTexture", 1},
+    {RENDER_CLEAR_SLOT, 0x0044E6AEu, "SDL_RenderClear", 1},
+    {RENDER_COPY_SLOT, 0x0044E6A8u, "SDL_RenderCopy", 1},
+    {RENDER_PRESENT_SLOT, 0x0044E6A2u, "SDL_RenderPresent", 1},
 };
 
 typedef struct {
@@ -70,7 +77,7 @@ typedef struct {
 } sdl_version;
 typedef void(__cdecl *get_version_fn)(sdl_version *);
 typedef void *(__fastcall *loader_fn)(void *self, void *edx, const char *name);
-typedef void *(__fastcall *recolour_fn)(void *font, void *edx, unsigned int colour);
+typedef void *(__fastcall *recolor_fn)(void *font, void *edx, unsigned int color);
 typedef void(__fastcall *ex_fn)(void *self, void *edx, void *src, int x, int y, int sx1, int sy1, int sx2, int sy2,
                                 float alpha, float scale, int centred);
 typedef int(__cdecl *blit_fn)(void *src, int *sr, void *dst, int *dr);
@@ -132,16 +139,16 @@ static void *__fastcall loader(void *self, void *edx, const char *name) {
     return result;
 }
 
-/* The text's font in a colour (0x402700, thiscall: the font, the colour 0x00BBGGRR; ret 4): a copy of the
-   font's sheet with each pixel ANDed with the colour (the sheet is white), made once a colour and kept.  The copy
-   is noted with its sheet, so its art is the sheet's art in that colour. */
-static void *__fastcall recolour(void *font, void *edx, unsigned int colour) {
-    void *made = ((recolour_fn)(void *)(UINT_PTR)RECOLOUR_VA)(font, edx, colour);
+/* The text's font in a color (0x402700, thiscall: the font, the color 0x00BBGGRR; ret 4): a copy of the
+   font's sheet with each pixel ANDed with the color (the sheet is white), made once a color and kept.  The copy
+   is noted with its sheet, so its art is the sheet's art in that color. */
+static void *__fastcall recolor(void *font, void *edx, unsigned int color) {
+    void *made = ((recolor_fn)(void *)(UINT_PTR)RECOLOR_VA)(font, edx, color);
     __try {
         void *image = font != NULL ? *(void **)((char *)font + 0xC) : NULL;
         void *sheet = image != NULL ? *(void **)image : NULL;
         if (made != NULL && sheet != NULL && made != sheet) {
-            ua_recoloured(made, sheet, ((colour & 0xFFu) << 16) | (colour & 0xFF00u) | ((colour >> 16) & 0xFFu));
+            ua_recolored(made, sheet, ((color & 0xFFu) << 16) | (color & 0xFF00u) | ((color >> 16) & 0xFFu));
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
@@ -385,7 +392,7 @@ static int install(void) {
         memcpy(expect[i], &now, 4);
         ftfp_site_imm32(&w[2 + i], IMPORTS[i].slot, 4, expect[i], 0, (unsigned int)(UINT_PTR)hooks[i]);
     }
-    ftfp_site_branch(&w[2 + IMPORTS_N], RECOLOUR_CALL_VA, 5, RECOLOUR_CALL_STOCK, 0xE8, (const void *)recolour);
+    ftfp_site_branch(&w[2 + IMPORTS_N], RECOLOR_CALL_VA, 5, RECOLOR_CALL_STOCK, 0xE8, (const void *)recolor);
     return ftfp_install_sites(w, 3 + IMPORTS_N);
 }
 

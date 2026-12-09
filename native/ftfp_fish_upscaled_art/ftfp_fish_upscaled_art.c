@@ -18,8 +18,8 @@
        surface's picture name.
      0x4041C0 (83 EC 4C D9 EE, sub esp, 0x4C; fldz): a jump to blit_ex(), which runs the blitter and draws the same
        into the shadow.
-     0x40884A (E8 to 0x402730), the text's call of its font recolouring: to recolour(), which notes the coloured
-       copy with its font sheet (its art is the sheet's art in that colour).
+     0x40884A (E8 to 0x402730), the text's call of its font recoloring: to recolor(), which notes the colored
+       copy with its font sheet (its art is the sheet's art in that color).
      SDL_UpperBlit 0x44018C (thunk 0x42A600), SDL_FreeSurface 0x440178 (thunk 0x42A5E2): SDL.dll's own.
      SDL_Flip 0x4401C8 (thunk 0x42A62A): SDL.dll's, Maximizable Window's or Sharp Picture's (which install first).
    When the windowed picture is shown at another size than 800x600, the shadow is drawn in Maximizable Window's
@@ -34,8 +34,8 @@
 
 #define SDL_FULLSCREEN 0x80000000u
 #define LOADER_VA 0x00409AB0u
-#define RECOLOUR_CALL_VA 0x0040884Au   /* the text's call of the font recolouring 0x402730 */
-#define RECOLOUR_VA 0x00402730u
+#define RECOLOR_CALL_VA 0x0040884Au   /* the text's call of the font recoloring 0x402730 */
+#define RECOLOR_VA 0x00402730u
 #define EX_VA 0x004041C0u
 #define BLIT_SLOT 0x0044018Cu
 #define BLIT_THUNK 0x0042A600u
@@ -48,7 +48,7 @@
 extern IMAGE_DOS_HEADER __ImageBase;
 
 static const unsigned char LOADER_STOCK[6] = {0x81, 0xEC, 0x40, 0x01, 0x00, 0x00};
-static const unsigned char RECOLOUR_CALL_STOCK[5] = {0xE8, 0xE1, 0x9E, 0xFF, 0xFF};
+static const unsigned char RECOLOR_CALL_STOCK[5] = {0xE8, 0xE1, 0x9E, 0xFF, 0xFF};
 static const unsigned char EX_STOCK[5] = {0x83, 0xEC, 0x4C, 0xD9, 0xEE};
 
 typedef struct sdl_wm_info {
@@ -58,7 +58,7 @@ typedef struct sdl_wm_info {
 } sdl_wm_info;
 
 typedef void *(__fastcall *loader_fn)(void *self, void *edx, const char *name);
-typedef void *(__fastcall *recolour_fn)(void *font, void *edx, unsigned int colour);
+typedef void *(__fastcall *recolor_fn)(void *font, void *edx, unsigned int color);
 typedef void(__fastcall *ex_fn)(void *self, void *edx, void *src, int x, int y, int sx1, int sy1, int sx2, int sy2,
                                 float alpha, float scale, int centred);
 typedef int(__cdecl *blit_fn)(void *src, short *sr, void *dst, short *dr);
@@ -117,16 +117,16 @@ static void *__fastcall loader(void *self, void *edx, const char *name) {
     return result;
 }
 
-/* The text's font in a colour (0x402730, thiscall: the font, the colour 0x00BBGGRR; ret 4): a copy of the
-   font's sheet with each pixel ANDed with the colour (the sheet is white), made once a colour and kept.  The copy
-   is noted with its sheet, so its art is the sheet's art in that colour. */
-static void *__fastcall recolour(void *font, void *edx, unsigned int colour) {
-    void *made = ((recolour_fn)(void *)(UINT_PTR)RECOLOUR_VA)(font, edx, colour);
+/* The text's font in a color (0x402730, thiscall: the font, the color 0x00BBGGRR; ret 4): a copy of the
+   font's sheet with each pixel ANDed with the color (the sheet is white), made once a color and kept.  The copy
+   is noted with its sheet, so its art is the sheet's art in that color. */
+static void *__fastcall recolor(void *font, void *edx, unsigned int color) {
+    void *made = ((recolor_fn)(void *)(UINT_PTR)RECOLOR_VA)(font, edx, color);
     __try {
         void *image = font != NULL ? *(void **)((char *)font + 0xC) : NULL;
         void *sheet = image != NULL ? *(void **)image : NULL;
         if (made != NULL && sheet != NULL && made != sheet) {
-            ua_recoloured(made, sheet, ((colour & 0xFFu) << 16) | (colour & 0xFF00u) | ((colour >> 16) & 0xFFu));
+            ua_recolored(made, sheet, ((color & 0xFFu) << 16) | (color & 0xFF00u) | ((color >> 16) & 0xFFu));
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
@@ -385,7 +385,7 @@ static int install(void) {
     next_blit = (blit_fn)now[0];
     next_free = (free_fn)now[1];
     next_flip = (flip_fn)now[2];
-    ftfp_site_branch(&w[5], RECOLOUR_CALL_VA, 5, RECOLOUR_CALL_STOCK, 0xE8, (const void *)recolour);
+    ftfp_site_branch(&w[5], RECOLOR_CALL_VA, 5, RECOLOR_CALL_STOCK, 0xE8, (const void *)recolor);
     return ftfp_install_sites(w, 6);
 }
 

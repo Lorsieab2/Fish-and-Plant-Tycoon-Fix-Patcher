@@ -392,14 +392,14 @@ static int run_show(int cw, int ch, int px, int py, int pw, int ph, const char *
     int x, y, ch_i, worst = 0;
     long long over = 0;
     FILE *f = NULL;
-    ua_shadow = (unsigned int *)VirtualAlloc(NULL, (size_t)UA_SW * UA_SH * 4, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    ua_shadow = (unsigned int *)malloc((size_t)UA_SW * UA_SH * 4);
     rows = (double *)malloc((size_t)cw * UA_SH * sizeof(double));
     if (gpu == NULL || plane == NULL || ua_shadow == NULL || rows == NULL) return 2;
     for (y = 0; y < UA_SH; ++y) {
         for (x = 0; x < UA_SW; ++x) {
             unsigned int r = (unsigned int)((x / 37 + y / 53) % 2 ? 230 : 20);
             unsigned int g = (unsigned int)(x * 255 / UA_SW), b = (unsigned int)((x ^ y) & 0xFF);
-            if ((x - 1600) * (x - 1600) + (y - 1200) * (y - 1200) < 400 * 400) r = g = b = (x % 4 == 0) ? 255 : 0;
+            if ((x - UA_SW / 2) * (x - UA_SW / 2) + (y - UA_SH / 2) * (y - UA_SH / 2) < 400 * 400) r = g = b = (x % 4 == 0) ? 255 : 0;
             ua_shadow[(size_t)y * UA_SW + x] = (r << 16) | (g << 8) | b;
         }
     }

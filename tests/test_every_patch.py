@@ -250,6 +250,7 @@ PROJECTS = {
         "Difficulty Sliders.dll": "ftfp_fish_sliders",
         "Blue Dead Fish.dll": "ftfp_blue_dead_fish",
         "Big Window.dll": "ftfp_fish_big_window",
+        "Upscaled Art.dll": "ftfp_fish_upscaled_art",
     },
     "plant": {
         "Unused Flowers.dll": "ftfp_new_flowers", "Store Upgrades and Items.dll": "ftfp_plant_upgrades",
@@ -262,6 +263,7 @@ PROJECTS = {
         "Difficulty Sliders.dll": "ftfp_plant_sliders",
         "Blue Dead Plants.dll": "ftfp_blue_dead_plant",
         "Big Window.dll": "ftfp_plant_big_window",
+        "Upscaled Art.dll": "ftfp_plant_upscaled_art",
     },
 }
 
@@ -289,6 +291,13 @@ SOURCE_SITES = {
                          ("SCREENSAVER_FULLSCREEN_SITE", 5), ("SCREENSAVER_END_SITE", 5)),
     "ftfp_fish_sharp_picture": (("FLIP_SLOT", 4),),
     "ftfp_fish_big_window": (("SET_VIDEO_MODE_SLOT", 4),),
+    # Upscaled Art.dll (started by Sharp Picture.dll): the picture loader's and the blitter's entries, the
+    # text's font recolor call, and the UpperBlit, FreeSurface and Flip / present import slots
+    "ftfp_fish_upscaled_art": (("LOADER_VA", 6), ("EX_VA", 5), ("RECOLOR_CALL_VA", 5), ("BLIT_SLOT", 4),
+                               ("FREE_SLOT", 4), ("FLIP_SLOT", 4)),
+    "ftfp_plant_upscaled_art": (("LOADER_VA", 6), ("EX_VA", 5), ("RECOLOR_CALL_VA", 5), ("BLIT_SLOT", 4),
+                                ("FREE_SLOT", 4), ("CREATE_WINDOW_SLOT", 4), ("UPDATE_TEXTURE_SLOT", 4),
+                                ("RENDER_CLEAR_SLOT", 4), ("RENDER_COPY_SLOT", 4), ("RENDER_PRESENT_SLOT", 4)),
     "ftfp_plant_big_window": (("MIN_SIZE_SLOT", 4), ("MOUSE_STATE_SLOT", 4), ("WARP_SLOT", 4)),
     "ftfp_plant_sharp_picture": (("CREATE_WINDOW_SLOT", 4), ("UPDATE_TEXTURE_SLOT", 4), ("RENDER_CLEAR_SLOT", 4),
                                  ("RENDER_COPY_SLOT", 4), ("RENDER_PRESENT_SLOT", 4)),
@@ -1474,9 +1483,10 @@ CHAINS = {
         Chain(0x422062, 5, ("Multiple Ornaments.dll", "Extra Tanks.dll"),
               "the tank draw's equipment and ornaments (call 0x41EE60): Multiple Ornaments draws the "
               "ornament copies, Extra Tanks lends the extra tank's number for the draw"),
-        Chain(0x4401C8, 4, ("Maximizable Window.dll", "Sharp Picture.dll"),
+        Chain(0x4401C8, 4, ("Maximizable Window.dll", "Sharp Picture.dll", "Upscaled Art.dll"),
               "SDL_Flip's import slot: Maximizable Window draws the picture scaled with GDI, Sharp Picture (a "
-              "loader tail, which needs it) draws it with the 4K filter in the same rectangle, else calls it"),
+              "loader tail, which needs it) draws it with the 4K filter in the same rectangle, else calls it; "
+              "Upscaled Art (started by Sharp Picture) shows its 4x picture there, else calls the one before"),
         Chain(0x440190, 4, ("Maximizable Window.dll", "Big Window.dll"),
               "SDL_SetVideoMode's import slot: Maximizable Window makes the window resizable, Big Window (a loader "
               "tail, which needs it) calls it, then makes a windowed 800x600 window's client area 1024x768"),
@@ -1500,6 +1510,12 @@ CHAINS = {
               "the Seed Storage screen's command slot: the extra seed boxes, then the Sort Seeds button"),
         Chain(0x469724, 4, ("Extra Seed Boxes.dll", "Sort Seeds.dll"),
               "the Seed Storage screen's activation slot: the extra seed boxes, then the Sort Seeds button"),
+        *(Chain(slot, 4, ("Sharp Picture.dll", "Upscaled Art.dll"),
+                f"SDL2's {name} import slot: Sharp Picture's 4K filter, then Upscaled Art (started by it), which "
+                "shows its 4x picture in the same rectangle or calls the one before")
+          for slot, name in ((0x4651B8, "SDL_CreateWindow"), (0x4651F8, "SDL_UpdateTexture"),
+                             (0x4651FC, "SDL_RenderClear"), (0x465200, "SDL_RenderCopy"),
+                             (0x465204, "SDL_RenderPresent"))),
         Chain(0x44CA70, 5, ("Store Upgrades and Items.dll", "Translations.dll"),
               "the string lookup's head (0x44CA70): Store Upgrades and Items jumps to its own texts, then "
               "Translations.dll jumps to itself and calls that jump"),
@@ -1527,6 +1543,7 @@ EVIDENCE = {
         "Difficulty Sliders.dll": ("Difficulty Sliders: installed (", "FtfpFishSlidersInstalled"),
         "Blue Dead Fish.dll": ("Blue Dead: installed", "FtfpBlueDeadInstalled"),
         "Big Window.dll": ("Big Window: installed", "FtfpBigWindowInstalled"),
+        "Upscaled Art.dll": (None, None),
     },
     "plant": {
         "Unused Flowers.dll": ("New Flowers: installed (all sites)", "FtfpNewFlowersInstalled"),
@@ -1545,6 +1562,7 @@ EVIDENCE = {
         "Difficulty Sliders.dll": ("Difficulty Sliders: installed (", "FtfpPlantSlidersInstalled"),
         "Blue Dead Plants.dll": ("Blue Dead: installed", "FtfpBlueDeadInstalled"),
         "Big Window.dll": ("Big Window: installed", "FtfpBigWindowInstalled"),
+        "Upscaled Art.dll": (None, None),
     },
 }
 
@@ -1627,6 +1645,11 @@ class DeclaredSitesTests(unittest.TestCase):
                             self.assertTrue(set(range(chain.va, chain.va + chain.length)) <= declared[party], party)
 
 
+# Companions another DLL starts, not the startup loader: Sharp Picture.dll loads Upscaled Art.dll only when
+# "Sharp Picture.ini" says Style=upscaled-art. They ship with the configuration; their sites are declared
+# (DeclaredSitesTests) and checked against everyone's, but a run that does not choose them does not load them.
+STARTED_BY = {"Upscaled Art.dll": "Sharp Picture.dll"}
+
 RESULTS: dict[tuple[str, str], dict] = {}        # what each configuration did, for a reader of the run
 
 
@@ -1654,15 +1677,19 @@ class EveryPatch:
         else:
             self.assertFalse(fish_patcher.needs_startup_loader(manifest(game), enabled))
         self.assertEqual(w.messages, [], "no DLL showed a message")
-        self.assertEqual(sorted(w.load_order), sorted(b.dlls), "every DLL the configuration ships is loaded")
+        started = [d for d in b.dlls if d not in STARTED_BY or d in w.load_order]
+        for dll, starter in STARTED_BY.items():
+            if dll in b.dlls:
+                self.assertIn(starter, b.dlls, f"{dll} ships with {starter}, which starts it")
+        self.assertEqual(sorted(w.load_order), sorted(started), "every DLL the configuration ships is loaded")
         self.assertEqual(w.top_level, list(b.profile.dll_names) if b.dlls else [],
                          "the loader starts its DLLs in the profile's order")
-        for dll in b.dlls:
+        for dll in started:
             self.assertEqual(w.dll_mains.get(dll), w.companions[dll].base, f"{dll}: its DllMain ran")
 
         # Installed: every DLL says so; none refuses.
         installed = []
-        for dll in b.dlls:
+        for dll in started:
             line, export = EVIDENCE[game][dll]
             if line is not None:
                 log = w.log(dll)
@@ -1723,7 +1750,7 @@ class EveryPatch:
             for dll in sorted(wrappers):
                 self.assertGreater(w.instructions_run(dll), 0,
                                    f"{dll} wraps the {screen_class.__name__}'s table and ran")
-        for dll in b.dlls:
+        for dll in started:
             ran[dll] = w.instructions_run(dll)
         result["run"] = f"{len(SCREENS[game])} screen(s) x ({TICKS} ticks + {FRAMES} frames): returned normally"
 
