@@ -76,7 +76,12 @@ class UpscaledArtTests(unittest.TestCase):
     def test_install_only_for_upscaled_art(self):
         manifest = json.loads((ROOT / "data" / "fish_manifest.json").read_text(encoding="utf-8"))
         staging = self.tmp / "staging"
-        with mock.patch.object(ua, "CACHE", self.tmp / "cache"):
+        bundle = self.tmp / "bundle"
+        listing = ua.build(self.fish, "fish", bundle)
+        for entry in listing.values():
+            entry["png_sha256"] = __import__("hashlib").sha256((bundle / entry["file"]).read_bytes()).hexdigest()
+        (bundle / ua.LISTING).write_text(json.dumps(listing), encoding="utf-8")
+        with mock.patch.object(ua, "bundled", lambda which: bundle):
             for style in (None, "ai-4k", "pixel-sharp"):
                 self.assertEqual(fish_patcher.install_upscaled_art(manifest, {"sharp_picture"}, staging, style,
                                                                    self.fish, "fish"), [])
@@ -84,22 +89,30 @@ class UpscaledArtTests(unittest.TestCase):
                                                                self.fish, "fish"), [])
             rows = fish_patcher.install_upscaled_art(manifest, {"sharp_picture"}, staging, "upscaled-art",
                                                      self.fish, "fish")
-        self.assertEqual(rows[0]["path"], "Fish Tycoon Fix Patcher DLLs/Upscaled Art")
-        art = staging / rows[0]["path"]
-        self.assertTrue((art / "tank_grid.png.png").is_file())
-        self.assertTrue((art / ua.LISTING).is_file())
-        self.assertFalse((self.fish / "Fish Tycoon Fix Patcher DLLs").exists())     # the game folder is only read
+            self.assertEqual(rows[0]["path"], "Fish Tycoon Fix Patcher DLLs/Upscaled Art")
+            art = staging / rows[0]["path"]
+            self.assertTrue((art / "tank_grid.png.png").is_file())
+            self.assertTrue((art / ua.LISTING).is_file())
+            self.assertFalse((self.fish / "Fish Tycoon Fix Patcher DLLs").exists())   # the game folder is only read
+            (bundle / "tank_grid.png.png").write_bytes(b"changed")                    # a damaged bundle: refused
+            with self.assertRaises(OSError):
+                fish_patcher.install_upscaled_art(manifest, {"sharp_picture"}, staging, "upscaled-art",
+                                                  self.fish, "fish")
 
-    def test_waifu2x_ships_with_the_patcher(self):
+    def test_the_art_ships_and_waifu2x_does_not(self):
+        """The owner (2026-12-09): "Bundle the upscaled art ... Dont bundle the upscaler just the art itself"."""
         sys.path.insert(0, str(ROOT / "scripts"))
         import build_release
-        for name in ("waifu2x-ncnn-vulkan.exe", "vcomp140.dll", "LICENSE", "models-cunet/noise0_scale2.0x_model.bin",
-                     "models-cunet/noise0_scale2.0x_model.param"):
-            self.assertIn(f"tools/waifu2x/{name}", build_release.FILES)
-            self.assertTrue((ROOT / "tools" / "waifu2x" / name).is_file())
-        with mock.patch.dict("os.environ", {"WAIFU2X_EXE": ""}):
-            self.assertEqual(waifu2x_upscale.find_exe().parent, (ROOT / "tools" / "waifu2x").resolve())
-
+        files = build_release.upscaled_art_files()
+        for which, least in (("fish", 250), ("plant", 240)):
+            folder = f"assets/{which}_tycoon_upscaled_art"
+            self.assertIn(f"{folder}/upscaled_art.json", files)
+            listing = json.loads((ROOT / folder / "upscaled_art.json").read_text(encoding="utf-8"))
+            self.assertGreaterEqual(len(listing), least)
+            for entry in listing.values():
+                self.assertEqual(entry["upscaled"], [4 * entry["size"][0], 4 * entry["size"][1]])
+                self.assertIn(f"{folder}/{entry['file']}", files)
+        self.assertFalse(any(name.startswith("tools/") for name in build_release.FILES + files))
 
 if __name__ == "__main__":
     unittest.main()

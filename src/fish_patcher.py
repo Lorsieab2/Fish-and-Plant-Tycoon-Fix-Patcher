@@ -614,7 +614,7 @@ def install_sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], stagi
 
 def install_upscaled_art(manifest: dict[str, Any], enabled: set[str], staging: Path, style: str | None,
                          game_dir: str | Path, which: str) -> list[dict[str, Any]]:
-    """The Picture tab's Upscaled Art: the game's art redrawn 4x by waifu2x (src/upscaled_art.py) into
+    """The Picture tab's Upscaled Art: the bundled 4x art (src/upscaled_art.py) copied into
     "<companion folder>/Upscaled Art", when Sharp Full Screen Picture is on with that style."""
     if style != "upscaled-art":
         return []
@@ -622,7 +622,7 @@ def install_upscaled_art(manifest: dict[str, Any], enabled: set[str], staging: P
     if found is None:
         return []
     import upscaled_art
-    return upscaled_art.install(Path(game_dir), which, staging, Path(found[0]).parent.as_posix(), print)
+    return upscaled_art.install(which, staging, Path(found[0]).parent.as_posix())
 
 
 DEAD_COLOUR_SETTINGS = {"blue_dead": "blue", "red_dead": "red"}

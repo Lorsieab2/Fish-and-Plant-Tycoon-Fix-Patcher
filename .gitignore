@@ -12,4 +12,4 @@ translation_choice.json
 translations/*.txt
 translations/Shared/
 /Upscaled Art cache/
-/tools/waifu2x/gpu.txt
+/tools/

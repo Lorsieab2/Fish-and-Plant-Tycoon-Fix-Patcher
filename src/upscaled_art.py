@@ -1,10 +1,10 @@
 """Upscaled Art: every picture of the game made 4x bigger by waifu2x (2x, then 2x again), transparency kept
 (waifu2x_upscale.py). Sprite sheets stay exact: 4x is a whole number, so every cell lands at 4x its place.
 
-The owner (2026-12-08): the Picture tab's "Upscaled Art" style. The art (about 350 MB a game) is too big to ship, so
-the patcher makes it from the player's own game with the waifu2x it ships (tools\\waifu2x), the first time takes about
-10 minutes a game. It is kept in "Upscaled Art cache\\<game>" beside the patcher, by each source picture's SHA-256, so
-patching again only copies it. The game folder is only read.
+The owner (2026-12-08): the Picture tab's "Upscaled Art" style; (2026-12-09) "Bundle the upscaled art to save time.
+Dont bundle the upscaler just the art itself". The art is made once by scripts/build_upscaled_art.py (waifu2x, on the
+developer's PC) and scripts/bundle_upscaled_art.py, and ships in assets/<game>_tycoon_upscaled_art; patching copies
+it (install), checking every file's SHA-256. The game folder is only read.
 
 Each output picture is a PNG named as the game names it (lower case, "/" separators, ".png" added after the original
 name), listed in upscaled_art.json with its original and new size.
@@ -22,7 +22,6 @@ import picture_formats
 import waifu2x_upscale
 
 ROOT = Path(__file__).resolve().parents[1]
-CACHE = ROOT / "Upscaled Art cache"
 FOLDER = "Upscaled Art"             # beside the game's companion DLLs
 LISTING = "upscaled_art.json"
 EXTENSIONS = (".png", ".bmp", ".jpg", ".jpeg")
@@ -88,20 +87,29 @@ def build(game: Path, which: str, out: Path, progress: Callable[[str], None] | N
     return listing
 
 
-def install(game: Path, which: str, staging: Path, dll_folder: str,
-            progress: Callable[[str], None] | None = None) -> list[dict]:
-    """Builds the art into the cache, then copies it to "<dll_folder>\\Upscaled Art" in the staged copy. Returns
-    the report's companion-file rows (one for the folder)."""
-    cached = CACHE / which
-    listing = build(game, which, cached, progress)
+def bundled(which: str) -> Path:
+    return ROOT / "assets" / f"{which}_tycoon_upscaled_art"
+
+
+def install(which: str, staging: Path, dll_folder: str) -> list[dict]:
+    """Copies the bundled 4x art to "<dll_folder>\\Upscaled Art" in the staged copy, each file checked against its
+    SHA-256. Returns the report's companion-file row (one for the folder)."""
+    source = bundled(which)
+    try:
+        listing = json.loads((source / LISTING).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise OSError(f"Upscaled Art: the bundled art is missing ({source}).") from exc
     target = staging / dll_folder / FOLDER
     if target.exists():
         shutil.rmtree(target)
     target.mkdir(parents=True)
-    for entry in listing.values():
+    for name, entry in listing.items():
+        data = (source / entry["file"]).read_bytes()
+        if hashlib.sha256(data).hexdigest() != entry["png_sha256"]:
+            raise OSError(f"Upscaled Art: {entry['file']} is not the bundled file (SHA-256).")
         destination = target / entry["file"]
         destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(cached / entry["file"], destination)
-    shutil.copyfile(cached / LISTING, target / LISTING)
+        destination.write_bytes(data)
+    shutil.copyfile(source / LISTING, target / LISTING)
     return [{"setting": "sharp_picture", "path": f"{dll_folder}/{FOLDER}", "action": "added",
              "pictures": len(listing)}]

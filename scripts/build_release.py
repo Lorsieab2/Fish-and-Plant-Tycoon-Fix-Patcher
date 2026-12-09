@@ -146,13 +146,6 @@ FILES = [
     "src/difficulty_sliders.py",
     "src/tycoon_fix_patcher.py",
     "src/tycoon_fix_patcher_gui.py",
-    # waifu2x-ncnn-vulkan 20250915 (MIT, nihui): the Picture tab's Upscaled Art makes the 4x art with it; only the
-    # one model used (cunet, noise 0, 2x)
-    "tools/waifu2x/LICENSE",
-    "tools/waifu2x/waifu2x-ncnn-vulkan.exe",
-    "tools/waifu2x/vcomp140.dll",
-    "tools/waifu2x/models-cunet/noise0_scale2.0x_model.bin",
-    "tools/waifu2x/models-cunet/noise0_scale2.0x_model.param",
 ]
 
 
@@ -177,6 +170,18 @@ def bundled_asset_files() -> list[str]:
     """Every pinned asset file, as a repo-relative path, for the release ZIP.
     A file two settings share (Time Warp.ini, in both games' manifests) is listed once."""
     return list(dict.fromkeys(relative for relative, _size, _digest in pinned_assets()))
+
+
+def upscaled_art_files() -> list[str]:
+    """The Picture tab's Upscaled Art: the bundled 4x art of both games (assets/<game>_tycoon_upscaled_art, its
+    listing and every picture it names)."""
+    found = []
+    for which in ("fish", "plant"):
+        folder = f"assets/{which}_tycoon_upscaled_art"
+        listing = json.loads((ROOT / folder / "upscaled_art.json").read_text(encoding="utf-8"))
+        found.append(f"{folder}/upscaled_art.json")
+        found += sorted(f"{folder}/{entry['file']}" for entry in listing.values())
+    return found
 
 
 def shipped_translations(root: Path | None = None) -> list[str]:
@@ -232,7 +237,7 @@ def main() -> int:
     missing = missing_modules(FILES)
     if missing:
         raise RuntimeError(f"release list is missing modules the patcher imports: {missing}")
-    FILES = FILES + bundled_asset_files() + shipped_translations()
+    FILES = FILES + bundled_asset_files() + shipped_translations() + upscaled_art_files()
     OUTPUTS.mkdir(exist_ok=True)
     target = OUTPUTS / NAME
     temp = OUTPUTS / (NAME + ".tmp")
