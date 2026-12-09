@@ -705,6 +705,8 @@ static int ua_check_art(unsigned int *art, int pitch, const unsigned int *orig, 
     int x, y, bad = 0;
     ua_plane p;
     memset(&p, 0, sizeof p);
+    p.w = w;
+    p.h = h;
     p.mask = (unsigned char *)calloc((size_t)w * h, 1);
     for (y = 0; y < h; ++y) {
         for (x = 0; x < w; ++x) {
@@ -742,8 +744,6 @@ static int ua_check_art(unsigned int *art, int pitch, const unsigned int *orig, 
             }
             p.pixels = (const unsigned char *)orig;
             p.pitch = w * 4;
-            p.w = w;
-            p.h = h;
             p.kind = 2;
             p.out = art;
             p.out_pitch = pitch;
@@ -922,6 +922,8 @@ static int ua_art_ready(ua_entry *e, const void *surface, const ua_format *f) {
     }
     /* the game's changes since: those blocks made from its own pixels */
     memset(&p, 0, sizeof p);
+    p.w = w;
+    p.h = h;
     for (y = 0; y < h; ++y) {
         const unsigned int *now = (const unsigned int *)(pixels + (size_t)y * pitch);
         unsigned int *was = e->ref + (size_t)y * w;
@@ -941,8 +943,6 @@ static int ua_art_ready(ua_entry *e, const void *surface, const ua_format *f) {
     if (p.mask != NULL) {
         p.pixels = pixels;
         p.pitch = pitch;
-        p.w = w;
-        p.h = h;
         p.kind = 1;
         p.f = *f;
         p.out = e->art;
@@ -1452,25 +1452,9 @@ static void ua_after_ex(void *src, int sx, int sy, int sw, int sh, const int r[4
     unsigned int a = alpha >= 1.0f ? 255u : (unsigned int)(alpha * 255.0f + 0.5f);
     if (!ua_live) return;
     if (ua_source_for(src, &s) && s.art != NULL && sx >= 0 && sy >= 0 && sx + sw <= s.w && sy + sh <= s.h) {
-        int x = r[0] - 1, y = r[1] - 1, w = r[2] + 2, h = r[3] + 2, i, j, off = 0;
         ua_mirror_scaled(&s, sx, sy, sw, sh, r[0], r[1], r[2], r[3], a);
-        ua_settle(x, y, w, h);
-        if (!ua_clip_screen(&x, &y, &w, &h)) return;
-        for (j = y; j < y + h; ++j) {
-            for (i = x; i < x + w; ++i) off += !ua_fits(i, j);
-        }
-        if (off * 10 > w * h) {
-            /* the game's own scaling (nearest, from the 1x picture) differs from the art's in many places: the
-               whole draw made again from the screen's pixels, so it is one even picture, not a patchwork */
-            ua_sp.mask = ua_screen_marks;
-            ua_sp.w = UA_W;
-            for (j = y; j < y + h; ++j) {
-                for (i = x; i < x + w; ++i) ua_mark(&ua_sp, i, j);
-            }
-            ua_flush();
-        } else if (off > 0) {
-            ua_verify(x, y, w, h);
-        }
+        ua_settle(r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2);
+        ua_verify(r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2);
     }
 }
 
