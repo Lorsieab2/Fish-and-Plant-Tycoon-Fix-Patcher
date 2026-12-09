@@ -50,7 +50,8 @@ def find_exe(extra: Path | None = None) -> Path:
     for c in candidates:
         if c and c.is_file() and (c.parent / MODEL).is_dir():
             return c
-    raise Waifu2xMissing("waifu2x is not installed with this patcher (Tools\\waifu2x).")
+    raise Waifu2xMissing("waifu2x is not installed: put waifu2x-ncnn-vulkan (its exe and models-cunet folder) "
+                         "in a Tools\\waifu2x folder beside the patcher.")
 
 
 _gpu: str | None = None
