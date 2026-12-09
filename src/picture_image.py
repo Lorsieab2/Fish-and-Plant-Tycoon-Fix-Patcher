@@ -23,8 +23,8 @@ SIZES = (("1x", 1), ("2x", 2), ("4x", 4))
 MAX_SIDE = 8192                 # the largest picture the Studio writes (a custom size is capped)
 
 
-class PictureError(Exception):
-    """A picture that cannot be drawn or read, in words for the player."""
+from picture_kit import PictureError  # noqa: E402  (the kit's: a picture that cannot be drawn or read)
+from picture_kit import studio as kit_studio  # noqa: E402
 
 
 # ------------------------------------------------------------------ the image
@@ -653,76 +653,22 @@ class Sheets:
         return True
 
 
-# ------------------------------------------------------------------ Upscaled Art (the Picture tab's 4x art)
-# The owner (2026-12-09): "make sure picture studio can have the upscaled art too". While upscaled_art(game) is on,
-# every picture is drawn 4x: each cell cut from the bundled 4x art (assets/<game>_tycoon_upscaled_art, made by
-# waifu2x) and placed at 4x its place, so the picture keeps the game's layout exactly. A picture with no 4x art
-# is enlarged smoothly instead.
+# ------------------------------------------------------------------ Upscaled Art (the picture kit's studio.py)
 
-UPSCALE = 4
-_upscaled: dict | None = None          # {"game": ..., "images": {name: Image}} while on
+UPSCALE = kit_studio.UPSCALE
+upscaling = kit_studio.upscaling
+art4 = kit_studio.art4
 
 
-class upscaled_art:
-    """with upscaled_art("fish"): ... -- the drawing below is 4x with the upscaled art."""
-
-    def __init__(self, game: str) -> None:
-        self.game = game
-
-    def __enter__(self):
-        global _upscaled
-        self._before = _upscaled
-        _upscaled = {"game": self.game, "images": {}, "listing": _art_listing(self.game)}
-        return self
-
-    def __exit__(self, *exc) -> None:
-        global _upscaled
-        _upscaled = self._before
-
-
-def upscaling() -> int:
-    """4 while upscaled_art is on, else 1."""
-    return UPSCALE if _upscaled is not None else 1
-
-
-def _art_listing(game: str) -> dict:
-    import json
-    path = Path(__file__).resolve().parents[1] / "assets" / f"{game}_tycoon_upscaled_art" / "upscaled_art.json"
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-
-
-def art4(name: str, small: Image) -> Image:
-    """The 4x version of game picture `name` (whose game-size picture is `small`): the bundled upscaled art when
-    there is one of exactly 4x the size, else `small` enlarged smoothly."""
-    state = _upscaled
-    key = name.casefold().replace("\\", "/")
-    cached = state["images"].get(key)
-    if cached is not None:
-        return cached
-    big = None
-    listing = state["listing"]
-    entry = listing.get(key) or listing.get(f"images/{key.split('/')[-1]}") or listing.get(key.split("/")[-1])
-    if entry is not None:
-        path = Path(__file__).resolve().parents[1] / "assets" / f"{state['game']}_tycoon_upscaled_art" / entry["file"]
-        try:
-            big = decode_png(path.read_bytes())
-        except (OSError, PictureError):
-            big = None
-    if big is None or (big.width, big.height) != (small.width * UPSCALE, small.height * UPSCALE):
-        big = small.resized(small.width * UPSCALE, small.height * UPSCALE)
-    state["images"][key] = big
-    return big
+def upscaled_art(game: str):
+    """with upscaled_art("fish"): ... -- the drawing below is 4x from the patcher's bundled 4x art."""
+    return kit_studio.upscaled_art(Path(__file__).resolve().parents[1] / "assets" / f"{game}_tycoon_upscaled_art")
 
 
 def piece4(name: str, sheet: Image, rect: tuple, scale: int = 100, flip: bool = False) -> Image:
     """The 4x picture of `rect` (game-size coordinates) of sheet `name`, scaled by `scale` percent as the game
     scales it."""
-    big = art4(name, sheet)
-    rect4 = tuple(v * UPSCALE for v in rect)
-    piece = scaled_cell(big, rect4, scale)[0]
+    piece = scaled_cell(art4(name, sheet), tuple(v * UPSCALE for v in rect), scale)[0]
     return piece.flipped() if flip else piece
 
 

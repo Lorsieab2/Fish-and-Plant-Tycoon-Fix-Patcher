@@ -14,6 +14,7 @@ import webbrowser
 import cheat
 import difficulty_sliders as sliders
 import experimental
+from picture_kit import styles as picture_styles
 import tools_tab
 
 from tycoon_fix_patcher import (
@@ -173,15 +174,8 @@ SETTING_HELP = {
 # The Picture tab (the owner, 2026-12-08: "how about putting the upscale stuff in a new patcher tab? settings for
 # each game!!"): each game's picture style when Sharp Full Screen Picture is ticked. Written as "Style=" into
 # "Sharp Picture.ini"; the black bars or stretch choice (Plant Tycoon) sits there too.
-PICTURE_STYLES = (
-    ("ai-4k", "AI 4K Filter", "The game's picture redrawn sharp and smooth by the 4K filter (the default)."),
-    ("pixel-sharp", "Pixel-Sharp", "Each game pixel a crisp square block, only the seams softened: the original art, "
-                                   "big."),
-    ("upscaled-art", "Upscaled Art", "The game's art redrawn 4x by waifu2x and drawn into a 4x picture (falls back "
-                                     "to the AI 4K Filter where the art is not available)."),
-)
-PICTURE_TAB_INTRO = ("How each game's picture looks when Sharp Full Screen Picture is ticked and the window is bigger "
-                     "than the game. Patch again after a change.")
+PICTURE_STYLES = picture_styles.STYLES            # the picture kit's styles.py
+PICTURE_TAB_INTRO = picture_styles.TAB_INTRO
 
 
 def chosen_sharp_picture_style(app, game_id: str) -> str:

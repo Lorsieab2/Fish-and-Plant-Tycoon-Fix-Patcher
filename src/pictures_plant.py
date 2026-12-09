@@ -497,8 +497,7 @@ def composite(sheets: Sheets, plan, origin=(0, 0), size=None) -> Image:
         if f != 1:
             sheet = sheets.image(call.file)
             rect = getattr(call, "rect", None) or _cell_rect(sheet, call)
-            big = pi.art4(call.file, sheet)
-            piece = big.sub(*(v * f for v in (rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1])))
+            piece = pi.kit_studio.cut4(call.file, sheet, rect)
             if call.flip:
                 piece = piece.flipped()
             percent = getattr(call, "scale", 100)

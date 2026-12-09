@@ -11,21 +11,16 @@ name), listed in upscaled_art.json with its original and new size.
 """
 from __future__ import annotations
 
-import hashlib
 import json
-import shutil
 import zipfile
 from pathlib import Path
 from typing import Callable
 
 import picture_formats
-import waifu2x_upscale
+from picture_kit import upscaled_art as kit
+from picture_kit.upscaled_art import BATCH, EXTENSIONS, FOLDER, LISTING  # noqa: F401  (the kit's)
 
 ROOT = Path(__file__).resolve().parents[1]
-FOLDER = "Upscaled Art"             # beside the game's companion DLLs
-LISTING = "upscaled_art.json"
-EXTENSIONS = (".png", ".bmp", ".jpg", ".jpeg", ".gif", ".tga")   # every picture kind (the owner: "every single graphic")
-BATCH = 80                          # pictures per waifu2x run (memory); each run costs ~20 s to start
 
 
 def sources(game: Path, which: str) -> dict[str, bytes]:
@@ -62,44 +57,8 @@ def sources(game: Path, which: str) -> dict[str, bytes]:
 
 
 def build(game: Path, which: str, out: Path, progress: Callable[[str], None] | None = None) -> dict:
-    """Makes (or brings up to date) the 4x art of `game` in `out`; returns the listing. Pictures already there for
-    the same source bytes are kept."""
-    say = progress or (lambda _text: None)
-    out.mkdir(parents=True, exist_ok=True)
-    listing_path = out / LISTING
-    try:
-        listing = json.loads(listing_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        listing = {}
-    found = sources(game, which)
-    listing = {k: v for k, v in listing.items() if k in found}
-    todo, digests = {}, {}
-    for name, data in sorted(found.items()):
-        digest = hashlib.sha256(data).hexdigest()
-        entry = listing.get(name)
-        if entry and entry.get("sha256") == digest and (out / entry["file"]).is_file():
-            continue
-        try:
-            todo[name] = picture_formats.decode(name, data)
-            digests[name] = digest
-        except Exception:                      # a picture this reader cannot read: the game's own is drawn
-            listing.pop(name, None)
-    names = list(todo)
-    if names:
-        say(f"Upscaled Art: redrawing {len(names)} pictures 4x with waifu2x (about 10 minutes the first time)...")
-    for start in range(0, len(names), BATCH):
-        chunk = {n: todo[n] for n in names[start:start + BATCH]}
-        big = waifu2x_upscale.upscale_many(chunk, 4)
-        for name, image in big.items():
-            file = name + ".png"
-            (out / file).parent.mkdir(parents=True, exist_ok=True)
-            (out / file).write_bytes(image.to_png())
-            listing[name] = {"file": file, "sha256": digests[name], "size": [chunk[name].width, chunk[name].height],
-                             "upscaled": [image.width, image.height]}
-        listing_path.write_text(json.dumps(listing, indent=1, sort_keys=True), encoding="utf-8")
-        say(f"Upscaled Art: {min(start + BATCH, len(names))} of {len(names)} done")
-    listing_path.write_text(json.dumps(listing, indent=1, sort_keys=True), encoding="utf-8")
-    return listing
+    """Makes (or brings up to date) the 4x art of `game` in `out` (the picture kit's build); returns the listing."""
+    return kit.build(sources(game, which), out, picture_formats.decode, progress)
 
 
 def bundled(which: str) -> Path:
@@ -108,23 +67,6 @@ def bundled(which: str) -> Path:
 
 def install(which: str, staging: Path, dll_folder: str) -> list[dict]:
     """Copies the bundled 4x art to "<dll_folder>\\Upscaled Art" in the staged copy, each file checked against its
-    SHA-256. Returns the report's companion-file row (one for the folder)."""
-    source = bundled(which)
-    try:
-        listing = json.loads((source / LISTING).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        raise OSError(f"Upscaled Art: the bundled art is missing ({source}).") from exc
-    target = staging / dll_folder / FOLDER
-    if target.exists():
-        shutil.rmtree(target)
-    target.mkdir(parents=True)
-    for name, entry in listing.items():
-        data = (source / entry["file"]).read_bytes()
-        if hashlib.sha256(data).hexdigest() != entry["png_sha256"]:
-            raise OSError(f"Upscaled Art: {entry['file']} is not the bundled file (SHA-256).")
-        destination = target / entry["file"]
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_bytes(data)
-    shutil.copyfile(source / LISTING, target / LISTING)
-    return [{"setting": "sharp_picture", "path": f"{dll_folder}/{FOLDER}", "action": "added",
-             "pictures": len(listing)}]
+    SHA-256 (the picture kit's install). Returns the report's companion-file row (one for the folder)."""
+    count = kit.install(bundled(which), staging / dll_folder / FOLDER)
+    return [{"setting": "sharp_picture", "path": f"{dll_folder}/{FOLDER}", "action": "added", "pictures": count}]

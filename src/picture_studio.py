@@ -39,7 +39,7 @@ COMING = "Pictures for this game are coming in a later update."
 WAIFU2X_SIZES = {"w2x2": 2, "w2x4": 4}
 # Upscaled Art (the owner, 2026-12-09: "make sure picture studio can have the upscaled art too"): drawn 4x from the
 # patcher's bundled 4x game art (picture_image.upscaled_art), the same art the Picture tab's Upscaled Art shows.
-UPSCALED_ART_SIZE = "art4"
+UPSCALED_ART_SIZE = pi.kit_studio.SIZE_KEY
 PREVIEW = 300                         # the preview area's side, in pixels
 CONTAINERS = {"fish": "tank", "plant": "greenhouse"}
 FACING_LABELS = ("Facing left", "Facing right", "Turning")      # the fish's ways (pictures_fish.FACINGS)
@@ -331,7 +331,7 @@ class PictureStudio:
         ttk.Checkbutton(options, text="Show Spoilers", variable=self.spoilers_var).pack(side="left")
         ttk.Label(options, text="(every part, not only the ones you have discovered)").pack(side="left", padx=(6, 18))
         ttk.Label(options, text="PNG size:").pack(side="left")
-        for label, value in (("Game size", "1x"), ("2x", "2x"), ("4x", "4x"), ("Upscaled Art 4x", UPSCALED_ART_SIZE),
+        for label, value in (("Game size", "1x"), ("2x", "2x"), ("4x", "4x"), (pi.kit_studio.SIZE_LABEL, UPSCALED_ART_SIZE),
                              ("waifu2x 2x", "w2x2"), ("waifu2x 4x", "w2x4"), ("Custom:", "custom")):
             ttk.Radiobutton(options, text=label, value=value, variable=self.size_var).pack(side="left", padx=(4, 0))
         self.width_entry = ttk.Entry(options, textvariable=self.width_var, width=6)

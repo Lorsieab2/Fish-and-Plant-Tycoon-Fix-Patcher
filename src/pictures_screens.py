@@ -1452,12 +1452,9 @@ class Composer:
         if pi.upscaling() != 1:
             # Upscaled Art: a screen (text, shading, blends over many pieces) is drawn at the game's size, then
             # enlarged smoothly 4x
-            state, pi._upscaled = pi._upscaled, None
-            try:
+            with pi.kit_studio.suspended():
                 small = self.render(picture)
-            finally:
-                pi._upscaled = state
-            return small.resized(small.width * pi.UPSCALE, small.height * pi.UPSCALE)
+            return pi.kit_studio.enlarged(small)
         drawn = []
         for p in self.pieces(picture):
             if p.text is not None:

@@ -8,6 +8,7 @@ import ctypes
 import hashlib
 import json
 import long_paths
+from picture_kit import styles as picture_styles
 import os
 import re
 from pathlib import Path
@@ -572,7 +573,7 @@ SHARP_PICTURE_INI = "Sharp Picture.ini"
 SHARP_PICTURE_FITS = ("bars", "stretch")
 # The Picture tab's styles ("Style=" in the ini; the owner, 2026-12-08): AI 4K Filter (the edge-directed filter, the
 # default), Pixel-Sharp (whole-number blocks, seams blended), Upscaled Art (waifu2x 4x art, its own companion).
-SHARP_PICTURE_STYLES = ("ai-4k", "pixel-sharp", "upscaled-art")
+SHARP_PICTURE_STYLES = picture_styles.KEYS                 # the picture kit's styles.py
 
 
 def sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], fit: str | None = None,
@@ -591,12 +592,7 @@ def sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], fit: str | No
     if dll is None:
         return None
     folder = Path(str(dll["destination"])).parent.as_posix()
-    stretch = 1 if fit == "stretch" else 0
-    style = style if style in SHARP_PICTURE_STYLES else SHARP_PICTURE_STYLES[0]
-    newline = chr(13) + chr(10)
-    text = (f"; Written by the patcher for Sharp Full Screen Picture (the Picture tab).{newline}"
-            f"[Sharp Picture]{newline}Style={style}{newline}Stretch={stretch}{newline}")
-    return f"{folder}/{SHARP_PICTURE_INI}", text.encode("utf-8")
+    return f"{folder}/{SHARP_PICTURE_INI}", picture_styles.ini_text(style, fit == "stretch")
 
 
 def install_sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], staging: Path,
