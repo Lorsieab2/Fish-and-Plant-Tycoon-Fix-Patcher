@@ -940,8 +940,9 @@ ticks in **both games** at once:
   (both make prices $0), **Add Money**, **Buy Multiple Golden Seahorses**
   and the **Optimize Prices button**.
 - **Owner's Defaults**: the patcher owner's own choice, every patch in both
-  games except Everything is Free: Default Patches plus Free upgrades, Add
-  Money, Buy Multiple Golden Seahorses and the Optimize Prices button.
+  games except Everything is Free and Sharp Full Screen Picture (4K Filter):
+  Default Patches plus Free upgrades, Add Money, Buy Multiple Golden
+  Seahorses and the Optimize Prices button.
 - **Deselect All Patches**: unticks every patch in both games.
 
 A setting that needs another one (DS Store Items needs DS Exclusive Fish,

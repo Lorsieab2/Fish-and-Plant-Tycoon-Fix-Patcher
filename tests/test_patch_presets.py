@@ -34,7 +34,7 @@ from tycoon_fix_patcher import patch_settings  # noqa: E402
 DEFAULT_OFF = {"everything_free", "free_upgrades", "add_money", "golden_seahorse_repurchase",
                "optimize_prices", "unicode_system_font", "blue_dead", "red_dead",
                # Sharp Full Screen Picture (4K Filter): off for other players, as in the Virtual Villagers and
-               # Virtual Families patchers; Owner's Defaults ticks it (the owner, 2026-12-03).
+               # Virtual Families patchers, and off in Owner's Defaults too (the owner, 2026-12-08).
                "sharp_picture"}
 # The Difficulty Sliders (the owner, 2026-12-03): off for players, ticked by Owner's Defaults at 1x.
 DEFAULT_OFF |= {"slider_fish_store_prices", "slider_plant_store_prices", "slider_fish_sale_prices", "slider_fish_growth_speed", "slider_fish_sickness", "slider_fish_hunger",
@@ -61,7 +61,7 @@ EXPECTED = {
     # dead-colour settings it keeps blue
     "select_all": {game: EVERY[game] - {"everything_free", "unicode_system_font", "red_dead"} for game in EVERY},
     "default_patches": DEFAULTS,
-    "owners_defaults": {game: EVERY[game] - {"everything_free", "unicode_system_font", "red_dead"} for game in EVERY},
+    "owners_defaults": {game: EVERY[game] - {"everything_free", "unicode_system_font", "red_dead", "sharp_picture"} for game in EVERY},
     "deselect_all": {game: set() for game in EVERY},
 }
 
@@ -105,13 +105,13 @@ class PresetSetTests(unittest.TestCase):
             chosen = gui.preset_selection("owners_defaults", game)
             self.assertNotIn("everything_free", chosen)
             self.assertTrue({"free_upgrades", "add_money", "time_warp"} <= chosen, game)
-        self.assertEqual(gui.OWNERS_DEFAULTS_OFF, {"everything_free", "unicode_system_font", "red_dead"})
+        self.assertEqual(gui.OWNERS_DEFAULTS_OFF, {"everything_free", "unicode_system_font", "red_dead", "sharp_picture"})
 
-    def test_sharp_picture_is_off_by_default_and_on_in_owners_defaults(self) -> None:
+    def test_sharp_picture_is_off_by_default_and_in_owners_defaults(self) -> None:
         for game in EVERY:
             self.assertIs(patch_settings(game)["sharp_picture"]["default"], False, game)
             self.assertNotIn("sharp_picture", gui.preset_selection("default_patches", game), game)
-            self.assertIn("sharp_picture", gui.preset_selection("owners_defaults", game), game)
+            self.assertNotIn("sharp_picture", gui.preset_selection("owners_defaults", game), game)
             self.assertIn("sharp_picture", gui.preset_selection("select_all", game), game)
         # Fish Tycoon's needs Maximizable window, which comes with it.
         self.assertIn("maximizable_window", gui.preset_selection("owners_defaults", "fish"))

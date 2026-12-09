@@ -2,6 +2,7 @@
 
 ## v1.0.31
 
+- **Owner's Defaults no longer ticks Sharp Full Screen Picture (4K Filter)** (updated in place, 2026-12-08). It is off in Default Patches and Owner's Defaults in both games; tick it yourself to use it.
 - **New setting: Big Window (1024x768), in both games (on by default and in Owner's Defaults).** The game's window opens big: a 1024x768 window (Windows enlarges it by your display scaling, so about 1536x1152 at 150%), as in the Virtual Villagers and Virtual Families patchers, with the Sharp Full Screen Picture (4K Filter) on or off. Leaving full screen and restoring a maximized window bring it back to that size; on a screen too small for it the window takes the largest 4:3 size that fits, never below 800x600. The 800x600 picture is scaled smoothly (or by the 4K filter when that is on) and every click lands where you point. Fish Tycoon: needs Maximizable window (on by default); full screen is unchanged. Plant Tycoon: the mouse is now mapped exactly in a bigger window and in full screen (the stock game's clicks drifted there). It runs as the loader-tail companion `Big Window.dll` in each game (import slots only, all or nothing, a one-line log), so no executable pin changes; Plant Tycoon's `Sharp Picture.dll` is rebuilt.
 
 ## v1.0.30

@@ -76,7 +76,9 @@ PRESET_TITLES = {key: text for text, key in PRESET_BUTTONS}
 # Money are therefore ticked by it. The owner (2026-11-01): "For Owner's Defaults,
 # I'd like to have the ingame fonts toggled on." So Render Unicode with In-Game
 # Fonts is on and Use Unicode Font (which excludes it) stays off.
-OWNERS_DEFAULTS_OFF = frozenset({"everything_free", "unicode_system_font", "red_dead"})
+# The owner (2026-12-08): "turn off the 4k filter for all games" -- Owner's Defaults
+# leaves Sharp Full Screen Picture (4K Filter) off too; it can still be ticked by hand.
+OWNERS_DEFAULTS_OFF = frozenset({"everything_free", "unicode_system_font", "red_dead", "sharp_picture"})
 # The owner (2026-11-01): "anything that sets prices to 0 is DEFAULT OFF".
 # Every setting that makes a price $0; tests pin them off by default and out
 # of Default Patches.
@@ -110,16 +112,17 @@ PATCH_HELP = {
             "Cheats and anything free stay off until you tick them: every setting that makes prices "
             "$0 (Free upgrades and Everything is Free), Add Money, Buy Multiple Golden Seahorses "
             "and the Optimize Prices button.",
-            "Sharp Full Screen Picture (4K Filter) stays off too, as in the Virtual Villagers patcher; "
-            "Owner's Defaults ticks it.",
+            "Sharp Full Screen Picture (4K Filter) stays off too, as in Owner's Defaults; tick it "
+            "yourself to use it.",
             "It replaces the current ticks; any row can still be changed by hand afterwards.",
         ],
     ),
     "owners_defaults": (
         "Owner's Defaults",
         [
-            "Ticks the patcher owner's own choice: every patch in both games except Everything is Free "
-            "and Use Unicode Font (it keeps Render Unicode with In-Game Fonts, which excludes it).",
+            "Ticks the patcher owner's own choice: every patch in both games except Everything is Free, "
+            "Sharp Full Screen Picture (4K Filter) and Use Unicode Font (it keeps Render Unicode with "
+            "In-Game Fonts, which excludes it).",
             "On top of Default Patches that includes Free upgrades (every item on the Upgrades "
             "screen costs $0), Add Money, Buy Multiple Golden Seahorses and the Optimize Prices "
             "button.",
