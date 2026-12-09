@@ -946,7 +946,10 @@ static ua_plane ua_sp;                  /* the screen's blocks to make from its 
 
 static int ua_fits(int x, int y);
 
-/* Moves an off block to its pixel's value (its average), keeping its detail; 1 when it fits then. */
+/* Moves an off block a little (at most UA_SHIFT a channel) to its pixel's value (its average), keeping its detail;
+   1 when it fits then.  A block further off shows something else than the game drew (its detail would be wrong:
+   another picture's edge, what was under a petal) and is left to be made again from the screen's pixels. */
+#define UA_SHIFT 12
 static int ua_shift_block(int x, int y) {
     unsigned int *block = ua_shadow + (size_t)y * UA_K * UA_SW + (size_t)x * UA_K;
     unsigned int p = ((const unsigned int *)(ua_screen + (size_t)y * ua_screen_pitch))[x];
@@ -959,7 +962,10 @@ static int ua_shift_block(int x, int y) {
             sum[2] += (int)(q & 0xFFu);
         }
     }
-    for (k = 0; k < 3; ++k) d[k] = (int)((p >> (16 - 8 * k)) & 0xFFu) - (sum[k] + 8) / 16;
+    for (k = 0; k < 3; ++k) {
+        d[k] = (int)((p >> (16 - 8 * k)) & 0xFFu) - (sum[k] + 8) / 16;
+        if (d[k] > UA_SHIFT || d[k] < -UA_SHIFT) return 0;   /* not the same picture there: made again instead */
+    }
     for (j = 0; j < UA_K; ++j) {
         for (i = 0; i < UA_K; ++i) {
             unsigned int q = block[(size_t)j * UA_SW + i], out = 0;
