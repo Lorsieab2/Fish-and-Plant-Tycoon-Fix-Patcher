@@ -58,6 +58,16 @@ class StudioUpscaledArtTests(unittest.TestCase):
         self.assertEqual(big.pixel(3, 3), (0, 0, 255, 255))          # the 4x art's own pixels
         self.assertEqual(pi.upscaling(), 1)                            # off again after the with
 
+    def test_art_too_big_to_decode_is_left_and_the_cell_enlarged(self):
+        import json
+        from picture_kit import studio
+        listing = self.root / "assets" / "fish_tycoon_upscaled_art" / "upscaled_art.json"
+        listing.write_text(json.dumps({"sheet.png": {"file": "sheet.png", "upscaled": [16, 8]}}), encoding="utf-8")
+        with mock.patch.object(studio, "MAX_PIXELS", 100), pi.upscaled_art("fish"):
+            big = pi.render_plan(self.sheets, [pi.Draw("sheet.png", 2, 1, 1, 0, 0)])
+        self.assertEqual((big.width, big.height), (8, 8))
+        self.assertEqual(big.pixel(3, 3), (255, 0, 0, 255))          # the game's own cell, not the blue art
+
     def test_a_picture_without_4x_art_is_enlarged(self):
         with pi.upscaled_art("fish"):
             big = pi.render_plan(self.sheets, [pi.Draw("loose.png", 1, 1, 0, 0, 0)])
