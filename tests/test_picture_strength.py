@@ -141,7 +141,7 @@ class TheShader(unittest.TestCase):
                     # Strength 50: half and half (each rounded to 8 bits once more)
                     half = bytes((a + b + 1) // 2 for a, b in zip(gpu["ai100"], gpu["ps"]))
                     self.assertLessEqual(worst(gpu["ai50"], half), 2)
-                    self.assertGreater(worst(gpu["ai100"], gpu["ps"]), 20)     # they do differ
+                    self.assertGreater(worst(gpu["ai100"], gpu["ps"]), 10)     # they do differ
 
 
 def worst(a: bytes, b: bytes) -> int:

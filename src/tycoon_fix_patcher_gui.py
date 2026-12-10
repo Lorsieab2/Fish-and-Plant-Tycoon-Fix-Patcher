@@ -14,7 +14,9 @@ import webbrowser
 import cheat
 import difficulty_sliders as sliders
 import experimental
+from picture_kit import filter_preview
 from picture_kit import styles as picture_styles
+import picture_preview
 import tools_tab
 
 from tycoon_fix_patcher import (
@@ -697,6 +699,8 @@ class App(tk.Tk):
             for gid, variable in vars(self).get("picture_strengths", {}).items():
                 variable.set(OWNERS_DEFAULTS_PICTURE_STRENGTH)
                 self._picture_strength_state(gid)
+            for pane in vars(self).get("picture_previews", {}).values():
+                pane.changed()
         self._save_settings()
         self.status_var.set(f"{PRESET_TITLES[preset]}: set in both games.")
 
@@ -1091,8 +1095,10 @@ class App(tk.Tk):
 
     def _build_picture_tab(self, tab: ttk.Frame) -> None:
         """The Picture tab: each game's style (AI 4K Filter, Pixel-Sharp, Upscaled Art), the AI 4K Filter's
-        Strength and, for Plant Tycoon, black bars or stretch (Fish Tycoon's picture always keeps its shape)."""
+        Strength and, for Plant Tycoon, black bars or stretch (Fish Tycoon's picture always keeps its shape); and a
+        live preview of the game's picture with those settings (the picture kit's filter_preview.py)."""
         ttk.Label(tab, text=PICTURE_TAB_INTRO, wraplength=860, justify="left").pack(anchor="w", pady=(0, 8))
+        self.picture_previews = {}
         self.picture_strength_scales = {}
         for gid, spec in GAMES.items():
             box = ttk.LabelFrame(tab, text=spec.title, padding=8)
@@ -1115,7 +1121,17 @@ class App(tk.Tk):
                 for value, label in (("bars", SHARP_PICTURE_BARS_LABEL), ("stretch", SHARP_PICTURE_STRETCH_LABEL)):
                     ttk.Radiobutton(box, text=label, value=value, variable=self.sharp_picture_fit,
                                     command=lambda g=gid: self._picture_changed(g)).pack(anchor="w")
+            ttk.Separator(box).pack(fill="x", pady=4)
+            pane = filter_preview.PreviewPane(
+                box, lambda folder, g=gid: picture_preview.preview_scene(g, folder),
+                lambda g=gid: (chosen_sharp_picture_style(self, g), chosen_sharp_picture_strength(self, g),
+                               g == "plant" and chosen_sharp_picture_fit(self) == "stretch"),
+                lambda g=gid: self.path_vars[g]["vanilla"].get())
+            pane.pack(anchor="w")
+            self.picture_previews[gid] = pane
+            self.path_vars[gid]["vanilla"].trace_add("write", lambda *_a, p=pane: p.changed())
             self._picture_strength_state(gid)
+            pane.changed()
 
     def _picture_strength_state(self, gid: str) -> None:
         """The Strength slider is for the AI 4K Filter: greyed out with the other styles."""
@@ -1127,6 +1143,9 @@ class App(tk.Tk):
     def _picture_changed(self, gid: str) -> None:
         self._save_settings()
         self._picture_strength_state(gid)
+        for g, pane in vars(self).get("picture_previews", {}).items():
+            if g == gid or gid == "plant":
+                pane.changed()
 
     def _build_tools_tab(self, tab: ttk.Frame) -> None:
         """The Tools tab, laid out and working like the Virtual Villagers Fun
@@ -1507,6 +1526,8 @@ class App(tk.Tk):
             for gid, variable in self.picture_strengths.items():
                 variable.set(picture_styles.strength_or_default(saved.get(gid)))
                 self._picture_strength_state(gid)
+        for pane in vars(self).get("picture_previews", {}).values():
+            pane.changed()
         if "slider_values" in vars(self):
             self.slider_values = load_slider_settings(data)
         breeding = data.get("breeding_guide")
