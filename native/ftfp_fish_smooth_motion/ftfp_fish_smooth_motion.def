@@ -1,0 +1,3 @@
+LIBRARY "Smooth Motion"
+EXPORTS
+    FtfpStartup = _FtfpStartup@0

@@ -10940,6 +10940,26 @@
           }
         ]
       }
+    },
+    {
+      "id": "smooth_motion",
+      "name": "Smooth Motion (60 fps)",
+      "summary": "Smoother movement: 60 pictures a second instead of 30. Between two of the game's frames one more is shown, with the pointer and anything else that moves drawn halfway. The game runs at its normal speed.",
+      "description": "The game still runs 30 times a second, exactly as before: only the picture is smoother. While the game waits for its next frame, one more frame is drawn and shown halfway between the two, with each moving picture halfway between where it was and where it is going. Anything it cannot be sure of is drawn exactly where the game drew it: things that appear, disappear or jump, overlapping pictures that do not move together, and anything the game draws without its own picture drawing. Picture changes, such as a fin flapping, keep the game's own pace. If the computer has no time for the extra frame, it is skipped. Works with Sharp Full Screen Picture (every style) and the other patches. Off unless you tick it (not in Default Patches or Owner's Defaults). Not yet seen in a running game. Runs as a companion DLL the game loads at start, after the others; saves and game files are unchanged.",
+      "category": "main",
+      "default": false,
+      "companion": {
+        "source": "assets/plant_tycoon_smooth_motion",
+        "loader_tail": "Smooth Motion.dll",
+        "files": [
+          {
+            "path": "Smooth Motion.dll",
+            "destination": "Plant Tycoon Fix Patcher DLLs/Smooth Motion.dll",
+            "size": 94720,
+            "sha256": "C225BAC7BA421334055931BB5711CFE12FAE648A3EDD541974902208D95CC69D"
+          }
+        ]
+      }
     }
   ],
   "patches": [

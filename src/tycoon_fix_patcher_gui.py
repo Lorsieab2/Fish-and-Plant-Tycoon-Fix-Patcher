@@ -80,7 +80,8 @@ PRESET_TITLES = {key: text for text, key in PRESET_BUTTONS}
 # The owner (2026-12-09): "turn on the 4x upscaled graphics in owners defaults" -- Owner's Defaults
 # ticks Sharp Full Screen Picture with each game's Picture style set to Upscaled Art (it replaces
 # 2026-12-08's "turn off the 4k filter for all games"; Default Patches still leaves it off).
-OWNERS_DEFAULTS_OFF = frozenset({"everything_free", "unicode_system_font", "red_dead"})
+# Smooth Motion (60 fps) is a test of the in-between frames: off unless ticked by hand (or Select All Patches).
+OWNERS_DEFAULTS_OFF = frozenset({"everything_free", "unicode_system_font", "red_dead", "smooth_motion"})
 OWNERS_DEFAULTS_PICTURE_STYLE = picture_styles.UPSCALED_ART
 # The owner (2026-11-01): "anything that sets prices to 0 is DEFAULT OFF".
 # Every setting that makes a price $0; tests pin them off by default and out
@@ -123,8 +124,9 @@ PATCH_HELP = {
     "owners_defaults": (
         "Owner's Defaults",
         [
-            "Ticks the patcher owner's own choice: every patch in both games except Everything is Free "
-            "and Use Unicode Font (it keeps Render Unicode with In-Game Fonts, which excludes it).",
+            "Ticks the patcher owner's own choice: every patch in both games except Everything is Free, "
+            "Smooth Motion (60 fps) and Use Unicode Font (it keeps Render Unicode with In-Game Fonts, which "
+            "excludes it).",
             "Sharp Full Screen Picture is ticked with the 4x upscaled graphics: the Picture tab's style "
             "is set to Upscaled Art in both games.",
             "On top of Default Patches that includes Free upgrades (every item on the Upgrades "
