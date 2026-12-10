@@ -45,6 +45,10 @@ SETTINGS_PATH = ROOT / "patcher_local_settings.json"
 FISH_PICTURE_PATH = ROOT / "assets" / "fish.png"
 PLANT_PICTURE_PATH = ROOT / "assets" / "plant.png"
 WINDOW_ICON_PATHS = (ROOT / "assets" / "patcher_icon_64.png", ROOT / "assets" / "patcher_icon_32.png")
+# Beside the title, each game's own icon at 64 px, shown at its own size (the owner, 2026-12-10, every patcher):
+# Plant Tycoon's 64x64 frame; Fish Tycoon has none, so its 32x32 frame doubled with square pixels (the owner's pick).
+TITLE_ICON_PATHS = {"fish": ROOT / "assets" / "fish_title_icon_64.png",
+                    "plant": ROOT / "assets" / "plant_title_icon_64.png"}
 # Settings files written before v1.0.15 record only which settings were
 # enabled, not which existed. These are the settings those versions had, so
 # anything added later falls back to its manifest default.
@@ -410,8 +414,8 @@ class App(tk.Tk):
     def _load_brand_images(self) -> None:
         self.fish_picture = tk.PhotoImage(master=self, file=str(FISH_PICTURE_PATH))
         self.plant_picture = tk.PhotoImage(master=self, file=str(PLANT_PICTURE_PATH))
-        self.fish_heading = self.fish_picture.subsample(4, 4)
-        self.plant_heading = self.plant_picture.subsample(4, 4)
+        self.fish_heading = tk.PhotoImage(master=self, file=str(TITLE_ICON_PATHS["fish"]))
+        self.plant_heading = tk.PhotoImage(master=self, file=str(TITLE_ICON_PATHS["plant"]))
         self.fish_emoji = self.fish_picture.subsample(8, 8)
         self.plant_emoji = self.plant_picture.subsample(8, 8)
 
@@ -464,11 +468,11 @@ class App(tk.Tk):
 
         heading = ttk.Frame(outer)
         heading.pack(fill="x")
-        ttk.Label(heading, image=self.plant_heading).pack(side="left")
+        ttk.Label(heading, image=self.fish_heading).pack(side="left")
         ttk.Label(
             heading, text=APP_NAME, font=("Segoe UI", 18, "bold")
         ).pack(side="left", padx=8)
-        ttk.Label(heading, image=self.fish_heading).pack(side="left")
+        ttk.Label(heading, image=self.plant_heading).pack(side="left")
         self._creator_line(outer).pack(anchor="w", pady=(2, 4))
         ttk.Label(
             outer,

@@ -258,6 +258,22 @@ class CombinedPatcherTests(unittest.TestCase):
         self.assertIn("image=self.plant_heading", source)
         self.assertIn("image=self.fish_heading", source)
 
+    def test_title_icons_are_each_games_own_icon_at_64_px(self) -> None:
+        # The owner (2026-12-10, every patcher): the game's own icon at 64 px beside the title, at its own size.
+        from PIL import Image
+        for game, path in gui.TITLE_ICON_PATHS.items():
+            with self.subTest(game=game):
+                with Image.open(path) as im:
+                    self.assertEqual(im.size, (64, 64))
+                    self.assertEqual(im.mode, "RGBA")
+                    self.assertGreater(im.getextrema()[3][1], 0)              # something drawn
+        with Image.open(gui.TITLE_ICON_PATHS["fish"]) as im:                 # 32 px doubled: square 2x2 pixels
+            px = im.load()
+            self.assertTrue(all(px[x, y] == px[x + 1, y] == px[x, y + 1] == px[x + 1, y + 1]
+                                for x in range(0, 64, 2) for y in range(0, 64, 2)))
+        source = (ROOT / "src" / "tycoon_fix_patcher_gui.py").read_text(encoding="utf-8")
+        self.assertLess(source.index("image=self.fish_heading"), source.index("image=self.plant_heading"))
+
     def test_window_icon_is_the_two_game_icons_side_by_side(self) -> None:
         # The owner: "put the fish tycoon icon on one side and the plant tycoon one on the other side".
         from PIL import Image
