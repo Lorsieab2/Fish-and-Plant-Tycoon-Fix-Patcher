@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import importlib.util
 import unittest
 from unittest import mock
 
@@ -258,6 +259,7 @@ class CombinedPatcherTests(unittest.TestCase):
         self.assertIn("image=self.plant_heading", source)
         self.assertIn("image=self.fish_heading", source)
 
+    @unittest.skipUnless(importlib.util.find_spec("PIL"), "needs Pillow")
     def test_title_icons_are_each_games_own_icon_at_64_px(self) -> None:
         # The owner (2026-12-10, every patcher): the game's own icon at 64 px beside the title, at its own size.
         from PIL import Image
@@ -274,6 +276,7 @@ class CombinedPatcherTests(unittest.TestCase):
         source = (ROOT / "src" / "tycoon_fix_patcher_gui.py").read_text(encoding="utf-8")
         self.assertLess(source.index("image=self.fish_heading"), source.index("image=self.plant_heading"))
 
+    @unittest.skipUnless(importlib.util.find_spec("PIL"), "needs Pillow")
     def test_window_icon_is_the_two_game_icons_side_by_side(self) -> None:
         # The owner: "put the fish tycoon icon on one side and the plant tycoon one on the other side".
         from PIL import Image
