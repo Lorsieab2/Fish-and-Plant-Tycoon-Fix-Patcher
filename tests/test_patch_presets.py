@@ -61,7 +61,7 @@ EXPECTED = {
     # dead-colour settings it keeps blue
     "select_all": {game: EVERY[game] - {"everything_free", "unicode_system_font", "red_dead"} for game in EVERY},
     "default_patches": DEFAULTS,
-    "owners_defaults": {game: EVERY[game] - {"everything_free", "unicode_system_font", "red_dead", "sharp_picture"} for game in EVERY},
+    "owners_defaults": {game: EVERY[game] - {"everything_free", "unicode_system_font", "red_dead"} for game in EVERY},
     "deselect_all": {game: set() for game in EVERY},
 }
 
@@ -105,16 +105,42 @@ class PresetSetTests(unittest.TestCase):
             chosen = gui.preset_selection("owners_defaults", game)
             self.assertNotIn("everything_free", chosen)
             self.assertTrue({"free_upgrades", "add_money", "time_warp"} <= chosen, game)
-        self.assertEqual(gui.OWNERS_DEFAULTS_OFF, {"everything_free", "unicode_system_font", "red_dead", "sharp_picture"})
+        self.assertEqual(gui.OWNERS_DEFAULTS_OFF, {"everything_free", "unicode_system_font", "red_dead"})
 
-    def test_sharp_picture_is_off_by_default_and_in_owners_defaults(self) -> None:
+    def test_sharp_picture_is_off_by_default_and_upscaled_in_owners_defaults(self) -> None:
+        # The owner (2026-12-09): "turn on the 4x upscaled graphics in owners defaults".
         for game in EVERY:
             self.assertIs(patch_settings(game)["sharp_picture"]["default"], False, game)
             self.assertNotIn("sharp_picture", gui.preset_selection("default_patches", game), game)
-            self.assertNotIn("sharp_picture", gui.preset_selection("owners_defaults", game), game)
+            self.assertIn("sharp_picture", gui.preset_selection("owners_defaults", game), game)
             self.assertIn("sharp_picture", gui.preset_selection("select_all", game), game)
         # Fish Tycoon's needs Maximizable window, which comes with it.
         self.assertIn("maximizable_window", gui.preset_selection("owners_defaults", "fish"))
+        self.assertEqual(gui.OWNERS_DEFAULTS_PICTURE_STYLE, "upscaled-art")
+
+    def test_owners_defaults_sets_the_picture_style_to_upscaled_art(self) -> None:
+        class Var:
+            def __init__(self, value):
+                self.value = value
+
+            def get(self):
+                return self.value
+
+            def set(self, value):
+                self.value = value
+
+        app = type("App", (), {})()
+        app.picture_styles = {game: Var("ai-4k") for game in EVERY}
+        app._set_selection = lambda game, ids: None
+        app.set_slider_values = lambda values: None
+        app._save_settings = lambda: None
+        app.status_var = Var("")
+        gui.App._apply_preset(app, "owners_defaults")
+        self.assertEqual({g: gui.chosen_sharp_picture_style(app, g) for g in EVERY},
+                         {g: "upscaled-art" for g in EVERY})
+        app.picture_styles = {game: Var("ai-4k") for game in EVERY}
+        gui.App._apply_preset(app, "default_patches")
+        self.assertEqual({g: gui.chosen_sharp_picture_style(app, g) for g in EVERY}, {g: "ai-4k" for g in EVERY})
 
     def test_presets_keep_requirements(self) -> None:
         for preset in EXPECTED:

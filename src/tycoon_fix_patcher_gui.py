@@ -77,9 +77,11 @@ PRESET_TITLES = {key: text for text, key in PRESET_BUTTONS}
 # Money are therefore ticked by it. The owner (2026-11-01): "For Owner's Defaults,
 # I'd like to have the ingame fonts toggled on." So Render Unicode with In-Game
 # Fonts is on and Use Unicode Font (which excludes it) stays off.
-# The owner (2026-12-08): "turn off the 4k filter for all games" -- Owner's Defaults
-# leaves Sharp Full Screen Picture (AI 4K Filter) off too; it can still be ticked by hand.
-OWNERS_DEFAULTS_OFF = frozenset({"everything_free", "unicode_system_font", "red_dead", "sharp_picture"})
+# The owner (2026-12-09): "turn on the 4x upscaled graphics in owners defaults" -- Owner's Defaults
+# ticks Sharp Full Screen Picture with each game's Picture style set to Upscaled Art (it replaces
+# 2026-12-08's "turn off the 4k filter for all games"; Default Patches still leaves it off).
+OWNERS_DEFAULTS_OFF = frozenset({"everything_free", "unicode_system_font", "red_dead"})
+OWNERS_DEFAULTS_PICTURE_STYLE = picture_styles.UPSCALED_ART
 # The owner (2026-11-01): "anything that sets prices to 0 is DEFAULT OFF".
 # Every setting that makes a price $0; tests pin them off by default and out
 # of Default Patches.
@@ -113,17 +115,18 @@ PATCH_HELP = {
             "Cheats and anything free stay off until you tick them: every setting that makes prices "
             "$0 (Free upgrades and Everything is Free), Add Money, Buy Multiple Golden Seahorses "
             "and the Optimize Prices button.",
-            "Sharp Full Screen Picture (AI 4K Filter) stays off too, as in Owner's Defaults; tick it "
-            "yourself to use it.",
+            "Sharp Full Screen Picture (AI 4K Filter) stays off too; tick it yourself to use it "
+            "(Owner's Defaults ticks it, with Upscaled Art).",
             "It replaces the current ticks; any row can still be changed by hand afterwards.",
         ],
     ),
     "owners_defaults": (
         "Owner's Defaults",
         [
-            "Ticks the patcher owner's own choice: every patch in both games except Everything is Free, "
-            "Sharp Full Screen Picture (AI 4K Filter) and Use Unicode Font (it keeps Render Unicode with "
-            "In-Game Fonts, which excludes it).",
+            "Ticks the patcher owner's own choice: every patch in both games except Everything is Free "
+            "and Use Unicode Font (it keeps Render Unicode with In-Game Fonts, which excludes it).",
+            "Sharp Full Screen Picture is ticked with the 4x upscaled graphics: the Picture tab's style "
+            "is set to Upscaled Art in both games.",
             "On top of Default Patches that includes Free upgrades (every item on the Upgrades "
             "screen costs $0), Add Money, Buy Multiple Golden Seahorses and the Optimize Prices "
             "button.",
@@ -673,6 +676,9 @@ class App(tk.Tk):
         if preset == "owners_defaults":
             # The owner (2026-12-03): Owner's Defaults ticks the sliders at 1x.
             self.set_slider_values(sliders.clean_values(None))
+            # The owner (2026-12-09): "turn on the 4x upscaled graphics in owners defaults".
+            for variable in vars(self).get("picture_styles", {}).values():
+                variable.set(OWNERS_DEFAULTS_PICTURE_STYLE)
         self._save_settings()
         self.status_var.set(f"{PRESET_TITLES[preset]}: set in both games.")
 
