@@ -42,6 +42,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SETTINGS_PATH = ROOT / "patcher_local_settings.json"
 FISH_PICTURE_PATH = ROOT / "assets" / "fish.png"
 PLANT_PICTURE_PATH = ROOT / "assets" / "plant.png"
+WINDOW_ICON_PATHS = (ROOT / "assets" / "patcher_icon_64.png", ROOT / "assets" / "patcher_icon_32.png")
 # Settings files written before v1.0.15 record only which settings were
 # enabled, not which existed. These are the settings those versions had, so
 # anything added later falls back to its manifest default.
@@ -412,18 +413,13 @@ class App(tk.Tk):
         self.fish_emoji = self.fish_picture.subsample(8, 8)
         self.plant_emoji = self.plant_picture.subsample(8, 8)
 
-        # A native title bar accepts one square icon, so compose both supplied
-        # pictures into that icon without modifying either source PNG.
-        self.window_fish = self.fish_picture.subsample(12, 12)
-        self.window_plant = self.plant_picture.subsample(12, 12)
-        self.window_icon = tk.PhotoImage(master=self, width=32, height=32)
-        self.window_icon.tk.call(
-            str(self.window_icon), "copy", str(self.window_plant), "-to", 1, 9
-        )
-        self.window_icon.tk.call(
-            str(self.window_icon), "copy", str(self.window_fish), "-to", 16, 9
-        )
-        self.iconphoto(True, self.window_icon)
+        # The owner (2026-12-09): "putting the game icons as the patcher icon" -- "put the fish
+        # tycoon icon on one side and the plant tycoon one on the other side". The games' own
+        # exe icons (their 256-colour 32 and 16 px pictures): Fish Tycoon's on the left, Plant
+        # Tycoon's on the right, in a 64 and a 32 px window icon.
+        self.window_icon = tk.PhotoImage(master=self, file=str(WINDOW_ICON_PATHS[0]))
+        self.window_icon_small = tk.PhotoImage(master=self, file=str(WINDOW_ICON_PATHS[1]))
+        self.iconphoto(True, self.window_icon, self.window_icon_small)
 
     def _creator_line(
         self, parent: tk.Widget, *, small: bool = False

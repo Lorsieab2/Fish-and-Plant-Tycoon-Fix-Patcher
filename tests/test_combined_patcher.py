@@ -254,9 +254,20 @@ class CombinedPatcherTests(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertNotIn('text="🐟🪴"', source)
-        self.assertIn("self.iconphoto(True, self.window_icon)", source)
+        self.assertIn("self.iconphoto(True, self.window_icon, self.window_icon_small)", source)
         self.assertIn("image=self.plant_heading", source)
         self.assertIn("image=self.fish_heading", source)
+
+    def test_window_icon_is_the_two_game_icons_side_by_side(self) -> None:
+        # The owner: "put the fish tycoon icon on one side and the plant tycoon one on the other side".
+        from PIL import Image
+        for path, size in zip(gui.WINDOW_ICON_PATHS, (64, 32)):
+            icon = Image.open(path).convert("RGBA")
+            self.assertEqual(icon.size, (size, size))
+            left = icon.crop((0, 0, size // 2, size)).getbbox()
+            right = icon.crop((size // 2, 0, size, size)).getbbox()
+            self.assertIsNotNone(left, path)
+            self.assertIsNotNone(right, path)
 
 
 class FinderAndRefusalTests(unittest.TestCase):
