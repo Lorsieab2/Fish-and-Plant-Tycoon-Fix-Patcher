@@ -625,7 +625,8 @@ def apply_manifest(args: argparse.Namespace) -> int:
         # Sharp Full Screen Picture (AI 4K Filter): black bars or stretch (its Settings window)
         report["companion_files"] += fish_patcher.install_sharp_picture_ini(
             manifest, enabled, staging, getattr(args, "sharp_picture_fit", None),
-            getattr(args, "sharp_picture_style", None), getattr(args, "sharp_picture_strength", None))
+            getattr(args, "sharp_picture_style", None), getattr(args, "sharp_picture_strength", None),
+            getattr(args, "sharp_picture_compressed", None))
         report["companion_files"] += fish_patcher.install_upscaled_art(
             manifest, enabled, staging, getattr(args, "sharp_picture_style", None), game_dir, "plant")
         report["companion_files"] += fish_patcher.install_dead_colour_ini(manifest, enabled, staging)

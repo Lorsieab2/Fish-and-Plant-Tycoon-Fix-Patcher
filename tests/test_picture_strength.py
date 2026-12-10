@@ -40,7 +40,10 @@ class TheIni(unittest.TestCase):
         # the old two-argument call still works and writes the default
         self.assertEqual(styles.ini_text("ai-4k", False),
                          b"; Written by the patcher for Sharp Full Screen Picture (the Picture tab).\r\n"
-                         b"[Sharp Picture]\r\nStyle=ai-4k\r\nStretch=0\r\nStrength=50\r\n")
+                         b"[Sharp Picture]\r\nStyle=ai-4k\r\nStretch=0\r\nStrength=50\r\nHDCompressed=0\r\n")
+        # Compressed art (for weak computers; kit v8): HDCompressed=1 only when ticked
+        self.assertIn(b"\r\nHDCompressed=1\r\n", styles.ini_text("upscaled-art", False, 50, True))
+        self.assertIn(b"\r\nHDCompressed=0\r\n", styles.ini_text("upscaled-art", False, 50, 1))
         self.assertIn(b"\r\nStrength=100\r\n", styles.ini_text("ai-4k", True, 100))
         self.assertIn(b"\r\nStrength=0\r\n", styles.ini_text("pixel-sharp", False, 0))
         self.assertIn(b"\r\nStrength=50\r\n", styles.ini_text("ai-4k", False, 101))

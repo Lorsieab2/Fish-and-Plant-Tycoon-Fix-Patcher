@@ -88,8 +88,10 @@ PRESET_TITLES = {key: text for text, key in PRESET_BUTTONS}
 # ticks Sharp Full Screen Picture with each game's Picture style set to Upscaled Art (it replaces
 # 2026-12-08's "turn off the 4k filter for all games"; Default Patches still leaves it off).
 # The owner (2026-12-09), for Fish/Plant: "Yes, AI 4K at 50%" -- the style is now the AI 4K Filter, at Strength 50.
+# The owner (2026-12-10, for all chats): Owner's Defaults is HD Upscaled Art, lossless (Compressed art off), with
+# the AI 4K Filter at 50 as its fallback; Default Patches leaves Sharp Full Screen Picture off.
 OWNERS_DEFAULTS_OFF = frozenset({"everything_free", "unicode_system_font", "red_dead"})
-OWNERS_DEFAULTS_PICTURE_STYLE = picture_styles.AI_4K
+OWNERS_DEFAULTS_PICTURE_STYLE = picture_styles.UPSCALED_ART
 OWNERS_DEFAULTS_PICTURE_STRENGTH = 50
 # The owner (2026-11-01): "anything that sets prices to 0 is DEFAULT OFF".
 # Every setting that makes a price $0; tests pin them off by default and out
@@ -204,6 +206,15 @@ def chosen_sharp_picture_strength(app, game_id: str) -> int:
     except (tk.TclError, ValueError, TypeError):
         value = None
     return picture_styles.strength_or_default(value)
+
+
+def chosen_sharp_picture_compressed(app, game_id: str) -> bool:
+    """The Picture tab's "Compressed art (for weak computers)" for a game (Upscaled Art; off when unset)."""
+    variable = vars(app).get("picture_compressed", {}).get(game_id)
+    try:
+        return bool(variable.get()) if variable is not None else False
+    except (tk.TclError, ValueError, TypeError):
+        return False
 
 
 def chosen_sharp_picture_fit(app) -> str:
@@ -356,6 +367,7 @@ class App(tk.Tk):
         self.sharp_picture_fit = tk.StringVar(master=self, value="bars")   # its Settings window: bars or stretch
         self.picture_styles = {gid: tk.StringVar(master=self, value=PICTURE_STYLES[0][0]) for gid in GAMES}
         self.picture_strengths = {gid: tk.IntVar(master=self, value=picture_styles.STRENGTH_DEFAULT) for gid in GAMES}
+        self.picture_compressed = {gid: tk.BooleanVar(master=self, value=False) for gid in GAMES}
         self.path_vars = {
             game_id: {
                 "vanilla": tk.StringVar(master=self),
@@ -699,6 +711,8 @@ class App(tk.Tk):
             for gid, variable in vars(self).get("picture_strengths", {}).items():
                 variable.set(OWNERS_DEFAULTS_PICTURE_STRENGTH)
                 self._picture_strength_state(gid)
+            for variable in vars(self).get("picture_compressed", {}).values():
+                variable.set(False)   # Compressed art: off in both (the owner, 2026-12-10)
             for pane in vars(self).get("picture_previews", {}).values():
                 pane.changed()
         self._save_settings()
@@ -1116,6 +1130,9 @@ class App(tk.Tk):
                                      command=lambda _v, g=gid: self._picture_changed(g))
                     scale.pack(anchor="w")
                     self.picture_strength_scales[gid] = scale
+                if value == picture_styles.UPSCALED_ART:
+                    ttk.Checkbutton(box, text=picture_styles.COMPRESSED_LABEL, variable=self.picture_compressed[gid],
+                                    command=lambda g=gid: self._picture_changed(g)).pack(anchor="w", padx=(24, 0))
             if gid == "plant":
                 ttk.Separator(box).pack(fill="x", pady=4)
                 for value, label in (("bars", SHARP_PICTURE_BARS_LABEL), ("stretch", SHARP_PICTURE_STRETCH_LABEL)):
@@ -1347,6 +1364,7 @@ class App(tk.Tk):
                 "sharp_picture_fit": chosen_sharp_picture_fit(self),
                 "sharp_picture_style": chosen_sharp_picture_style(self, game_id),
                 "sharp_picture_strength": chosen_sharp_picture_strength(self, game_id),
+                "sharp_picture_compressed": chosen_sharp_picture_compressed(self, game_id),
                 "sliders": {s.setting_id: self.slider_number(s.setting_id) for s in sliders.game_sliders(game_id)},
             }
         return configs
@@ -1526,6 +1544,10 @@ class App(tk.Tk):
             for gid, variable in self.picture_strengths.items():
                 variable.set(picture_styles.strength_or_default(saved.get(gid)))
                 self._picture_strength_state(gid)
+        if "picture_compressed" in vars(self):
+            saved = data.get("picture_compressed") if isinstance(data.get("picture_compressed"), dict) else {}
+            for gid, variable in self.picture_compressed.items():
+                variable.set(saved.get(gid) is True)
         for pane in vars(self).get("picture_previews", {}).values():
             pane.changed()
         if "slider_values" in vars(self):
@@ -1694,6 +1716,7 @@ class App(tk.Tk):
             "sharp_picture_fit": chosen_sharp_picture_fit(self),
             "picture_styles": {gid: chosen_sharp_picture_style(self, gid) for gid in GAMES},
             "picture_strengths": {gid: chosen_sharp_picture_strength(self, gid) for gid in GAMES},
+            "picture_compressed": {gid: chosen_sharp_picture_compressed(self, gid) for gid in GAMES},
             "difficulty_sliders": sliders.clean_values(vars(self).get("slider_values")),
         }
         try:

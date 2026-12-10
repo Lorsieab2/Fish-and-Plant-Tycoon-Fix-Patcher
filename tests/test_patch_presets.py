@@ -116,7 +116,7 @@ class PresetSetTests(unittest.TestCase):
             self.assertIn("sharp_picture", gui.preset_selection("select_all", game), game)
         # Fish Tycoon's needs Maximizable window, which comes with it.
         self.assertIn("maximizable_window", gui.preset_selection("owners_defaults", "fish"))
-        self.assertEqual(gui.OWNERS_DEFAULTS_PICTURE_STYLE, "ai-4k")
+        # The owner (2026-12-10, all chats): HD Upscaled Art, lossless, the AI 4K Filter at 50 its fallback.
         self.assertEqual(gui.OWNERS_DEFAULTS_PICTURE_STRENGTH, 50)
 
     def test_owners_defaults_sets_the_ai_4k_filter_at_50(self) -> None:
@@ -139,7 +139,7 @@ class PresetSetTests(unittest.TestCase):
         app._picture_strength_state = lambda game: None
         app.status_var = Var("")
         gui.App._apply_preset(app, "owners_defaults")
-        self.assertEqual({g: gui.chosen_sharp_picture_style(app, g) for g in EVERY}, {g: "ai-4k" for g in EVERY})
+        self.assertEqual({g: gui.chosen_sharp_picture_style(app, g) for g in EVERY}, {g: "upscaled-art" for g in EVERY})
         self.assertEqual({g: gui.chosen_sharp_picture_strength(app, g) for g in EVERY}, {g: 50 for g in EVERY})
         # Default Patches leaves the style alone (the row stays off) and puts the Strength at its default, 50
         app.picture_styles = {game: Var("pixel-sharp") for game in EVERY}
