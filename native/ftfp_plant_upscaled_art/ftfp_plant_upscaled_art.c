@@ -7,9 +7,10 @@
    SDL_RenderClear, SDL_RenderCopy and SDL_RenderPresent (the frame routine 0x404050).  It is Fish Tycoon's engine:
    one picture loader, 0x40A4D0 (thiscall: the image object, the picture's name; ret 4; the ARGB8888 surface at the
    object's +0), and two blitters, 0x4045A0 (SDL_UpperBlit as it is) and 0x404610 (thiscall: surface, x, y, the
-   source's x1, y1, x2, y2, alpha, scale, centred; ret 0x28: SDL_UpperBlit at scale 1 and alpha 1, else its own
+   source's x1, y1, x2, y2, alpha, scale, centered; ret 0x28: SDL_UpperBlit at scale 1 and alpha 1, else its own
    scaled and faded drawing).  Anything else (fills, the game's pixel writes) is caught by the screen's check
-   (../common/upscaled_art.h, NEVER WRONG).
+   (../common/upscaled_art.h, NEVER WRONG).  The draws are noted as they happen and drawn on the GPU when the frame
+   is shown (../common/upscaled_art.h, AS FAST AS THE GAME).
 
    THE HOOKS.  Two entries, one call and seven import slots, all checked and written, or none (../ftfp_ds_fish/
    install_sites.h):
@@ -79,7 +80,7 @@ typedef void(__cdecl *get_version_fn)(sdl_version *);
 typedef void *(__fastcall *loader_fn)(void *self, void *edx, const char *name);
 typedef void *(__fastcall *recolor_fn)(void *font, void *edx, unsigned int color);
 typedef void(__fastcall *ex_fn)(void *self, void *edx, void *src, int x, int y, int sx1, int sy1, int sx2, int sy2,
-                                float alpha, float scale, int centred);
+                                float alpha, float scale, int centered);
 typedef int(__cdecl *blit_fn)(void *src, int *sr, void *dst, int *dr);
 typedef void(__cdecl *free_fn)(void *surface);
 typedef void *(__cdecl *create_window_fn)(const char *, int, int, int, int, unsigned int);
@@ -156,7 +157,7 @@ static void *__fastcall recolor(void *font, void *edx, unsigned int color) {
 }
 
 static void __fastcall blit_ex(void *self, void *edx, void *src, int x, int y, int sx1, int sy1, int sx2, int sy2,
-                               float alpha, float scale, int centred) {
+                               float alpha, float scale, int centered) {
     int mirror = 0, plain = 0, c[6], r[4];
     void *dst = NULL;
     if (ua_live && !ua_failed && src != NULL) {
@@ -171,9 +172,9 @@ static void __fastcall blit_ex(void *self, void *edx, void *src, int x, int y, i
                     sr[2] = sx2 - sx1;
                     sr[3] = sy2 - sy1;
                     mirror = ua_clip_blit(src, sr, dst, x, y, c);
-                    if (mirror) ua_before(c);
+                    if (mirror) ua_before(src, c);
                 } else {
-                    mirror = ua_ex_rect(x, y, sx2 - sx1, sy2 - sy1, scale, centred & 0xFF, r);
+                    mirror = ua_ex_rect(x, y, sx2 - sx1, sy2 - sy1, scale, centered & 0xFF, r);
                     if (mirror) ua_sync(r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2);
                 }
                 ua_fn.unlock(dst);
@@ -183,7 +184,7 @@ static void __fastcall blit_ex(void *self, void *edx, void *src, int x, int y, i
         }
     }
     ++in_ex;
-    ((ex_fn)(void *)ex_stock)(self, edx, src, x, y, sx1, sy1, sx2, sy2, alpha, scale, centred);
+    ((ex_fn)(void *)ex_stock)(self, edx, src, x, y, sx1, sy1, sx2, sy2, alpha, scale, centered);
     --in_ex;
     if (mirror && ua_fn.lock(src) == 0) {
         if (lock_screen(dst)) {
@@ -208,7 +209,7 @@ static int __cdecl hook_blit(void *src, int *sr, void *dst, int *dr) {
         __try {
             if (is_screen(dst) && lock_screen(dst)) {
                 mirror = ua_clip_blit(src, sr, dst, dr != NULL ? dr[0] : 0, dr != NULL ? dr[1] : 0, c);
-                if (mirror) ua_before(c);
+                if (mirror) ua_before(src, c);
                 ua_fn.unlock(dst);
             }
         } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -252,7 +253,7 @@ static void *__cdecl hook_create_window(const char *title, int x, int y, int w, 
     return window;
 }
 
-/* The window's client size when the shadow should be shown: not minimised, not 800x600. */
+/* The window's client size when the shadow should be shown: not minimized, not 800x600. */
 static int scaled(int *cw, int *ch) {
     RECT r;
     if (game_window == NULL || ua_failed || IsIconic(game_window)) return 0;
@@ -311,7 +312,6 @@ static int present(void *renderer) {
     ua_screen = (const unsigned char *)frame_pixels;
     ua_screen_pitch = frame_pitch;
     ok = ua_live ? 1 : ua_start();
-    if (ok) ua_sync(0, 0, UA_W, UA_H);
     if (ok && !sdl_rect((const unsigned char *)renderer, &x, &y, &w, &h)) ua_fit(cw, ch, 0, 1, &x, &y, &w, &h);
     return ok && ua_show(game_window, cw, ch, x, y, w, h, 1);
 }
@@ -345,7 +345,7 @@ static int inside(const char *name, const void *p) {
 }
 
 static int install(void) {
-    HMODULE sdl = GetModuleHandleA("SDL2.dll"), image = GetModuleHandleA("SDL2_image.dll");
+    HMODULE sdl = GetModuleHandleA("SDL2.dll");
     static unsigned char expect[IMPORTS_N][4];
     static void *const hooks[IMPORTS_N] = {(void *)hook_blit, (void *)hook_free, (void *)hook_create_window,
                                            (void *)hook_update_texture, (void *)hook_render_clear,
@@ -354,25 +354,19 @@ static int install(void) {
     get_version_fn get_version;
     sdl_version version;
     int i;
-    if (sdl == NULL || image == NULL) return 0;
+    if (sdl == NULL) return 0;
     get_version = (get_version_fn)GetProcAddress(sdl, "SDL_GetVersion");
     wm_info = (wm_info_fn)GetProcAddress(sdl, "SDL_GetWindowWMInfo");
     ua_fn.lock = (int(__cdecl *)(void *))GetProcAddress(sdl, "SDL_LockSurface");
     ua_fn.unlock = (void(__cdecl *)(void *))GetProcAddress(sdl, "SDL_UnlockSurface");
-    ua_fn.free_surface = (void(__cdecl *)(void *))GetProcAddress(sdl, "SDL_FreeSurface");
-    ua_fn.rw_from_mem = (void *(__cdecl *)(void *, int))GetProcAddress(sdl, "SDL_RWFromMem");
-    ua_fn.convert_format =
-        (void *(__cdecl *)(void *, unsigned int, unsigned int))GetProcAddress(sdl, "SDL_ConvertSurfaceFormat");
     ua_fn.get_blend = (int(__cdecl *)(void *, int *))GetProcAddress(sdl, "SDL_GetSurfaceBlendMode");
     ua_fn.get_color_key = (int(__cdecl *)(void *, unsigned int *))GetProcAddress(sdl, "SDL_GetColorKey");
     ua_fn.get_alpha_mod = (int(__cdecl *)(void *, unsigned char *))GetProcAddress(sdl, "SDL_GetSurfaceAlphaMod");
     ua_fn.get_color_mod = (int(__cdecl *)(void *, unsigned char *, unsigned char *, unsigned char *))GetProcAddress(
         sdl, "SDL_GetSurfaceColorMod");
-    ua_fn.img_load_rw = (void *(__cdecl *)(void *, int))GetProcAddress(image, "IMG_Load_RW");
     if (get_version == NULL || wm_info == NULL || ua_fn.lock == NULL || ua_fn.unlock == NULL ||
-        ua_fn.free_surface == NULL || ua_fn.rw_from_mem == NULL || ua_fn.convert_format == NULL ||
         ua_fn.get_blend == NULL || ua_fn.get_color_key == NULL || ua_fn.get_alpha_mod == NULL ||
-        ua_fn.get_color_mod == NULL || ua_fn.img_load_rw == NULL) {
+        ua_fn.get_color_mod == NULL) {
         return 0;
     }
     version.major = version.minor = version.patch = 0;

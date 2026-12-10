@@ -248,12 +248,22 @@ class TheGamesBlitter(unittest.TestCase):
 
 # ---------------------------------------------------------------- the harness (MSVC)
 
+# The shaders the DLLs include (scripts/build_ftfp_upscaled_art.ps1): entry, profile, header, file.
+SHADERS = (("vs_quad", "vs_3_0", "vs", "upscaled_art"), ("fit_rows", "ps_3_0", "rows", "upscaled_art"),
+           ("fit_columns", "ps_3_0", "columns", "upscaled_art"), ("vs_draw", "vs_3_0", "vs_draw", "upscaled_art"),
+           ("draw_blend", "ps_3_0", "draw_blend", "upscaled_art"), ("draw_copy", "ps_3_0", "draw_copy", "upscaled_art"),
+           ("center", "ps_3_0", "center", "upscaled_art"), ("decide", "ps_3_0", "decide", "upscaled_art"),
+           ("apply", "ps_3_0", "apply", "upscaled_art"), ("ed_step1", "ps_3_0", "ed_step1", "sharp_picture"),
+           ("ed_step2", "ps_3_0", "ed_step2", "sharp_picture"))
+
+
 def build_harness(work: Path) -> Path:
-    for entry, profile, header in (("vs_quad", "vs_3_0", "vs"), ("fit_rows", "ps_3_0", "rows"),
-                                   ("fit_columns", "ps_3_0", "columns")):
-        subprocess.run([str(FXC), "/nologo", "/T", profile, "/E", entry, "/O3", "/Vn", f"g_ua_{entry}",
-                        "/Fh", str(work / f"upscaled_art_{header}.h"), str(COMMON / "upscaled_art.hlsl")],
-                       check=True, capture_output=True)
+    for entry, profile, header, source_file in SHADERS:
+        result = subprocess.run([str(FXC), "/nologo", "/T", profile, "/E", entry, "/O3", "/Vn", f"g_ua_{entry}",
+                                 "/Fh", str(work / f"upscaled_art_{header}.h"), str(COMMON / f"{source_file}.hlsl")],
+                                capture_output=True, text=True)
+        if result.returncode != 0:
+            raise AssertionError(result.stdout + result.stderr)
     exe = work / "upscaled_art_harness.exe"
     um, ucrt = SDK / "Lib" / SDK_VERSION / "um" / "x86", SDK / "Lib" / SDK_VERSION / "ucrt" / "x86"
     args = [str(VS_TOOLS / "bin" / "Hostx64" / "x86" / "cl.exe"), "/nologo", "/O2", "/MT", "/W4", "/WX",

@@ -1,17 +1,21 @@
-/* Test harness for Upscaled Art (tests/test_upscaled_art.py builds and runs it; never shipped).  It compiles the
-   very code the DLLs compile (upscaled_art.h, SDL 1.2's surface layout) with stand-in surfaces.
+/* Test harness for Upscaled Art (tests/test_upscaled_art_dll.py builds and runs it; never shipped).  It compiles the
+   very code the DLLs compile (upscaled_art.h, SDL 1.2's surface layout) with stand-in surfaces, and draws with the
+   DLLs' Direct3D code into a hidden window.
 
    upscaled_art_harness check <orig.argb> <art.argb> <w> <h>
        The art check as a picture is loaded: prints "bad B of T accepted A".
 
-   upscaled_art_harness scenario <seed> <frames>
-       A made-up game drawing frames on an 800x600 screen: a background and sprites with art (the art is the
-       picture made 4x bigger with a little noise, so it is not the original), sprites without art, blits clipped
-       at the edges, scaled and faded draws (the games' blitter: nearest pixel, alpha (a * alpha + 127) >> 8),
-       fills and pixel writes the hooks never see, and pictures changed after they were loaded.  Each draw goes
-       through the hooks' calls exactly as the DLLs make them.  After every frame (the present's check) every
-       4x4 block of the shadow must be within the tolerance of its real pixel's neighbourhood.  Prints
-       "frames F off O art A of T ms M" (O must be 0; A: blocks still the art's own, not painted from a pixel).
+   upscaled_art_harness scenario <seed> <frames> [busy|fade|change]
+       A made-up game drawing frames on an 800x600 screen, shown in a 2560x1494 window: a background and sprites
+       with art (the art is the picture made 4x bigger with a little noise, so it is not the original), sprites
+       without art, blits clipped at the edges, scaled and faded draws (the games' blitter: nearest pixel, alpha
+       (a * alpha + 127) >> 8), fills and pixel writes the hooks never see, and pictures changed after they were
+       loaded; "fade" adds a whole-screen fade over it every frame, "change" a new background every frame (its art
+       not decoded yet).  Each draw goes through the hooks' calls exactly as the DLLs make them, and each frame is
+       shown as the DLLs show it.  After every frame the shadow is read back: every 4x4 block must be within the
+       tolerance of its real pixel's neighborhood.  Prints "frames F off O art A of T ms M gpu G" (O must be 0; A:
+       blocks not a single color; M: the CPU's time a frame, the game's drawing and the hooks and the frame shown; G:
+       until the GPU finished it too).
 
    upscaled_art_harness show <cw> <ch> <x> <y> <w> <h> <out.argb>
        A test pattern in the shadow shown with the DLLs' Direct3D code into a hidden window's back buffer (read
@@ -19,9 +23,12 @@
 #define UA_SDL2 0
 #define UA_HARNESS
 #include <wchar.h>
-static void *ua_decode(const wchar_t *path);
+static unsigned int *ua_decode(const wchar_t *path, int *w, int *h);
 #include "upscaled_art.h"
 #include <stdio.h>
+
+#define CW 2560
+#define CH 1494
 
 /* ------------------------------------------------------------------------- SDL 1.2 stand-ins */
 
@@ -67,64 +74,34 @@ static int __cdecl fake_lock(void *s) {
     return 0;
 }
 static void __cdecl fake_unlock(void *s) { --((fake_surface *)s)->locked; }
-static void __cdecl fake_free(void *s) {
-    if (s == NULL) return;
-    free(((fake_surface *)s)->pixels);
-    free(s);
-}
 
-/* The art "files": ua_decode is given the picture's name through a table instead of a PNG on disk. */
-#define MAX_ART 64
+/* The art "files": ua_decode (the worker thread) finds the picture's art in a table instead of a PNG on disk. */
+#define MAX_ART 256
 static struct {
     wchar_t path[1024];
-    fake_surface *art;
+    unsigned int *pixels;
+    int w, h;
 } art_files[MAX_ART];
-static int art_count;
-static const wchar_t *decode_path;
-static void *__cdecl fake_rw(void *data, int size) {
-    (void)data;
-    (void)size;
-    return (void *)1;
-}
-static void *__cdecl fake_img_load(void *rw, int freesrc) {
-    int i;
-    (void)rw;
-    (void)freesrc;
-    for (i = 0; i < art_count; ++i) {
-        if (wcscmp(art_files[i].path, decode_path) == 0) {
-            fake_surface *copy = make_surface(art_files[i].art->w, art_files[i].art->h, 1);
-            memcpy(copy->pixels, art_files[i].art->pixels, (size_t)copy->w * copy->h * 4);
+static volatile LONG art_count;
+
+static unsigned int *ua_decode(const wchar_t *path, int *w, int *h) {
+    LONG i, n = art_count;
+    for (i = 0; i < n; ++i) {
+        if (wcscmp(art_files[i].path, path) == 0) {
+            unsigned int *copy = (unsigned int *)malloc((size_t)art_files[i].w * art_files[i].h * 4);
+            if (copy == NULL) return NULL;
+            memcpy(copy, art_files[i].pixels, (size_t)art_files[i].w * art_files[i].h * 4);
+            *w = art_files[i].w;
+            *h = art_files[i].h;
             return copy;
         }
     }
     return NULL;
 }
-static void *__cdecl fake_convert(void *s, void *format, unsigned int flags) {
-    fake_surface *copy;
-    (void)format;
-    (void)flags;
-    copy = make_surface(((fake_surface *)s)->w, ((fake_surface *)s)->h, 1);
-    memcpy(copy->pixels, ((fake_surface *)s)->pixels, (size_t)copy->w * copy->h * 4);
-    return copy;
-}
-
-static void *ua_decode(const wchar_t *path) {
-    void *decoded, *argb;
-    decode_path = path;
-    decoded = fake_img_load(fake_rw(NULL, 0), 1);
-    if (decoded == NULL) return NULL;
-    argb = fake_convert(decoded, NULL, 0);
-    fake_free(decoded);
-    return argb;
-}
 
 static void setup(void) {
     ua_fn.lock = fake_lock;
     ua_fn.unlock = fake_unlock;
-    ua_fn.free_surface = fake_free;
-    ua_fn.rw_from_mem = fake_rw;
-    ua_fn.img_load_rw = fake_img_load;
-    ua_fn.convert = fake_convert;
     wcscpy_s(ua_dir, 1024, L"C:\\nowhere\\Upscaled Art\\");
 }
 
@@ -174,12 +151,13 @@ static unsigned int rnd(void) {
 static int rnd_in(int lo, int hi) { return lo + (int)(rnd() % (unsigned int)(hi - lo + 1)); }
 
 static fake_surface *screen;
+static HWND window;
 
 /* A picture "loaded" by the game: a surface with its pixels, noted by ua_loaded, and art for it. */
 static fake_surface *load_picture(int w, int h, int alpha, int with_art, int smooth) {
     static int n;
     char name[64];
-    fake_surface *s = make_surface(w, h, alpha), *art;
+    fake_surface *s = make_surface(w, h, alpha);
     unsigned int *p = (unsigned int *)s->pixels, base = rnd() | 0xFF000000u;
     int x, y, i, j;
     for (y = 0; y < h; ++y) {
@@ -202,7 +180,8 @@ static fake_surface *load_picture(int w, int h, int alpha, int with_art, int smo
     sprintf_s(name, sizeof name, "pic%d.png", n++);
     ua_loaded(s, name);
     if (with_art && art_count < MAX_ART) {
-        art = make_surface(w * 4, h * 4, 1);
+        LONG at = art_count;
+        unsigned int *art = (unsigned int *)malloc((size_t)w * h * 16 * 4);
         for (y = 0; y < h * 4; ++y) {
             for (x = 0; x < w * 4; ++x) {
                 unsigned int c = p[(size_t)(y / 4) * w + x / 4];
@@ -212,11 +191,14 @@ static fake_surface *load_picture(int w, int h, int alpha, int with_art, int smo
                     j = j < 0 ? 0 : (j > 255 ? 255 : j);
                     c = (c & ~(0xFFu << i)) | ((unsigned int)j << i);
                 }
-                ((unsigned int *)art->pixels)[(size_t)y * w * 4 + x] = c;
+                art[(size_t)y * w * 4 + x] = c;
             }
         }
-        ua_art_path(art_files[art_count].path, "", name);
-        art_files[art_count++].art = art;
+        ua_art_path(art_files[at].path, "", name);
+        art_files[at].pixels = art;
+        art_files[at].w = w * 4;
+        art_files[at].h = h * 4;
+        InterlockedIncrement(&art_count);
     }
     return s;
 }
@@ -230,13 +212,29 @@ static unsigned int blend1(unsigned int d, unsigned int s, unsigned int a) {
     return out | (d & 0xFF000000u);
 }
 
+/* The time spent in the DLLs' code (the hooks' calls and the frame shown), and in the GPU's phases. */
+static LARGE_INTEGER dll_t0, freq;
+static double dll_ms, show_ms, phase_ms[3];
+static void dll_in(void) { QueryPerformanceCounter(&dll_t0); }
+static void dll_out(void) {
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    dll_ms += 1000.0 * (double)(t.QuadPart - dll_t0.QuadPart) / (double)freq.QuadPart;
+}
+
+static void use_screen(void) {
+    ua_screen = (const unsigned char *)screen->pixels;
+    ua_screen_pitch = screen->pitch;
+}
+
 /* SDL 1.2's blit (the reference the "game" draws with), through the hooks as hook_blit does. */
 static void game_blit(fake_surface *src, int sx, int sy, int w, int h, int dx, int dy) {
     int sr[4] = {sx, sy, w, h}, c[6], mirror, i, j;
-    ua_screen = (const unsigned char *)screen->pixels;
-    ua_screen_pitch = screen->pitch;
+    use_screen();
+    dll_in();
     mirror = ua_clip_blit(src, sr, screen, dx, dy, c);
-    if (mirror) ua_before(c);
+    if (mirror) ua_before(src, c);
+    dll_out();
     if (!mirror) return;
     for (j = 0; j < c[3]; ++j) {
         for (i = 0; i < c[2]; ++i) {
@@ -245,18 +243,24 @@ static void game_blit(fake_surface *src, int sx, int sy, int w, int h, int dx, i
             *d = (src->flags & 0x10000u) ? blend1(*d, s, s >> 24) : (s | 0xFF000000u);
         }
     }
+    dll_in();
     ua_after_blit(src, c);
+    dll_out();
 }
 
 /* The games' scaled and faded blitter, nearest pixel (its own drawing), through the hooks as blit_ex does. */
 static void game_ex(fake_surface *src, int x, int y, int sx1, int sy1, int sx2, int sy2, float scale, float alpha,
-                    int centred) {
+                    int centered) {
     int r[4], i, j, sw = sx2 - sx1, sh = sy2 - sy1;
     unsigned int ga = (unsigned int)(alpha * 255.0f + 0.5f);
-    ua_screen = (const unsigned char *)screen->pixels;
-    ua_screen_pitch = screen->pitch;
-    if (!ua_ex_rect(x, y, sw, sh, scale, centred, r)) return;
+    use_screen();
+    dll_in();
+    if (!ua_ex_rect(x, y, sw, sh, scale, centered, r)) {
+        dll_out();
+        return;
+    }
     ua_sync(r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2);
+    dll_out();
     for (j = 0; j < r[3]; ++j) {
         for (i = 0; i < r[2]; ++i) {
             int X = r[0] + i, Y = r[1] + j;
@@ -268,83 +272,204 @@ static void game_ex(fake_surface *src, int x, int y, int sx1, int sy1, int sx2, 
                 blend1(((unsigned int *)screen->pixels)[(size_t)Y * UA_W + X], s, a);
         }
     }
+    dll_in();
     ua_after_ex(src, sx1, sy1, sw, sh, r, alpha);
+    dll_out();
 }
 
-static int run_scenario(unsigned int seed, int frames) {
-    fake_surface *background, *sprites[12], *plain[3];
+/* The frame shown as the DLLs show it. */
+static int show_frame(void) {
+    int x, y, w, h, ok;
+    use_screen();
+    dll_in();
+    ua_fit(CW, CH, 0, 1, &x, &y, &w, &h);
+    {
+        double before = dll_ms;
+        ok = ua_show(window, CW, CH, x, y, w, h, 1);
+        dll_out();
+        show_ms += dll_ms - before;
+    }
+    return ok;
+}
+
+/* Until the worker has done every picture handed to it. */
+static void wait_for_art(void) {
+    for (;;) {
+        int n;
+        if (ua_worker_state != 1) return;
+        EnterCriticalSection(&ua_jobs_lock);
+        n = ua_jobs;
+        LeaveCriticalSection(&ua_jobs_lock);
+        if (n == 0) return;
+        Sleep(2);
+    }
+}
+
+/* Until the GPU has done everything asked of it. */
+static void wait_for_gpu(void) {
+    static IDirect3DQuery9 *query;
+    if (query == NULL &&
+        FAILED(IDirect3DDevice9_CreateQuery((IDirect3DDevice9 *)ua_dev, D3DQUERYTYPE_EVENT, &query))) {
+        return;
+    }
+    IDirect3DQuery9_Issue(query, D3DISSUE_END);
+    while (IDirect3DQuery9_GetData(query, NULL, 0, D3DGETDATA_FLUSH) == S_FALSE) {
+    }
+}
+
+/* The shadow read back (3200x2400). */
+static const unsigned int *read_shadow(void) {
+    static IDirect3DSurface9 *copy;
+    static unsigned int *pixels;
+    D3DLOCKED_RECT locked;
+    int y;
+    if (pixels == NULL) pixels = (unsigned int *)malloc((size_t)UA_SW * UA_SH * 4);
+    if (copy == NULL && FAILED(IDirect3DDevice9_CreateOffscreenPlainSurface((IDirect3DDevice9 *)ua_dev, UA_SW, UA_SH,
+                                                                            D3DFMT_X8R8G8B8, D3DPOOL_SYSTEMMEM, &copy,
+                                                                            NULL))) {
+        return NULL;
+    }
+    if (pixels == NULL || FAILED(IDirect3DDevice9_GetRenderTargetData((IDirect3DDevice9 *)ua_dev, ua_S.surf, copy)) ||
+        FAILED(IDirect3DSurface9_LockRect(copy, &locked, NULL, D3DLOCK_READONLY))) {
+        return NULL;
+    }
+    for (y = 0; y < UA_SH; ++y) {
+        memcpy(pixels + (size_t)y * UA_SW, (const unsigned char *)locked.pBits + (size_t)y * locked.Pitch, UA_SW * 4);
+    }
+    IDirect3DSurface9_UnlockRect(copy);
+    return pixels;
+}
+
+/* Does the block of screen pixel (x, y) fit it: its average within UA_TOL of the pixel's 3x3 neighborhood, channel
+   by channel (the shadow and the screen are opaque)? */
+static int block_fits(const unsigned int *shadow, int x, int y) {
+    const unsigned int *block = shadow + (size_t)y * UA_K * UA_SW + (size_t)x * UA_K;
+    const unsigned int *px = (const unsigned int *)screen->pixels;
+    int sum[3] = {0, 0, 0}, lo[3] = {255, 255, 255}, hi[3] = {0, 0, 0}, i, j, k;
+    for (j = 0; j < UA_K; ++j, block += UA_SW) {
+        for (i = 0; i < UA_K; ++i) {
+            sum[0] += (int)((block[i] >> 16) & 0xFFu);
+            sum[1] += (int)((block[i] >> 8) & 0xFFu);
+            sum[2] += (int)(block[i] & 0xFFu);
+        }
+    }
+    for (j = y - 1; j <= y + 1; ++j) {
+        if (j < 0 || j >= UA_H) continue;
+        for (i = x - 1; i <= x + 1; ++i) {
+            unsigned int p;
+            if (i < 0 || i >= UA_W) continue;
+            p = px[(size_t)j * UA_W + i];
+            for (k = 0; k < 3; ++k) {
+                int c = (int)((p >> (16 - 8 * k)) & 0xFFu);
+                if (c < lo[k]) lo[k] = c;
+                if (c > hi[k]) hi[k] = c;
+            }
+        }
+    }
+    for (k = 0; k < 3; ++k) {
+        int avg = (sum[k] + UA_K * UA_K / 2) / (UA_K * UA_K);
+        if (avg < lo[k] - UA_TOL || avg > hi[k] + UA_TOL) return 0;
+    }
+    return 1;
+}
+
+/* One frame of the made-up game. */
+static void game_frame(fake_surface *background, fake_surface *cover, fake_surface **sprites, fake_surface **plain,
+                       int f, int frames, int kind) {
+    int k, x, y;
+    if (kind == 2) background = load_picture(UA_W, UA_H, 0, 1, 1);   /* a new screen, its art not ready yet */
+    game_blit(background, 0, 0, UA_W, UA_H, 0, 0);
+    for (k = 0; k < (kind == 3 ? 8 : 40); ++k) {
+        int which = kind == 3 ? 0 : rnd_in(0, 9);
+        fake_surface *s = which < 7 ? sprites[rnd_in(0, 11)] : plain[rnd_in(0, 2)];
+        int sx = rnd_in(0, s->w - 1), sy = rnd_in(0, s->h - 1), w = rnd_in(1, s->w - sx), h = rnd_in(1, s->h - sy);
+        if (rnd_in(0, 2) == 0) {
+            sx = sy = 0;
+            w = s->w;
+            h = s->h;
+        }
+        if (rnd_in(0, 2) == 0) {
+            game_blit(s, sx, sy, w, h, rnd_in(-60, UA_W), rnd_in(-60, UA_H));
+        } else {
+            float scale = rnd_in(0, 3) == 0 ? 1.0f : 0.4f + (float)rnd_in(0, 160) / 100.0f;
+            float alpha = rnd_in(0, 2) == 0 ? 1.0f : (float)rnd_in(5, 100) / 100.0f;
+            game_ex(s, rnd_in(-60, UA_W), rnd_in(-60, UA_H), sx, sy, sx + w, sy + h, scale, alpha, rnd_in(0, 1));
+        }
+    }
+    if (kind != 3) {   /* drawing the hooks never see: a fill, some "text" pixels */
+        int fx = rnd_in(0, UA_W - 50), fy = rnd_in(0, UA_H - 30), fw = rnd_in(1, 50), fh = rnd_in(1, 30);
+        unsigned int color = rnd() | 0xFF000000u;
+        for (y = fy; y < fy + fh; ++y) {
+            for (x = fx; x < fx + fw; ++x) ((unsigned int *)screen->pixels)[(size_t)y * UA_W + x] = color;
+        }
+        for (k = 0; k < 300; ++k) {
+            ((unsigned int *)screen->pixels)[(size_t)rnd_in(0, UA_H - 1) * UA_W + rnd_in(0, UA_W - 1)] =
+                rnd() | 0xFF000000u;
+        }
+    }
+    if (kind == 1) {   /* a whole-screen fade */
+        game_ex(cover, 0, 0, 0, 0, UA_W, UA_H, 1.0f, 0.05f + 0.9f * (float)f / (float)(frames > 1 ? frames - 1 : 1),
+                0);
+    }
+    if (f % 2 == 1) {   /* a picture changed by the game after it was loaded */
+        fake_surface *s = sprites[rnd_in(0, 9)];
+        for (k = 0; k < 20; ++k) {
+            ((unsigned int *)s->pixels)[(size_t)rnd_in(0, s->h - 1) * s->w + rnd_in(0, s->w - 1)] =
+                rnd() | 0xFF000000u;
+        }
+    }
+}
+
+static int run_scenario(unsigned int seed, int frames, int kind) {
+    fake_surface *background, *cover, *sprites[12], *plain[3];
     int f, k, off = 0, art_blocks = 0, total = 0, x, y;
-    LARGE_INTEGER t0, t1, freq;
-    double ms = 0;
+    LARGE_INTEGER t0, t1, t2;
+    double ms = 0, gpu_ms = 0;
     rng_state = seed;
+    window = CreateWindowExW(0, L"STATIC", L"upscaled art harness", WS_POPUP, 0, 0, CW, CH, NULL, NULL, NULL, NULL);
+    if (window == NULL) return 2;
     screen = make_surface(UA_W, UA_H, 0);
     background = load_picture(UA_W, UA_H, 0, 1, 1);
+    cover = load_picture(UA_W, UA_H, 0, 1, 1);
     for (k = 0; k < 12; ++k) sprites[k] = load_picture(rnd_in(8, 140), rnd_in(8, 110), 1, k < 10, 1);
     for (k = 0; k < 3; ++k) plain[k] = load_picture(rnd_in(4, 60), rnd_in(4, 40), k == 0, 0, 0);
-    ua_screen = (const unsigned char *)screen->pixels;
-    ua_screen_pitch = screen->pitch;
-    if (!ua_start()) return 2;
-    QueryPerformanceFrequency(&freq);
+    use_screen();
+    if (!ua_start() || !show_frame()) {
+        printf("no Direct3D 9Ex device\n");
+        return 3;
+    }
+    /* a first frame: each picture handed to the worker; its art ready for the frames measured */
+    game_frame(background, cover, sprites, plain, 0, frames, kind == 2 ? 0 : kind);
+    if (kind == 1) game_ex(cover, 0, 0, 0, 0, UA_W, UA_H, 1.0f, 0.5f, 0);
+    if (!show_frame()) return 4;
+    wait_for_art();
+    dll_ms = show_ms = 0;
     for (f = 0; f < frames; ++f) {
+        const unsigned int *shadow;
+        wait_for_gpu();
         QueryPerformanceCounter(&t0);
-        game_blit(background, 0, 0, UA_W, UA_H, 0, 0);
-        for (k = 0; k < 40; ++k) {
-            int kind = rnd_in(0, 9);
-            fake_surface *s = kind < 7 ? sprites[rnd_in(0, 11)] : plain[rnd_in(0, 2)];
-            int sx = rnd_in(0, s->w - 1), sy = rnd_in(0, s->h - 1), w = rnd_in(1, s->w - sx), h = rnd_in(1, s->h - sy);
-            if (rnd_in(0, 2) == 0) {
-                sx = sy = 0;
-                w = s->w;
-                h = s->h;
-            }
-            if (rnd_in(0, 2) == 0) {
-                game_blit(s, sx, sy, w, h, rnd_in(-60, UA_W), rnd_in(-60, UA_H));
-            } else {
-                float scale = rnd_in(0, 3) == 0 ? 1.0f : 0.4f + (float)rnd_in(0, 160) / 100.0f;
-                float alpha = rnd_in(0, 2) == 0 ? 1.0f : (float)rnd_in(5, 100) / 100.0f;
-                game_ex(s, rnd_in(-60, UA_W), rnd_in(-60, UA_H), sx, sy, sx + w, sy + h, scale, alpha, rnd_in(0, 1));
-            }
+        game_frame(background, cover, sprites, plain, f, frames, kind);
+        if (!show_frame()) {
+            printf("the frame failed\n");
+            return 4;
         }
-        /* drawing the hooks never see: a fill, some "text" pixels */
-        {
-            int fx = rnd_in(0, UA_W - 50), fy = rnd_in(0, UA_H - 30), fw = rnd_in(1, 50), fh = rnd_in(1, 30);
-            unsigned int colour = rnd() | 0xFF000000u;
-            for (y = fy; y < fy + fh; ++y) {
-                for (x = fx; x < fx + fw; ++x) ((unsigned int *)screen->pixels)[(size_t)y * UA_W + x] = colour;
-            }
-            for (k = 0; k < 300; ++k) {
-                ((unsigned int *)screen->pixels)[(size_t)rnd_in(0, UA_H - 1) * UA_W + rnd_in(0, UA_W - 1)] =
-                    rnd() | 0xFF000000u;
-            }
-        }
-        /* a picture changed by the game after it was loaded */
-        if (f % 2 == 1) {
-            fake_surface *s = sprites[rnd_in(0, 9)];
-            for (k = 0; k < 20; ++k) {
-                ((unsigned int *)s->pixels)[(size_t)rnd_in(0, s->h - 1) * s->w + rnd_in(0, s->w - 1)] =
-                    rnd() | 0xFF000000u;
-            }
-        }
-        /* the present */
-        ua_screen = (const unsigned char *)screen->pixels;
-        ua_screen_pitch = screen->pitch;
-        ua_sync(0, 0, UA_W, UA_H);
         QueryPerformanceCounter(&t1);
+        wait_for_gpu();
+        QueryPerformanceCounter(&t2);
         ms += 1000.0 * (double)(t1.QuadPart - t0.QuadPart) / (double)freq.QuadPart;
-        /* every block within the tolerance of its pixel's neighbourhood */
+        gpu_ms += 1000.0 * (double)(t2.QuadPart - t0.QuadPart) / (double)freq.QuadPart;
+        /* every block within the tolerance of its pixel's neighborhood */
+        shadow = read_shadow();
+        if (shadow == NULL) {
+            printf("no read back\n");
+            return 4;
+        }
         for (y = 0; y < UA_H; ++y) {
             for (x = 0; x < UA_W; ++x) {
-                const unsigned int *block = ua_shadow + (size_t)y * 4 * UA_SW + (size_t)x * 4;
+                const unsigned int *block = shadow + (size_t)y * 4 * UA_SW + (size_t)x * 4;
                 unsigned int first = block[0];
                 int i, j, uniform = 1;
-                if (!ua_fits(x, y)) {
-                    if (getenv("UA_DEBUG") != NULL) {
-                        printf("off at %d %d frame %d pixel %08x ref %08x block %08x %08x %08x %08x\n", x, y, f,
-                               ((unsigned int *)screen->pixels)[(size_t)y * UA_W + x], ua_ref[(size_t)y * UA_W + x], block[0], block[1],
-                               block[UA_SW], block[UA_SW + 3]);
-                    }
-                    ++off;
-                }
+                off += !block_fits(shadow, x, y);
                 for (j = 0; j < 4; ++j) {
                     for (i = 0; i < 4; ++i) uniform &= block[(size_t)j * UA_SW + i] == first;
                 }
@@ -353,7 +478,108 @@ static int run_scenario(unsigned int seed, int frames) {
             }
         }
     }
-    printf("frames %d off %d art %d of %d ms %.1f\n", frames, off, art_blocks, total, ms / frames);
+    printf("frames %d off %d art %d of %d ms %.2f gpu %.2f dll %.2f show %.2f\n", frames, off, art_blocks, total,
+           ms / frames, gpu_ms / frames, dll_ms / frames, show_ms / frames);
+    {   /* the GPU's phases, one frame at a time: the frame's passes, the fit, the present */
+        int x0, y0, w0, h0;
+        LARGE_INTEGER a, b;
+        ua_fit(CW, CH, 0, 1, &x0, &y0, &w0, &h0);
+        for (f = 0; f < 10; ++f) {
+            game_frame(background, cover, sprites, plain, f, frames, kind == 2 ? 0 : kind);
+            use_screen();
+            wait_for_gpu();
+            QueryPerformanceCounter(&a);
+            if (getenv("UA_PASSES") != NULL) {   /* (each pass timed on its own) */
+                static RECT r[UA_CX * UA_CY];
+                static double pass[6];
+                LARGE_INTEGER p0, p1;
+                int n, t, i;
+                IDirect3DDevice9 *dev = (IDirect3DDevice9 *)ua_dev;
+                QueryPerformanceCounter(&p0);
+                ua_collect();
+                ua_scan();
+                QueryPerformanceCounter(&p1);
+                pass[5] += 1000.0 * (double)(p1.QuadPart - p0.QuadPart) / (double)freq.QuadPart;
+                for (t = 0; t < UA_TX * UA_TY; ++t) {
+                    ua_t_up[t] |= ua_t_redo[t] | ua_t_redone[t];
+                    ua_t_dirty[t] |= ua_t_up[t] | ua_t_redo[t];
+                }
+#define PASS(k, code) QueryPerformanceCounter(&p0); code; if (getenv("UA_CPU") == NULL) wait_for_gpu(); QueryPerformanceCounter(&p1); \
+    pass[k] += 1000.0 * (double)(p1.QuadPart - p0.QuadPart) / (double)freq.QuadPart;
+                PASS(0, ua_upload_screen())
+                IDirect3DDevice9_BeginScene(dev);
+                ua_states();
+                PASS(1, if (ua_ndraws > 0) ua_replay())
+                n = ua_rects(ua_c_smooth, UA_CX, UA_CY, UA_CS, 0, r);
+                PASS(2, if (n > 0) ua_smooth_screen(r, n))
+                n = ua_rects(ua_t_dirty, UA_TX, UA_TY, UA_TS, 1, r);
+                PASS(3, if (n > 0) ua_check_blocks(r, n))
+                IDirect3DDevice9_EndScene(dev);
+                PASS(4, for (i = 0; i < n; ++i) { RECT s; s.left = r[i].left * 4; s.top = r[i].top * 4;
+                    s.right = r[i].right * 4; s.bottom = r[i].bottom * 4;
+                    IDirect3DDevice9_StretchRect(dev, ua_S2.surf, &s, ua_S.surf, &s, D3DTEXF_NONE); })
+                ua_drop_draws();
+                memset(ua_t_redo, 0, sizeof ua_t_redo);
+                memset(ua_t_up, 0, sizeof ua_t_up);
+                memset(ua_c_smooth, 0, sizeof ua_c_smooth);
+                memset(ua_t_dirty, 0, sizeof ua_t_dirty);
+                if (f == 9) printf("passes scan %.2f upload %.2f draws %.2f smooth %.2f check %.2f copy %.2f\n", pass[5] / 10, pass[0] / 10,
+                                   pass[1] / 10, pass[2] / 10, pass[3] / 10, pass[4] / 10);
+            } else {
+                ua_frame();
+            }
+            if (getenv("UA_CPU") == NULL) wait_for_gpu();
+            QueryPerformanceCounter(&b);
+            phase_ms[0] += 1000.0 * (double)(b.QuadPart - a.QuadPart) / (double)freq.QuadPart;
+            a = b;
+            ua_render(x0, y0, w0, h0);
+            if (getenv("UA_CPU") == NULL) wait_for_gpu();
+            QueryPerformanceCounter(&b);
+            phase_ms[1] += 1000.0 * (double)(b.QuadPart - a.QuadPart) / (double)freq.QuadPart;
+            a = b;
+            IDirect3DDevice9Ex_PresentEx(ua_dev, NULL, NULL, NULL, NULL, 0);
+            if (getenv("UA_CPU") == NULL) wait_for_gpu();
+            QueryPerformanceCounter(&b);
+            phase_ms[2] += 1000.0 * (double)(b.QuadPart - a.QuadPart) / (double)freq.QuadPart;
+        }
+        printf("phases frame %.2f fit %.2f present %.2f\n", phase_ms[0] / 10, phase_ms[1] / 10, phase_ms[2] / 10);
+    }
+    {
+        IDirect3DSurface9 *copy = NULL;
+        D3DLOCKED_RECT locked;
+        unsigned int *a = (unsigned int *)malloc((size_t)CW * CH * 4);
+        int x0, y0, w0, h0, pass, worst = 0, c;
+        ua_fit(CW, CH, 0, 1, &x0, &y0, &w0, &h0);
+        IDirect3DDevice9_CreateOffscreenPlainSurface((IDirect3DDevice9 *)ua_dev, CW, CH, D3DFMT_X8R8G8B8,
+                                                     D3DPOOL_SYSTEMMEM, &copy, NULL);
+        for (pass = 0; pass < 2 && copy != NULL && a != NULL; ++pass) {
+            if (pass == 1) {
+                ua_fit_whole = 1;
+                ua_render(x0, y0, w0, h0);
+            }
+            IDirect3DDevice9_GetRenderTargetData((IDirect3DDevice9 *)ua_dev, ua_W.surf, copy);
+            IDirect3DSurface9_LockRect(copy, &locked, NULL, D3DLOCK_READONLY);
+            for (y = 0; y < CH; ++y) {
+                const unsigned int *row = (const unsigned int *)((const unsigned char *)locked.pBits + (size_t)y * locked.Pitch);
+                for (x = 0; x < CW; ++x) {
+                    if (pass == 0) {
+                        a[(size_t)y * CW + x] = row[x];
+                    } else {
+                        for (c = 0; c < 24; c += 8) {
+                            int d = abs((int)((row[x] >> c) & 0xFF) - (int)((a[(size_t)y * CW + x] >> c) & 0xFF));
+                            if (d > worst) worst = d;
+                        }
+                    }
+                }
+            }
+            IDirect3DSurface9_UnlockRect(copy);
+        }
+        printf("fit %d\n", worst);
+        if (copy != NULL) IDirect3DSurface9_Release(copy);
+        free(a);
+    }
+    ua_free_device();
+    DestroyWindow(window);
     return 0;
 }
 
@@ -366,15 +592,15 @@ static double cr(double x) {
     return 0.0;
 }
 
-/* One axis of the CPU reference: in[n_in] -> out at window coordinate `at` (pixel centre), as the shader. */
+/* One axis of the CPU reference: in[n_in] -> out at window coordinate `at` (pixel center), as the shader. */
 static double axis(const double *in, int n_in, int stride, double at, const float c[4], const float k[4]) {
-    double local = at - c[0], centre, first, sum = 0, total = 0;
+    double local = at - c[0], center, first, sum = 0, total = 0;
     int i;
     if (local < 0.0 || local > c[1]) return -1.0;
-    centre = local * n_in / c[1] - 0.5;
-    first = floor(centre - k[1]) + 1.0;
+    center = local * n_in / c[1] - 0.5;
+    first = floor(center - k[1]) + 1.0;
     for (i = 0; i < (int)k[2]; ++i) {
-        double t = first + i, w = cr((t - centre) * k[0]);
+        double t = first + i, w = cr((t - center) * k[0]);
         int tc = (int)(t < 0 ? 0 : (t > n_in - 1 ? n_in - 1 : t));
         sum += w * in[(size_t)tc * stride];
         total += w;
@@ -384,29 +610,40 @@ static double axis(const double *in, int n_in, int stride, double at, const floa
 
 static int run_show(int cw, int ch, int px, int py, int pw, int ph, const char *out_path) {
     HWND hwnd;
-    IDirect3DSurface9 *back = NULL, *copy = NULL;
+    IDirect3DSurface9 *back = NULL, *copy = NULL, *up = NULL;
     D3DLOCKED_RECT locked;
     unsigned int *gpu = (unsigned int *)malloc((size_t)cw * ch * 4);
+    unsigned int *pattern = (unsigned int *)malloc((size_t)UA_SW * UA_SH * 4);
     double *plane = (double *)malloc((size_t)UA_SW * UA_SH * sizeof(double)), *rows;
     float cx[8], cy[8];
     int x, y, ch_i, worst = 0;
     long long over = 0;
     FILE *f = NULL;
-    ua_shadow = (unsigned int *)malloc((size_t)UA_SW * UA_SH * 4);
     rows = (double *)malloc((size_t)cw * UA_SH * sizeof(double));
-    if (gpu == NULL || plane == NULL || ua_shadow == NULL || rows == NULL) return 2;
+    if (gpu == NULL || plane == NULL || pattern == NULL || rows == NULL) return 2;
     for (y = 0; y < UA_SH; ++y) {
         for (x = 0; x < UA_SW; ++x) {
             unsigned int r = (unsigned int)((x / 37 + y / 53) % 2 ? 230 : 20);
             unsigned int g = (unsigned int)(x * 255 / UA_SW), b = (unsigned int)((x ^ y) & 0xFF);
             if ((x - UA_SW / 2) * (x - UA_SW / 2) + (y - UA_SH / 2) * (y - UA_SH / 2) < 400 * 400) r = g = b = (x % 4 == 0) ? 255 : 0;
-            ua_shadow[(size_t)y * UA_SW + x] = (r << 16) | (g << 8) | b;
+            pattern[(size_t)y * UA_SW + x] = (r << 16) | (g << 8) | b;
         }
     }
     hwnd = CreateWindowExW(0, L"STATIC", L"upscaled art harness", WS_POPUP, 0, 0, cw, ch, NULL, NULL, NULL, NULL);
     if (hwnd == NULL) return 2;
-    ua_dirty = 1;
-    if (!ua_ready(hwnd, cw, ch) || !ua_upload() || !ua_render(px, py, pw, ph)) {
+    if (!ua_ready(hwnd, cw, ch) ||
+        FAILED(IDirect3DDevice9_CreateOffscreenPlainSurface((IDirect3DDevice9 *)ua_dev, UA_SW, UA_SH, D3DFMT_X8R8G8B8,
+                                                            D3DPOOL_SYSTEMMEM, &up, NULL)) ||
+        FAILED(IDirect3DSurface9_LockRect(up, &locked, NULL, 0))) {
+        printf("no Direct3D 9Ex device\n");
+        return 3;
+    }
+    for (y = 0; y < UA_SH; ++y) {
+        memcpy((unsigned char *)locked.pBits + (size_t)y * locked.Pitch, pattern + (size_t)y * UA_SW, UA_SW * 4);
+    }
+    IDirect3DSurface9_UnlockRect(up);
+    if (FAILED(IDirect3DDevice9_UpdateSurface((IDirect3DDevice9 *)ua_dev, up, NULL, ua_S.surf, NULL)) ||
+        !ua_render(px, py, pw, ph)) {
         printf("no Direct3D 9Ex device\n");
         return 3;
     }
@@ -426,7 +663,7 @@ static int run_show(int cw, int ch, int px, int py, int pw, int ph, const char *
     ua_axis(cy, cy + 4, py, ph, UA_SH);
     for (ch_i = 0; ch_i < 24; ch_i += 8) {
         for (y = 0; y < UA_SH; ++y) {
-            for (x = 0; x < UA_SW; ++x) plane[(size_t)y * UA_SW + x] = ((ua_shadow[(size_t)y * UA_SW + x] >> ch_i) & 0xFF) / 255.0;
+            for (x = 0; x < UA_SW; ++x) plane[(size_t)y * UA_SW + x] = ((pattern[(size_t)y * UA_SW + x] >> ch_i) & 0xFF) / 255.0;
         }
         for (y = 0; y < UA_SH; ++y) {
             for (x = 0; x < cw; ++x) {
@@ -449,6 +686,7 @@ static int run_show(int cw, int ch, int px, int py, int pw, int ph, const char *
         fclose(f);
     }
     printf("worst %d over %lld of %lld\n", worst, over, (long long)cw * ch * 3);
+    IDirect3DSurface9_Release(up);
     IDirect3DSurface9_Release(copy);
     IDirect3DSurface9_Release(back);
     ua_free_device();
@@ -457,9 +695,13 @@ static int run_show(int cw, int ch, int px, int py, int pw, int ph, const char *
 }
 
 int main(int argc, char **argv) {
+    QueryPerformanceFrequency(&freq);
     setup();
     if (argc == 6 && strcmp(argv[1], "check") == 0) return run_check(argv[2], argv[3], atoi(argv[4]), atoi(argv[5]));
-    if (argc == 4 && strcmp(argv[1], "scenario") == 0) return run_scenario((unsigned int)atoi(argv[2]), atoi(argv[3]));
+    if ((argc == 4 || argc == 5) && strcmp(argv[1], "scenario") == 0) {
+        int kind = argc == 5 ? (strcmp(argv[4], "fade") == 0 ? 1 : (strcmp(argv[4], "change") == 0 ? 2 : (strcmp(argv[4], "calm") == 0 ? 3 : 0))) : 0;
+        return run_scenario((unsigned int)atoi(argv[2]), atoi(argv[3]), kind);
+    }
     if (argc == 9 && strcmp(argv[1], "show") == 0) {
         return run_show(atoi(argv[2]), atoi(argv[3]), atoi(argv[4]), atoi(argv[5]), atoi(argv[6]), atoi(argv[7]),
                         argv[8]);
