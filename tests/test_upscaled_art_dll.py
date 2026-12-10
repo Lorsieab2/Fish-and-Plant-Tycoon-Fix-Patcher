@@ -319,6 +319,13 @@ class TheHarness(unittest.TestCase):
             out = self.run_harness("mirrored", flags)
             self.assertIn(f"mirrored {flags}: 0 of ", out)
 
+    def test_art_stays_upscaled_under_a_tinting_fill(self) -> None:
+        # ua_filled (kit v8): a night/haze fill over the whole screen is mirrored on the GPU; the art under it is the
+        # art blended with the fill's color, not remade from the screen.
+        for argb in ("66102040", "C0000000", "FF3060A0"):
+            out = self.run_harness("filled", argb)
+            self.assertIn(f"filled {argb.lower()}: 0 of ", out)
+
     def test_a_1024x768_game(self) -> None:
         # VV5 and VF2: a 4096x3072 picture, 32x32 tiles (ua_size).
         env = dict(os.environ, UA_SCREEN_1024="1")
@@ -331,6 +338,19 @@ class TheHarness(unittest.TestCase):
             m = re.search(r"frames (\d+) off (\d+) art (\d+) of (\d+)", result.stdout)
             self.assertEqual(int(m.group(2)), 0, result.stdout)
             self.assertEqual(int(m.group(4)), 8 * 1024 * 768, result.stdout)
+
+    def test_compressed_art_is_never_wrong(self) -> None:
+        # HDCompressed=1 (kit v8): art kept as DXT5/DXT1.  Not exact, but the GPU block check keeps every block right,
+        # and nearly all of the picture is still art.
+        env = dict(os.environ, UA_COMPRESSED="1")
+        for args in (("scenario", "1", "6"), ("scenario", "7", "30", "change")):
+            result = subprocess.run([str(self.exe), *args], capture_output=True, text=True, timeout=900, env=env)
+            if result.returncode == 3:
+                raise unittest.SkipTest("no Direct3D 9Ex device here: " + result.stdout.strip())
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            m = re.search(r"frames (\d+) off (\d+) art (\d+) of (\d+)", result.stdout)
+            self.assertEqual(int(m.group(2)), 0, result.stdout)
+            self.assertGreater(int(m.group(3)), int(m.group(4)) * 0.75, result.stdout)
 
     def test_the_art_check(self) -> None:
         w, h = 30, 20

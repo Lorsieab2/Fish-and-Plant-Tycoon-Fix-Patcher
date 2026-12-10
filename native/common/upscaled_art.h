@@ -576,6 +576,8 @@ typedef struct ua_entry {
 static ua_entry *ua_table[UA_BUCKETS];
 static wchar_t ua_dir[1024];            /* "<DLL folder>\Upscaled Art\" */
 static size_t ua_tex_bytes;
+static int ua_compressed;                /* HDCompressed=1: art kept as DXT5/DXT1 (see ua_upload_art) */
+#define UA_PX_BYTES ((size_t)(ua_compressed ? 1 : 4))   /* GPU bytes per art pixel (DXT1 counted as DXT5) */
 static unsigned int ua_clock, ua_serial;
 
 static unsigned int ua_bucket(const void *surface) { return (unsigned int)(((UINT_PTR)surface >> 4) % UA_BUCKETS); }
@@ -599,7 +601,7 @@ static void ua_release(void *unknown) {
     } while (0)
 
 static void ua_drop_art(ua_entry *e) {
-    if (e->tex != NULL) ua_tex_bytes -= (size_t)e->w * e->h * UA_K * UA_K * 4;
+    if (e->tex != NULL) ua_tex_bytes -= (size_t)e->w * e->h * UA_K * UA_K * UA_PX_BYTES;
     UA_RELEASE(e->tex);
     if (e->state == UA_ART) e->state = UA_NEW;
 }
@@ -758,21 +760,155 @@ static int ua_worker_state;             /* 0 not started, 1 running, 2 could not
 static IDirect3DDevice9Ex *ua_dev;
 static unsigned int ua_dev_serial;
 
-/* The checked art as a texture of `dev` (the device is multithreaded). */
+/* HDCompressed=1 (the owner: "Both: a setting"): art is kept on the GPU as DXT5 (DXT1 where it is all opaque), a
+   quarter of the memory or less, a little softer -- for weak computers, where all the art then stays loaded.  The
+   GPU block check still holds: a block the compression made too far off falls back like any other. */
+
+static unsigned short ua_565(int r, int g, int b) {
+    return (unsigned short)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
+}
+
+static unsigned int ua_from565(unsigned short v) {
+    unsigned int r = (v >> 11) & 0x1Fu, g = (v >> 5) & 0x3Fu, b = v & 0x1Fu;
+    return ((r << 3 | r >> 2) << 16) | ((g << 2 | g >> 4) << 8) | (b << 3 | b >> 2);
+}
+
+/* One 4x4 block's colors (DXT1 4-color mode: bounding box inset by 1/16, nearest of 4), 8 bytes. */
+static void ua_dxt_color(const unsigned int px[16], unsigned char *out) {
+    int lo[3] = {255, 255, 255}, hi[3] = {0, 0, 0}, i, c, k;
+    unsigned int pal[4], idx = 0;
+    unsigned short c0, c1;
+    for (i = 0; i < 16; ++i) {
+        for (c = 0; c < 3; ++c) {
+            int v = (int)((px[i] >> (16 - 8 * c)) & 0xFFu);
+            if (v < lo[c]) lo[c] = v;
+            if (v > hi[c]) hi[c] = v;
+        }
+    }
+    for (c = 0; c < 3; ++c) {
+        int in = (hi[c] - lo[c]) >> 4;
+        lo[c] += in;
+        hi[c] -= in;
+    }
+    c0 = ua_565(hi[0], hi[1], hi[2]);
+    c1 = ua_565(lo[0], lo[1], lo[2]);
+    if (c0 < c1) {
+        unsigned short s = c0;
+        c0 = c1;
+        c1 = s;
+    }
+    pal[0] = ua_from565(c0);
+    pal[1] = ua_from565(c1);
+    pal[2] = pal[3] = 0;
+    for (c = 0; c < 24; c += 8) {
+        unsigned int a = (pal[0] >> c) & 0xFFu, b = (pal[1] >> c) & 0xFFu;
+        pal[2] |= ((2 * a + b + 1) / 3) << c;
+        pal[3] |= ((a + 2 * b + 1) / 3) << c;
+    }
+    if (c0 != c1) {
+        for (i = 0; i < 16; ++i) {
+            int best = 0, bd = 1 << 30;
+            for (k = 0; k < 4; ++k) {
+                int d = 0;
+                for (c = 0; c < 24; c += 8) {
+                    int e = (int)((px[i] >> c) & 0xFFu) - (int)((pal[k] >> c) & 0xFFu);
+                    d += e * e;
+                }
+                if (d < bd) {
+                    bd = d;
+                    best = k;
+                }
+            }
+            idx |= (unsigned int)best << (2 * i);
+        }
+    }
+    out[0] = (unsigned char)c0;
+    out[1] = (unsigned char)(c0 >> 8);
+    out[2] = (unsigned char)c1;
+    out[3] = (unsigned char)(c1 >> 8);
+    memcpy(out + 4, &idx, 4);
+}
+
+/* One block's alpha (DXT5, 8-value mode), 8 bytes. */
+static void ua_dxt_alpha(const unsigned int px[16], unsigned char *out) {
+    int a0 = 0, a1 = 255, i, k, pal[8];
+    unsigned long long bits = 0;
+    for (i = 0; i < 16; ++i) {
+        int a = (int)(px[i] >> 24);
+        if (a > a0) a0 = a;
+        if (a < a1) a1 = a;
+    }
+    out[0] = (unsigned char)a0;
+    out[1] = (unsigned char)a1;
+    pal[0] = a0;
+    pal[1] = a1;
+    for (k = 1; k < 7; ++k) pal[k + 1] = ((7 - k) * a0 + k * a1 + 3) / 7;
+    if (a0 != a1) {
+        for (i = 0; i < 16; ++i) {
+            int a = (int)(px[i] >> 24), best = 0, bd = 1 << 30;
+            for (k = 0; k < 8; ++k) {
+                int d = a > pal[k] ? a - pal[k] : pal[k] - a;
+                if (d < bd) {
+                    bd = d;
+                    best = k;
+                }
+            }
+            bits |= (unsigned long long)best << (3 * i);
+        }
+    }
+    for (i = 0; i < 6; ++i) out[2 + i] = (unsigned char)(bits >> (8 * i));
+}
+
+/* The art as DXT5 (or DXT1) blocks into the locked texture; w, h multiples of 4. */
+static void ua_dxt(const unsigned int *art, int w, int h, int dxt1, unsigned char *bits, int pitch) {
+    unsigned int px[16];
+    int bx, by, i;
+    for (by = 0; by < h; by += 4) {
+        unsigned char *out = bits + (size_t)(by / 4) * pitch;
+        for (bx = 0; bx < w; bx += 4) {
+            for (i = 0; i < 16; ++i) px[i] = art[(size_t)(by + i / 4) * w + bx + i % 4];
+            if (!dxt1) {
+                ua_dxt_alpha(px, out);
+                out += 8;
+            }
+            ua_dxt_color(px, out);
+            out += 8;
+        }
+    }
+}
+
+/* The checked art as a texture of `dev` (the device is multithreaded): as it is, or compressed (HDCompressed). */
 static IDirect3DTexture9 *ua_upload_art(IDirect3DDevice9Ex *dev, const unsigned int *art, int w, int h) {
     IDirect3DDevice9 *d = (IDirect3DDevice9 *)dev;
     IDirect3DTexture9 *sys = NULL, *tex = NULL;
     D3DLOCKED_RECT locked;
+    D3DFORMAT fmt = D3DFMT_A8R8G8B8;
     int y;
-    if (FAILED(IDirect3DDevice9_CreateTexture(d, w, h, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, &sys, NULL))) {
-        return NULL;
+    if (ua_compressed && w % 4 == 0 && h % 4 == 0 && w >= 16 && h >= 16) {
+        size_t i, n = (size_t)w * h;
+        fmt = D3DFMT_DXT1;
+        for (i = 0; i < n; ++i) {
+            if ((art[i] >> 24) != 0xFFu) {
+                fmt = D3DFMT_DXT5;
+                break;
+            }
+        }
+    }
+    if (FAILED(IDirect3DDevice9_CreateTexture(d, w, h, 1, 0, fmt, D3DPOOL_SYSTEMMEM, &sys, NULL))) {
+        if (fmt == D3DFMT_A8R8G8B8) return NULL;
+        fmt = D3DFMT_A8R8G8B8;   /* (no DXT: as it is) */
+        if (FAILED(IDirect3DDevice9_CreateTexture(d, w, h, 1, 0, fmt, D3DPOOL_SYSTEMMEM, &sys, NULL))) return NULL;
     }
     if (SUCCEEDED(IDirect3DTexture9_LockRect(sys, 0, &locked, NULL, 0))) {
-        for (y = 0; y < h; ++y) {
-            memcpy((unsigned char *)locked.pBits + (size_t)y * locked.Pitch, art + (size_t)y * w, (size_t)w * 4);
+        if (fmt != D3DFMT_A8R8G8B8) {
+            ua_dxt(art, w, h, fmt == D3DFMT_DXT1, (unsigned char *)locked.pBits, locked.Pitch);
+        } else {
+            for (y = 0; y < h; ++y) {
+                memcpy((unsigned char *)locked.pBits + (size_t)y * locked.Pitch, art + (size_t)y * w, (size_t)w * 4);
+            }
         }
         IDirect3DTexture9_UnlockRect(sys, 0);
-        if (SUCCEEDED(IDirect3DDevice9_CreateTexture(d, w, h, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &tex, NULL)) &&
+        if (SUCCEEDED(IDirect3DDevice9_CreateTexture(d, w, h, 1, 0, fmt, D3DPOOL_DEFAULT, &tex, NULL)) &&
             FAILED(IDirect3DDevice9_UpdateTexture(d, (IDirect3DBaseTexture9 *)sys, (IDirect3DBaseTexture9 *)tex))) {
             UA_RELEASE(tex);
         }
@@ -781,19 +917,294 @@ static IDirect3DTexture9 *ua_upload_art(IDirect3DDevice9Ex *dev, const unsigned 
     return tex;
 }
 
-/* The picture's art file (by its name, then without "images\", then in "images\"), checked against its pixels. */
+/* ------------------------------------------------------------------------------- the art cache (kit v8) */
+
+/* Checked art kept on disk (the owner: "cache all the graphics once and load once"): a picture's art, once decoded
+   and checked against the game's picture, is written to "%LOCALAPPDATA%\picture_kit\art-cache\<game>\" packed
+   losslessly (Windows' XPRESS; raw where that is missing), keyed by the art file's path, size and time, and by the
+   game's pixels.  A later run reads it back instead of decoding and checking (several times faster), and loads the
+   most recently used art onto the GPU while the worker has nothing else to do, so a new screen's art is ready when
+   it is first drawn.  Each file carries a checksum and is made again when it does not match; the folder may be
+   deleted at any time.  Never the game's folder or its saves. */
+#ifndef UA_HARNESS
+#define UA_CACHE_MAGIC 0x32434155u               /* "UAC2" */
+#define UA_PRELOAD_BUDGET (512u << 20)           /* art loaded ahead onto the GPU (bytes) */
+#define UA_MAX_PRELOAD 2048
+
+typedef struct {
+    unsigned int magic, w, h, raw_crc;
+    unsigned long long art_size, art_time;
+    unsigned int packed, packed_size;
+} ua_cache_head;
+
+typedef BOOL(WINAPI *ua_mk_fn)(DWORD, void *, void **);
+typedef BOOL(WINAPI *ua_pack_fn)(void *, const void *, SIZE_T, void *, SIZE_T, SIZE_T *);
+static ua_pack_fn ua_compress, ua_decompress;
+static void *ua_compressor, *ua_decompressor;
+static wchar_t ua_cache_dir[1024];
+static int ua_cache_state;                       /* 0 not tried, 1 ready, 2 none */
+static unsigned int ua_crc_table[256];
+
+static unsigned int ua_crc32(const void *data, size_t n, unsigned int crc) {
+    const unsigned char *p = (const unsigned char *)data;
+    crc = ~crc;
+    while (n-- > 0) crc = ua_crc_table[(crc ^ *p++) & 0xFFu] ^ (crc >> 8);
+    return ~crc;
+}
+
+static int ua_cache_ready(void) {
+    wchar_t base[600];
+    DWORD n;
+    unsigned int k, c, i;
+    if (ua_cache_state != 0) return ua_cache_state == 1;
+    ua_cache_state = 2;
+    for (k = 0; k < 256; ++k) {
+        for (c = k, i = 0; i < 8; ++i) c = (c & 1u) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+        ua_crc_table[k] = c;
+    }
+    n = GetEnvironmentVariableW(L"LOCALAPPDATA", base, 600);
+    if (n == 0 || n >= 500) return 0;
+    wcscat_s(base, 600, L"\\picture_kit");
+    CreateDirectoryW(base, NULL);
+    wcscat_s(base, 600, L"\\art-cache");
+    CreateDirectoryW(base, NULL);
+    swprintf_s(ua_cache_dir, 1024, L"%s\\%08x\\", base, ua_crc32(ua_dir, wcslen(ua_dir) * sizeof(wchar_t), 0));
+    CreateDirectoryW(ua_cache_dir, NULL);
+    if (GetFileAttributesW(ua_cache_dir) == INVALID_FILE_ATTRIBUTES) return 0;
+    {
+        HMODULE cab = LoadLibraryExW(L"cabinet.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        ua_mk_fn mk_c = cab ? (ua_mk_fn)GetProcAddress(cab, "CreateCompressor") : NULL;
+        ua_mk_fn mk_d = cab ? (ua_mk_fn)GetProcAddress(cab, "CreateDecompressor") : NULL;
+        ua_compress = cab ? (ua_pack_fn)GetProcAddress(cab, "Compress") : NULL;
+        ua_decompress = cab ? (ua_pack_fn)GetProcAddress(cab, "Decompress") : NULL;
+        /* XPRESS (3), raw (no block header: the size is in our own header) */
+        if (mk_c == NULL || mk_d == NULL || ua_compress == NULL || ua_decompress == NULL ||
+            !mk_c(3u | 0x20000000u, NULL, &ua_compressor) || !mk_d(3u | 0x20000000u, NULL, &ua_decompressor)) {
+            ua_compressor = ua_decompressor = NULL;
+        }
+    }
+    ua_cache_state = 1;
+    return 1;
+}
+
+static void ua_cache_name(wchar_t *out, unsigned int key_path, unsigned int key_pixels, int w, int h) {
+    swprintf_s(out, 1024, L"%s%08x-%08x-%dx%d.uac", ua_cache_dir, key_path, key_pixels, w, h);
+}
+
+/* The cached art (malloc, w x h straight ARGB) if it is there and right; NULL otherwise. */
+static unsigned int *ua_cache_read(const wchar_t *file, int w, int h, unsigned long long size, unsigned long long time) {
+    HANDLE f = CreateFileW(file, GENERIC_READ | FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                           FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    ua_cache_head head;
+    unsigned int *art = NULL;
+    void *packed = NULL;
+    DWORD got = 0;
+    size_t bytes = (size_t)w * h * 4;
+    SIZE_T out = 0;
+    if (f == INVALID_HANDLE_VALUE) return NULL;
+    if (ReadFile(f, &head, sizeof head, &got, NULL) && got == sizeof head && head.magic == UA_CACHE_MAGIC &&
+        head.w == (unsigned int)w && head.h == (unsigned int)h && head.art_size == size && head.art_time == time &&
+        head.packed_size <= bytes && (!head.packed || ua_decompressor != NULL) &&
+        (art = (unsigned int *)malloc(bytes)) != NULL) {
+        if (head.packed) {
+            packed = malloc(head.packed_size);
+            if (packed == NULL || !ReadFile(f, packed, head.packed_size, &got, NULL) || got != head.packed_size ||
+                !ua_decompress(ua_decompressor, packed, head.packed_size, art, bytes, &out) || out != bytes) {
+                out = 0;
+            }
+            free(packed);
+        } else if (ReadFile(f, art, (DWORD)bytes, &got, NULL) && got == bytes) {
+            out = bytes;
+        }
+        if (out != bytes || ua_crc32(art, bytes, 0) != head.raw_crc) {
+            free(art);
+            art = NULL;
+        } else {   /* (its time is the order art is loaded ahead next run: most recently used first) */
+            FILETIME now;
+            GetSystemTimeAsFileTime(&now);
+            SetFileTime(f, NULL, NULL, &now);
+        }
+    }
+    CloseHandle(f);
+    return art;
+}
+
+static void ua_cache_write(const wchar_t *file, const unsigned int *art, int w, int h, unsigned long long size,
+                           unsigned long long time) {
+    wchar_t temp[1040];
+    ua_cache_head head;
+    size_t bytes = (size_t)w * h * 4;
+    void *packed = NULL;
+    SIZE_T packed_size = 0;
+    HANDLE f;
+    DWORD put = 0;
+    int ok;
+    memset(&head, 0, sizeof head);
+    head.magic = UA_CACHE_MAGIC;
+    head.w = (unsigned int)w;
+    head.h = (unsigned int)h;
+    head.raw_crc = ua_crc32(art, bytes, 0);
+    head.art_size = size;
+    head.art_time = time;
+    if (ua_compressor != NULL && (packed = malloc(bytes)) != NULL &&
+        ua_compress(ua_compressor, art, bytes, packed, bytes, &packed_size) && packed_size > 0 && packed_size < bytes) {
+        head.packed = 1;
+        head.packed_size = (unsigned int)packed_size;
+    } else {
+        head.packed_size = (unsigned int)bytes;
+    }
+    swprintf_s(temp, 1040, L"%s.tmp", file);
+    f = CreateFileW(temp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f != INVALID_HANDLE_VALUE) {
+        ok = WriteFile(f, &head, sizeof head, &put, NULL) && put == sizeof head &&
+             WriteFile(f, head.packed ? packed : art, head.packed_size, &put, NULL) && put == head.packed_size;
+        CloseHandle(f);
+        if (!ok || !MoveFileExW(temp, file, MOVEFILE_REPLACE_EXISTING)) DeleteFileW(temp);
+    }
+    free(packed);
+}
+
+/* Art loaded ahead onto the GPU (the worker's own: only it uses this list). */
+static struct {
+    wchar_t name[64];                            /* the cache file's name (its keys) */
+    IDirect3DTexture9 *tex;
+} ua_pre[UA_MAX_PRELOAD];
+static int ua_npre, ua_pre_next = -1;            /* -1: not listed yet */
+static wchar_t ua_pre_list[UA_MAX_PRELOAD][64];
+static int ua_pre_count;
+static IDirect3DDevice9Ex *ua_pre_dev;
+static unsigned int ua_pre_serial;
+static size_t ua_pre_bytes;
+
+static void ua_pre_drop(void) {
+    int i;
+    for (i = 0; i < ua_npre; ++i) ua_release(ua_pre[i].tex);
+    ua_npre = 0;
+    ua_pre_next = -1;
+    ua_pre_bytes = 0;
+    UA_RELEASE(ua_pre_dev);
+}
+
+/* The cache files, most recently used first. */
+static void ua_pre_listing(void) {
+    static FILETIME times[UA_MAX_PRELOAD];
+    WIN32_FIND_DATAW fd;
+    wchar_t pattern[1040];
+    HANDLE h;
+    int i, k;
+    ua_pre_count = 0;
+    ua_pre_next = 0;
+    swprintf_s(pattern, 1040, L"%s*.uac", ua_cache_dir);
+    h = FindFirstFileW(pattern, &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        if (wcslen(fd.cFileName) >= 64 || ua_pre_count == UA_MAX_PRELOAD) continue;
+        for (i = ua_pre_count; i > 0 && CompareFileTime(&times[i - 1], &fd.ftLastWriteTime) < 0; --i) {
+            times[i] = times[i - 1];
+            wcscpy_s(ua_pre_list[i], 64, ua_pre_list[i - 1]);
+        }
+        times[i] = fd.ftLastWriteTime;
+        wcscpy_s(ua_pre_list[i], 64, fd.cFileName);
+        ++ua_pre_count;
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    (void)k;
+}
+
+/* Loads the next cached art ahead (the worker, when it has nothing else to do).  0 when there is no more to load. */
+static int ua_pre_load_one(void) {
+    wchar_t file[1040];
+    unsigned int kp, kx;
+    int w, h;
+    unsigned int *art;
+    if (ua_pre_dev == NULL || ua_pre_next < 0 || ua_pre_next >= ua_pre_count || ua_npre == UA_MAX_PRELOAD) return 0;
+    if (ua_pre_bytes >= UA_PRELOAD_BUDGET) return 0;
+    if (swscanf_s(ua_pre_list[ua_pre_next], L"%8x-%8x-%dx%d.uac", &kp, &kx, &w, &h) == 4 && w > 0 && h > 0 &&
+        w <= 4096 * UA_K && h <= 4096 * UA_K) {
+        HANDLE f;
+        ua_cache_head head;
+        DWORD got = 0;
+        swprintf_s(file, 1040, L"%s%s", ua_cache_dir, ua_pre_list[ua_pre_next]);
+        f = CreateFileW(file, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+        if (f != INVALID_HANDLE_VALUE) {
+            int ok = ReadFile(f, &head, sizeof head, &got, NULL) && got == sizeof head && head.magic == UA_CACHE_MAGIC;
+            CloseHandle(f);
+            if (ok && (size_t)w * h * UA_PX_BYTES + ua_pre_bytes <= UA_PRELOAD_BUDGET &&
+                (art = ua_cache_read(file, w, h, head.art_size, head.art_time)) != NULL) {
+                IDirect3DTexture9 *tex = ua_upload_art(ua_pre_dev, art, w, h);
+                free(art);
+                if (tex != NULL) {
+                    wcscpy_s(ua_pre[ua_npre].name, 64, ua_pre_list[ua_pre_next]);
+                    ua_pre[ua_npre++].tex = tex;
+                    ua_pre_bytes += (size_t)w * h * UA_PX_BYTES;
+                }
+            }
+        }
+    }
+    ++ua_pre_next;
+    return 1;
+}
+
+/* The art loaded ahead for this cache file (its texture handed over), or NULL. */
+static IDirect3DTexture9 *ua_pre_take(const wchar_t *file) {
+    const wchar_t *name = wcsrchr(file, L'\\');
+    int i;
+    name = name != NULL ? name + 1 : file;
+    for (i = 0; i < ua_npre; ++i) {
+        if (wcscmp(ua_pre[i].name, name) == 0) {
+            IDirect3DTexture9 *tex = ua_pre[i].tex;
+            ua_pre[i] = ua_pre[--ua_npre];
+            return tex;
+        }
+    }
+    return NULL;
+}
+#endif
+
+/* The picture's art file (by its name, then without "images\", then in "images\"), checked against its pixels:
+   from the cache when it is there (loaded ahead, or read back), else decoded, checked and cached. */
 static void ua_do_job(ua_job *j) {
     static const char *const prefixes[3] = {"", "images\\", ""};
     const char *bare = j->name;
     wchar_t path[1024];
     unsigned int *art = NULL, *orig;
     int aw = 0, ah = 0, i;
+#ifndef UA_HARNESS
+    wchar_t cache_file[1040];
+    unsigned long long art_size = 0, art_time = 0;
+    int cached = 0;
+    if (ua_cache_ready() && (ua_pre_dev != j->dev || ua_pre_serial != j->dev_serial)) {   /* (a new device) */
+        ua_pre_drop();
+        ua_pre_dev = j->dev;
+        IDirect3DDevice9Ex_AddRef(ua_pre_dev);
+        ua_pre_serial = j->dev_serial;
+    }
+#endif
     while (*bare == '/' || *bare == '\\' || *bare == '.') ++bare;
     if (_strnicmp(bare, "images", 6) == 0 && (bare[6] == '/' || bare[6] == '\\')) bare += 7;
     for (i = 0; i < 3 && art == NULL; ++i) {
         const char *name = i == 0 ? j->name : bare;
         if (i == 2 && bare == j->name) break;
         if (!ua_art_path(path, prefixes[i], name)) continue;
+#ifndef UA_HARNESS
+        if (ua_cache_state == 1) {
+            WIN32_FILE_ATTRIBUTE_DATA fa;
+            if (!GetFileAttributesExW(path, GetFileExInfoStandard, &fa)) continue;
+            art_size = ((unsigned long long)fa.nFileSizeHigh << 32) | fa.nFileSizeLow;
+            art_time = ((unsigned long long)fa.ftLastWriteTime.dwHighDateTime << 32) | fa.ftLastWriteTime.dwLowDateTime;
+            ua_cache_name(cache_file, ua_crc32(path, wcslen(path) * sizeof(wchar_t), 0),
+                          ua_crc32(j->ref, (size_t)j->w * j->h * 4, (unsigned int)(j->w * 65536 + j->h)),
+                          j->w * UA_K, j->h * UA_K);
+            if ((j->tex = ua_pre_take(cache_file)) != NULL) return;   /* loaded ahead */
+            art = ua_cache_read(cache_file, j->w * UA_K, j->h * UA_K, art_size, art_time);
+            if (art != NULL) {
+                j->tex = ua_upload_art(j->dev, art, j->w * UA_K, j->h * UA_K);
+                free(art);
+                return;
+            }
+            cached = 1;
+        }
+#endif
         art = ua_decode(path, &aw, &ah);
         if (art != NULL && (aw != j->w * UA_K || ah != j->h * UA_K)) {
             free(art);
@@ -804,7 +1215,12 @@ static void ua_do_job(ua_job *j) {
     orig = (unsigned int *)malloc((size_t)j->w * j->h * 4);
     if (orig != NULL) {
         for (i = 0; i < j->w * j->h; ++i) orig[i] = ua_argb(&j->f, j->ref[i]);
-        if (ua_check_art(art, aw, orig, j->w, j->h)) j->tex = ua_upload_art(j->dev, art, aw, ah);
+        if (ua_check_art(art, aw, orig, j->w, j->h)) {
+            j->tex = ua_upload_art(j->dev, art, aw, ah);
+#ifndef UA_HARNESS
+            if (cached && j->tex != NULL) ua_cache_write(cache_file, art, aw, ah, art_size, art_time);
+#endif
+        }
         free(orig);
     }
     free(art);
@@ -812,8 +1228,22 @@ static void ua_do_job(ua_job *j) {
 
 static DWORD WINAPI ua_worker(LPVOID unused) {
     (void)unused;
-    while (WaitForSingleObject(ua_jobs_wake, INFINITE) == WAIT_OBJECT_0) {
+    for (;;) {
         ua_job *j;
+        DWORD waited;
+#ifndef UA_HARNESS
+        /* nothing to do: load cached art ahead (one picture at a time, so a draw's job never waits long) */
+        int more = ua_cache_state == 1 && ua_pre_dev != NULL && ua_pre_next != -2;
+        if (more && ua_pre_next == -1) ua_pre_listing();
+        waited = WaitForSingleObject(ua_jobs_wake, more ? 0 : INFINITE);
+        if (waited == WAIT_TIMEOUT) {
+            if (!ua_pre_load_one()) ua_pre_next = -2;   /* (all loaded, or the budget is full) */
+            continue;
+        }
+#else
+        waited = WaitForSingleObject(ua_jobs_wake, INFINITE);
+#endif
+        if (waited != WAIT_OBJECT_0) break;
         for (;;) {
             EnterCriticalSection(&ua_jobs_lock);
             j = ua_todo;
@@ -915,7 +1345,7 @@ static void ua_collect(void) {
             } else if (j->dev_serial != ua_dev_serial) {
                 e->state = UA_NEW;   /* (made for a device since let go: made again) */
             } else {
-                size_t bytes = (size_t)e->w * e->h * UA_K * UA_K * 4;
+                size_t bytes = (size_t)e->w * e->h * UA_K * UA_K * UA_PX_BYTES;
                 ua_evict(bytes);
                 e->tex = j->tex;
                 j->tex = NULL;
@@ -1329,6 +1759,21 @@ static void ua_drew(void *src, int sx, int sy, int sw, int sh, int dx, int dy, i
     }
 }
 
+/* A solid color for ua_filled: a 4x4 white texture (made with the device) drawn times the fill's color. */
+static ua_entry ua_white;
+
+/* After the game filled the screen's rectangle (x, y, w, h) with `argb` -- blended by its alpha when `blend`
+   (SDL_BLENDMODE_BLEND: the color over what was there), else replacing it -- the same fill in the shadow, so
+   art under a night, dusk or haze tint stays upscaled.  Call ua_sync(x, y, w, h) before a blended fill. */
+static void ua_filled(int x, int y, int w, int h, unsigned int argb, int blend) {
+    float a = blend ? (float)((argb >> 24) & 0xFFu) / 255.0f : 1.0f;
+    if (!ua_live || ua_reset || ua_dev == NULL || ua_white.tex == NULL || w <= 0 || h <= 0) return;
+    if (blend && a <= 0.0f) return;
+    if (ua_push(&ua_white, argb & 0xFFFFFFu, 1, a, (float)(UA_K * x), (float)(UA_K * y), (float)(UA_K * (x + w)),
+                (float)(UA_K * (y + h)), 0.0f, 0.0f, (float)UA_K, (float)UA_K)) {
+        ua_settle(x, y, w, h);
+    }
+}
 /* After the game's scaled or faded blit: the same draw into the shadow (bilinear in the art, blended). */
 static void ua_after_ex(void *src, int sx, int sy, int sw, int sh, const int r[4], float alpha) {
     ua_drew(src, sx, sy, sw, sh, r[0], r[1], r[2], r[3], alpha, 0xFFFFFFu, UA_DREW_BLEND, 1);
@@ -1408,6 +1853,7 @@ static void ua_free_device(void) {
     ua_rt_free(&ua_S);
     UA_RELEASE(ua_Tsys);
     UA_RELEASE(ua_T);
+    UA_RELEASE(ua_white.tex);
     UA_RELEASE(ua_ps_ed2);
     UA_RELEASE(ua_ps_ed1);
     UA_RELEASE(ua_ps_apply);
@@ -1516,6 +1962,12 @@ static int ua_make_device(HWND hwnd, int cw, int ch) {
         FAILED(IDirect3DDevice9_CreateTexture(dev, UA_W, UA_H, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, &ua_Tsys,
                                               NULL))) {
         return 0;
+    }
+    {   /* ua_filled's white */
+        static const unsigned int white[16] = {0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu,
+                                               0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu};
+        ua_white.w = ua_white.h = 1;
+        ua_white.tex = ua_upload_art(ua_dev, white, 4, 4);
     }
     return 1;
 }
@@ -2078,6 +2530,7 @@ static int ua_chosen(HMODULE self) {
     if (!ua_beside(self, ini, L"Sharp Picture.ini")) return 0;
     GetPrivateProfileStringW(L"Sharp Picture", L"Style", L"", style, 32, ini);
     if (_wcsicmp(style, L"upscaled-art") != 0) return 0;
+    ua_compressed = GetPrivateProfileIntW(L"Sharp Picture", L"HDCompressed", 0, ini) != 0;
     if (!ua_beside(self, ua_dir, L"Upscaled Art\\")) return 0;
     return GetFileAttributesW(ua_dir) != INVALID_FILE_ATTRIBUTES;
 }

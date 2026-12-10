@@ -678,8 +678,66 @@ static int run_mirrored(unsigned int flags) {
     return 0;
 }
 
-/* ------------------------------------------------------------------------- show */
-static double cr(double x) {
+/* A picture drawn, then a blended fill over the whole screen (night, haze) through ua_filled: each shadow pixel over
+   the picture must be its art blended with the fill's color (so the art stays upscaled under the tint). */
+static int run_filled(unsigned int argb) {
+    const int X0 = 100, Y0 = 80, W = 64, H = 48;
+    fake_surface *sprite;
+    const unsigned int *shadow;
+    unsigned int *art, a = argb >> 24;
+    int aw = 0, ah = 0, i, j, f, c, bad = 0;
+    window = CreateWindowExW(0, L"STATIC", L"upscaled art harness", WS_POPUP, 0, 0, CW, CH, NULL, NULL, NULL, NULL);
+    if (window == NULL) return 2;
+    screen = make_surface(UA_W, UA_H, 0);
+    sprite = load_picture(W, H, 0, 1, 0);
+    use_screen();
+    if (!ua_start() || !show_frame()) {
+        printf("no Direct3D 9Ex device\n");
+        return 3;
+    }
+    for (f = 0; f < 3; ++f) {
+        game_drew(sprite, X0, Y0, 0, 0, W, H, 1.0f, 0xFFFFFFu, 0);
+        dll_in();
+        ua_sync(0, 0, UA_W, UA_H);
+        dll_out();
+        for (j = 0; j < UA_H; ++j) {   /* the game's fill: the color over what was there */
+            for (i = 0; i < UA_W; ++i) {
+                unsigned int *px = (unsigned int *)screen->pixels + (size_t)j * UA_W + i;
+                *px = blend1(*px, argb | 0xFF000000u, a);
+            }
+        }
+        dll_in();
+        ua_filled(0, 0, UA_W, UA_H, argb, 1);
+        dll_out();
+        if (!show_frame()) return 4;
+        wait_for_art();
+        wait_for_gpu();
+    }
+    shadow = read_shadow();
+    art = ua_decode(art_files[0].path, &aw, &ah);
+    if (shadow == NULL || art == NULL) {
+        printf("no read back\n");
+        return 4;
+    }
+    for (j = 0; j < ah; ++j) {
+        for (i = 0; i < aw; ++i) {
+            unsigned int s = shadow[(size_t)(UA_K * Y0 + j) * UA_SW + UA_K * X0 + i], e = art[(size_t)j * aw + i];
+            for (c = 0; c < 24; c += 8) {
+                int want = (int)((((e >> c) & 0xFFu) * (255u - a) + ((argb >> c) & 0xFFu) * a + 127u) / 255u);
+                int d = (int)((s >> c) & 0xFFu) - want;
+                if (d > 3 || d < -3) {
+                    ++bad;
+                    break;
+                }
+            }
+        }
+    }
+    free(art);
+    printf("filled %08x: %d of %d pixels off the art under the fill\n", argb, bad, aw * ah);
+    return 0;
+}
+
+/* ------------------------------------------------------------------------- show */static double cr(double x) {
     x = fabs(x);
     if (x < 1.0) return (1.5 * x - 2.5) * x * x + 1.0;
     if (x < 2.0) return ((-0.5 * x + 2.5) * x - 4.0) * x + 2.0;
@@ -791,8 +849,10 @@ static int run_show(int cw, int ch, int px, int py, int pw, int ph, const char *
 int main(int argc, char **argv) {
     QueryPerformanceFrequency(&freq);
     setup();
-    if (getenv("UA_SCREEN_1024") != NULL) ua_size(1024, 768);   /* a 1024x768 game (VV5, VF2) */
+    if (getenv("UA_SCREEN_1024") != NULL) ua_size(1024, 768);
+    if (getenv("UA_COMPRESSED") != NULL) ua_compressed = 1;   /* HDCompressed=1 */   /* a 1024x768 game (VV5, VF2) */
     if (argc == 6 && strcmp(argv[1], "check") == 0) return run_check(argv[2], argv[3], atoi(argv[4]), atoi(argv[5]));
+    if (argc == 3 && strcmp(argv[1], "filled") == 0) return run_filled((unsigned int)strtoul(argv[2], NULL, 16));
     if (argc == 3 && strcmp(argv[1], "mirrored") == 0) return run_mirrored((unsigned int)atoi(argv[2]));
     if ((argc == 4 || argc == 5) && strcmp(argv[1], "scenario") == 0) {
         int kind = argc == 5 ? (strcmp(argv[4], "fade") == 0 ? 1 : (strcmp(argv[4], "change") == 0 ? 2 : (strcmp(argv[4], "calm") == 0 ? 3 : 0))) : 0;
