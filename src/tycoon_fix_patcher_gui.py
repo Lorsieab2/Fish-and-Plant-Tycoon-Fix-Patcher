@@ -193,7 +193,7 @@ def chosen_sharp_picture_style(app, game_id: str) -> str:
 
 
 def chosen_sharp_picture_strength(app, game_id: str) -> int:
-    """The Picture tab's AI 4K Filter Strength for a game (0..100, steps of 5; 100 when unset)."""
+    """The Picture tab's AI 4K Filter Strength for a game (0..100, steps of 5; 50 when unset)."""
     variable = vars(app).get("picture_strengths", {}).get(game_id)
     try:
         value = int(round(float(variable.get()))) if variable is not None else None
