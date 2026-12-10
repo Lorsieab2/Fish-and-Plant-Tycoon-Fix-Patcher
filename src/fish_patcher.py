@@ -577,11 +577,11 @@ SHARP_PICTURE_STYLES = picture_styles.KEYS                 # the picture kit's s
 
 
 def sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], fit: str | None = None,
-                      style: str | None = None) -> tuple[str, bytes] | None:
+                      style: str | None = None, strength=None) -> tuple[str, bytes] | None:
     """(destination, text) of the "Sharp Picture.ini" written beside Plant Tycoon's "Sharp Picture.dll" when
     Sharp Full Screen Picture (AI 4K Filter) is on: "Stretch=1" when the Settings window chose stretch, else
     "Stretch=0" (black bars, the default). Always written with the DLL, so a copy patched again keeps no old
-    choice."""
+    choice. The Picture tab's style and AI 4K Filter Strength ("Strength=", 0..100; picture kit v5) too."""
     if SHARP_PICTURE_SETTING not in enabled:
         return None
     companion = manifest_settings(manifest).get(SHARP_PICTURE_SETTING, {}).get("companion")
@@ -592,12 +592,12 @@ def sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], fit: str | No
     if dll is None:
         return None
     folder = Path(str(dll["destination"])).parent.as_posix()
-    return f"{folder}/{SHARP_PICTURE_INI}", picture_styles.ini_text(style, fit == "stretch")
+    return f"{folder}/{SHARP_PICTURE_INI}", picture_styles.ini_text(style, fit == "stretch", strength)
 
 
 def install_sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], staging: Path,
-                              fit: str | None, style: str | None = None) -> list[dict[str, Any]]:
-    found = sharp_picture_ini(manifest, enabled, fit, style)
+                              fit: str | None, style: str | None = None, strength=None) -> list[dict[str, Any]]:
+    found = sharp_picture_ini(manifest, enabled, fit, style, strength)
     if found is None:
         return []
     destination, data = found
@@ -894,7 +894,8 @@ def apply_manifest(args: argparse.Namespace) -> int:
                                                          getattr(args, "unicode_font_file", None))
         # the Picture tab's style; Fish Tycoon's picture always keeps its shape (Maximizable Window's bars)
         report["companion_files"] += install_sharp_picture_ini(manifest, enabled, staging, "bars",
-                                                               getattr(args, "sharp_picture_style", None))
+                                                               getattr(args, "sharp_picture_style", None),
+                                                               getattr(args, "sharp_picture_strength", None))
         report["companion_files"] += install_upscaled_art(manifest, enabled, staging,
                                                           getattr(args, "sharp_picture_style", None), game_dir, "fish")
         report["companion_files"] += install_dead_colour_ini(manifest, enabled, staging)

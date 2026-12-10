@@ -1,10 +1,12 @@
 /* Test harness for the Sharp Picture filter (tests/test_sharp_picture.py builds and runs it; never shipped).
 
    sharp_picture_harness image <frame.argb> <window w> <window h> <stretch 0|1> <round 0|1> <out prefix>
+                         [<strength 0..100, default 100> [<style 0 AI 4K Filter | 1 Pixel-Sharp>]]
        The filter code the DLLs compile (sharp_picture.h) draws the 800x600 frame into a hidden window of that client
        size on a Direct3D 9Ex device of its own, the back buffer is read back (not presented), and it is compared
        with the research prototype's CPU reference (vv4k_filters.c) in the same rectangle.  Writes
-       <prefix>.gpu.argb and <prefix>.cpu.argb and prints "stages S worst D over N of T".
+       <prefix>.gpu.argb and <prefix>.cpu.argb and prints "stages S worst D over N of T".  (The CPU reference is
+       the AI 4K Filter at Strength 100; other strengths and Pixel-Sharp are compared by the test itself.)
 
    sharp_picture_harness fit
        (Built with FISH_FIT: Maximizable Window's own fit_picture and to_picture, copied from its source by the
@@ -59,7 +61,8 @@ static int write_file(const char *prefix, const char *suffix, const unsigned int
     return 1;
 }
 
-static int run_image(const char *frame_path, int cw, int ch, int stretch, int round_bars, const char *prefix) {
+static int run_image(const char *frame_path, int cw, int ch, int stretch, int round_bars, const char *prefix,
+                     int strength, int style) {
     vv4k_image frame, reference;
     unsigned int *gpu;
     FILE *file = NULL;
@@ -76,6 +79,8 @@ static int run_image(const char *frame_path, int cw, int ch, int stretch, int ro
     fclose(file);
     sp_stretch = stretch;
     sp_round = round_bars;
+    sp_strength = strength;
+    sp_style = style;
     hwnd = CreateWindowExW(0, L"STATIC", L"sharp picture harness", WS_POPUP, 0, 0, cw, ch, NULL, NULL, NULL, NULL);
     if (hwnd == NULL) {
         printf("no window\n");
@@ -142,7 +147,8 @@ int main(int argc, char **argv) {
     if (argc >= 2 && strcmp(argv[1], "fit") == 0) return run_fit();
 #endif
     if (argc >= 8 && strcmp(argv[1], "image") == 0) {
-        return run_image(argv[2], atoi(argv[3]), atoi(argv[4]), atoi(argv[5]), atoi(argv[6]), argv[7]);
+        return run_image(argv[2], atoi(argv[3]), atoi(argv[4]), atoi(argv[5]), atoi(argv[6]), argv[7],
+                         argc >= 9 ? atoi(argv[8]) : 100, argc >= 10 ? atoi(argv[9]) : SP_STYLE_AI_4K);
     }
     printf("usage: see the comment at the top of sharp_picture_harness.c\n");
     return 2;
