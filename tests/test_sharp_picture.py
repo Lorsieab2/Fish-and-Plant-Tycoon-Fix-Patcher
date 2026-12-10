@@ -220,7 +220,7 @@ def _fish_fit_header() -> str:
 def build_harness(work: Path) -> Path:
     """Compiles the shaders and native/common/sharp_picture_harness.c into `work`."""
     for entry, profile in (("vs_quad", "vs_3_0"), ("ed_step1", "ps_3_0"), ("ed_step2", "ps_3_0"),
-                           ("fit_rows", "ps_3_0"), ("fit_columns", "ps_3_0")):
+                           ("fit_rows", "ps_3_0"), ("fit_columns", "ps_3_0"), ("pixel_sharp", "ps_3_0")):
         subprocess.run([str(FXC), "/nologo", "/T", profile, "/E", entry, "/O3", "/Vn", f"g_sp_{entry}",
                         "/Fh", str(work / f"sharp_picture_{entry}.h"), str(COMMON / "sharp_picture.hlsl")],
                        check=True, capture_output=True)
@@ -282,11 +282,12 @@ def argb(image) -> bytes:
     return bytes(out)
 
 
-def run_image(exe: Path, frame: bytes, w: int, h: int, stretch: int, round_bars: int, prefix: Path) -> dict:
+def run_image(exe: Path, frame: bytes, w: int, h: int, stretch: int, round_bars: int, prefix: Path,
+              strength: int = 100, style: int = 0) -> dict:
     path = prefix.with_suffix(".frame.argb")
     path.write_bytes(frame)
-    result = subprocess.run([str(exe), "image", str(path), str(w), str(h), str(stretch), str(round_bars), str(prefix)],
-                            capture_output=True, text=True, timeout=600)
+    result = subprocess.run([str(exe), "image", str(path), str(w), str(h), str(stretch), str(round_bars), str(prefix),
+                             str(strength), str(style)], capture_output=True, text=True, timeout=600)
     if result.returncode == 3:
         raise unittest.SkipTest("no Direct3D 9Ex device here: " + result.stdout.strip())
     if result.returncode != 0:
