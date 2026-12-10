@@ -75,12 +75,15 @@ static int __cdecl fake_lock(void *s) {
 }
 static void __cdecl fake_unlock(void *s) { --((fake_surface *)s)->locked; }
 
-/* The art "files": ua_decode (the worker thread) finds the picture's art in a table instead of a PNG on disk. */
-#define MAX_ART 256
+/* The art "files": ua_decode (the worker thread) finds the picture in a table instead of a PNG on disk and makes its
+   4x art then, as reading a file would: the 1x picture, each pixel 4x4, with a little noise (seeded per picture, so
+   every read gives the same art). Only the 1x copy is kept, so a scenario can load any number of pictures. */
+#define MAX_ART 4096
 static struct {
     wchar_t path[1024];
-    unsigned int *pixels;
-    int w, h;
+    unsigned int *pixels;   /* the 1x picture */
+    int w, h;               /* its size (the art is 4x) */
+    unsigned int seed;
 } art_files[MAX_ART];
 static volatile LONG art_count;
 
@@ -88,12 +91,28 @@ static unsigned int *ua_decode(const wchar_t *path, int *w, int *h) {
     LONG i, n = art_count;
     for (i = 0; i < n; ++i) {
         if (wcscmp(art_files[i].path, path) == 0) {
-            unsigned int *copy = (unsigned int *)malloc((size_t)art_files[i].w * art_files[i].h * 4);
-            if (copy == NULL) return NULL;
-            memcpy(copy, art_files[i].pixels, (size_t)art_files[i].w * art_files[i].h * 4);
-            *w = art_files[i].w;
-            *h = art_files[i].h;
-            return copy;
+            const unsigned int *p = art_files[i].pixels;
+            int pw = art_files[i].w, ph = art_files[i].h, x, y, k, j;
+            unsigned int state = art_files[i].seed;
+            unsigned int *art = (unsigned int *)malloc((size_t)pw * ph * 16 * 4);
+            if (art == NULL) return NULL;
+            for (y = 0; y < ph * 4; ++y) {
+                for (x = 0; x < pw * 4; ++x) {
+                    unsigned int c = p[(size_t)(y / 4) * pw + x / 4];
+                    int noise;
+                    state = state * 1103515245u + 12345u;
+                    noise = (int)((state >> 16) % 9) - 4;
+                    for (k = 0; k < 24; k += 8) {
+                        j = (int)((c >> k) & 0xFF) + noise;
+                        j = j < 0 ? 0 : (j > 255 ? 255 : j);
+                        c = (c & ~(0xFFu << k)) | ((unsigned int)j << k);
+                    }
+                    art[(size_t)y * pw * 4 + x] = c;
+                }
+            }
+            *w = pw * 4;
+            *h = ph * 4;
+            return art;
         }
     }
     return NULL;
@@ -159,7 +178,7 @@ static fake_surface *load_picture(int w, int h, int alpha, int with_art, int smo
     char name[64];
     fake_surface *s = make_surface(w, h, alpha);
     unsigned int *p = (unsigned int *)s->pixels, base = rnd() | 0xFF000000u;
-    int x, y, i, j;
+    int x, y;
     for (y = 0; y < h; ++y) {
         for (x = 0; x < w; ++x) {
             unsigned int c;
@@ -181,23 +200,17 @@ static fake_surface *load_picture(int w, int h, int alpha, int with_art, int smo
     ua_loaded(s, name);
     if (with_art && art_count < MAX_ART) {
         LONG at = art_count;
-        unsigned int *art = (unsigned int *)malloc((size_t)w * h * 16 * 4);
-        for (y = 0; y < h * 4; ++y) {
-            for (x = 0; x < w * 4; ++x) {
-                unsigned int c = p[(size_t)(y / 4) * w + x / 4];
-                int noise = (int)(rnd() % 9) - 4;
-                for (i = 0; i < 24; i += 8) {
-                    j = (int)((c >> i) & 0xFF) + noise;
-                    j = j < 0 ? 0 : (j > 255 ? 255 : j);
-                    c = (c & ~(0xFFu << i)) | ((unsigned int)j << i);
-                }
-                art[(size_t)y * w * 4 + x] = c;
-            }
+        unsigned int *copy = (unsigned int *)malloc((size_t)w * h * 4);
+        if (copy == NULL) {
+            printf("out of memory\n");
+            exit(2);
         }
+        memcpy(copy, p, (size_t)w * h * 4);
         ua_art_path(art_files[at].path, "", name);
-        art_files[at].pixels = art;
-        art_files[at].w = w * 4;
-        art_files[at].h = h * 4;
+        art_files[at].pixels = copy;
+        art_files[at].w = w;
+        art_files[at].h = h;
+        art_files[at].seed = rnd();
         InterlockedIncrement(&art_count);
     }
     return s;

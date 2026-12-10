@@ -305,6 +305,13 @@ class TheHarness(unittest.TestCase):
             self.assertEqual(int(m.group(2)), 0, out)
             self.assertGreater(int(m.group(3)), int(m.group(4)) * 9 // 10, out)   # and most of it upscaled
 
+    def test_many_scene_changes(self) -> None:
+        # New pictures every frame: 60 frames is far past where the harness used to run out of memory (about 50).
+        out = self.run_harness("scenario", 7, 60, "change")
+        m = re.search(r"frames (\d+) off (\d+)", out)
+        self.assertIsNotNone(m, out)
+        self.assertEqual(int(m.group(2)), 0, out)
+
     def test_the_art_check(self) -> None:
         w, h = 30, 20
         rnd = random.Random(4)
