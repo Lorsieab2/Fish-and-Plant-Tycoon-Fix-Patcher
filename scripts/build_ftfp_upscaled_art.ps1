@@ -24,11 +24,18 @@ $fxc = Join-Path $sdkRoot "bin\$sdkVersion\x86\fxc.exe"
 
 New-Item -ItemType Directory -Path $buildRoot -Force | Out-Null
 
-foreach ($entry in @(@("vs_quad", "vs_3_0", "vs"), @("fit_rows", "ps_3_0", "rows"),
-                     @("fit_columns", "ps_3_0", "columns"))) {
+# (entry, profile, header, file): the edge-directed 2x steps are the AI 4K style's own (sharp_picture.hlsl)
+foreach ($entry in @(@("vs_quad", "vs_3_0", "vs", "upscaled_art"), @("fit_rows", "ps_3_0", "rows", "upscaled_art"),
+                     @("fit_columns", "ps_3_0", "columns", "upscaled_art"),
+                     @("vs_draw", "vs_3_0", "vs_draw", "upscaled_art"),
+                     @("draw_blend", "ps_3_0", "draw_blend", "upscaled_art"),
+                     @("draw_copy", "ps_3_0", "draw_copy", "upscaled_art"),
+                     @("center", "ps_3_0", "center", "upscaled_art"), @("decide", "ps_3_0", "decide", "upscaled_art"),
+                     @("apply", "ps_3_0", "apply", "upscaled_art"), @("ed_step1", "ps_3_0", "ed_step1", "sharp_picture"),
+                     @("ed_step2", "ps_3_0", "ed_step2", "sharp_picture"))) {
     & $fxc /nologo /T $entry[1] /E $entry[0] /O3 `
         /Vn ("g_ua_" + $entry[0]) /Fh (Join-Path $buildRoot ("upscaled_art_" + $entry[2] + ".h")) `
-        (Join-Path $commonRoot "upscaled_art.hlsl") | Out-Null
+        (Join-Path $commonRoot ($entry[3] + ".hlsl")) | Out-Null
     if ($LASTEXITCODE -ne 0) {
         throw ("Shader compilation failed (" + $entry[0] + ").")
     }

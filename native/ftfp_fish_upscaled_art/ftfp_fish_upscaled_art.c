@@ -7,10 +7,11 @@
    0x409AB0 (thiscall: the image object, the picture's name; ret 4): "\images\<name>" if there is such a file, else
    the name in Assets\ft.dat; it leaves the SDL surface at the object's +0.  Pictures reach the screen through two
    blitters (tests/fish_draw_emulator.py): 0x404150, SDL_UpperBlit as it is, and 0x4041C0 (thiscall: surface, x, y,
-   the source's x1, y1, x2, y2, alpha, scale, centred; ret 0x28), SDL_UpperBlit at scale 1 and alpha 1, else its own
+   the source's x1, y1, x2, y2, alpha, scale, centered; ret 0x28), SDL_UpperBlit at scale 1 and alpha 1, else its own
    scaled and faded drawing into the screen's pixels.  The text (0x4087E0, or Unicode Text.dll's) blits its letters
    with SDL_UpperBlit or 0x4041C0 too.  Anything else (fills, the game's pixel writes) is caught by the screen's
-   check (../common/upscaled_art.h, NEVER WRONG).
+   check (../common/upscaled_art.h, NEVER WRONG).  The draws are noted as they happen and drawn on the GPU when the
+   frame is shown (../common/upscaled_art.h, AS FAST AS THE GAME).
 
    THE HOOKS.  Two entries, one call and three import slots, all checked and written, or none (../ftfp_ds_fish/
    install_sites.h):
@@ -60,7 +61,7 @@ typedef struct sdl_wm_info {
 typedef void *(__fastcall *loader_fn)(void *self, void *edx, const char *name);
 typedef void *(__fastcall *recolor_fn)(void *font, void *edx, unsigned int color);
 typedef void(__fastcall *ex_fn)(void *self, void *edx, void *src, int x, int y, int sx1, int sy1, int sx2, int sy2,
-                                float alpha, float scale, int centred);
+                                float alpha, float scale, int centered);
 typedef int(__cdecl *blit_fn)(void *src, short *sr, void *dst, short *dr);
 typedef void(__cdecl *free_fn)(void *surface);
 typedef int(__cdecl *flip_fn)(void *surface);
@@ -134,7 +135,7 @@ static void *__fastcall recolor(void *font, void *edx, unsigned int color) {
 }
 
 static void __fastcall blit_ex(void *self, void *edx, void *src, int x, int y, int sx1, int sy1, int sx2, int sy2,
-                               float alpha, float scale, int centred) {
+                               float alpha, float scale, int centered) {
     int mirror = 0, plain = 0, c[6], r[4];
     if (ua_live && !ua_failed && src != NULL) {
         __try {
@@ -148,9 +149,9 @@ static void __fastcall blit_ex(void *self, void *edx, void *src, int x, int y, i
                     sr[2] = sx2 - sx1;
                     sr[3] = sy2 - sy1;
                     mirror = ua_clip_blit(src, sr, dst, x, y, c);
-                    if (mirror) ua_before(c);
+                    if (mirror) ua_before(src, c);
                 } else {
-                    mirror = ua_ex_rect(x, y, sx2 - sx1, sy2 - sy1, scale, centred & 0xFF, r);
+                    mirror = ua_ex_rect(x, y, sx2 - sx1, sy2 - sy1, scale, centered & 0xFF, r);
                     if (mirror) ua_sync(r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2);
                 }
                 ua_fn.unlock(screen);
@@ -160,7 +161,7 @@ static void __fastcall blit_ex(void *self, void *edx, void *src, int x, int y, i
         }
     }
     ++in_ex;
-    ((ex_fn)(void *)ex_stock)(self, edx, src, x, y, sx1, sy1, sx2, sy2, alpha, scale, centred);
+    ((ex_fn)(void *)ex_stock)(self, edx, src, x, y, sx1, sy1, sx2, sy2, alpha, scale, centered);
     --in_ex;
     if (mirror && ua_fn.lock(src) == 0) {
         if (lock_screen()) {
@@ -193,7 +194,7 @@ static int __cdecl hook_blit(void *src, short *sr, void *dst, short *dr) {
             if (lock_screen()) {
                 mirror = ua_clip_blit(src, sr != NULL ? rect : NULL, dst, dr != NULL ? dr[0] : 0,
                                       dr != NULL ? dr[1] : 0, c);
-                if (mirror) ua_before(c);
+                if (mirror) ua_before(src, c);
                 ua_fn.unlock(screen);
             }
         } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -228,7 +229,7 @@ static void __cdecl hook_free(void *surface) {
 }
 
 /* The window's client size when the shadow should be shown for `surface`: a windowed 800x600 picture of 32 bits a
-   pixel (x8r8g8b8), shown at another size, not minimised. */
+   pixel (x8r8g8b8), shown at another size, not minimized. */
 static int scaled(void *surface, int *cw, int *ch) {
     RECT rc;
     if (surface == NULL || game_window == NULL || (UA_FLAGS(surface) & SDL_FULLSCREEN) != 0) return 0;
@@ -259,15 +260,14 @@ static int present(void *surface) {
     if (!lock_screen()) return 0;
     __try {
         ok = ua_live ? 1 : ua_start();
-        if (ok) ua_sync(0, 0, UA_W, UA_H);
+        if (ok) {
+            ua_fit(cw, ch, 0, 0, &x, &y, &w, &h);   /* Maximizable Window's rectangle */
+            ok = ua_show(game_window, cw, ch, x, y, w, h, 1);
+        }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         ok = 0;
     }
     ua_fn.unlock(surface);
-    if (ok) {
-        ua_fit(cw, ch, 0, 0, &x, &y, &w, &h);   /* Maximizable Window's rectangle */
-        ok = ua_show(game_window, cw, ch, x, y, w, h, 1);
-    }
     if (!ok) {
         ua_fail();
         shown = NULL;
@@ -355,22 +355,15 @@ static int slot_site(ftfp_site_write *w, unsigned int slot, unsigned int thunk, 
 }
 
 static int install(void) {
-    HMODULE sdl = GetModuleHandleA("SDL.dll"), image = GetModuleHandleA("SDL_image.dll");
+    HMODULE sdl = GetModuleHandleA("SDL.dll");
     static unsigned char expect[3][4];
     ftfp_site_write w[6];
     void *now[3];
-    if (sdl == NULL || image == NULL) return 0;
+    if (sdl == NULL) return 0;
     ua_fn.lock = (int(__cdecl *)(void *))GetProcAddress(sdl, "SDL_LockSurface");
     ua_fn.unlock = (void(__cdecl *)(void *))GetProcAddress(sdl, "SDL_UnlockSurface");
-    ua_fn.free_surface = (void(__cdecl *)(void *))GetProcAddress(sdl, "SDL_FreeSurface");
-    ua_fn.rw_from_mem = (void *(__cdecl *)(void *, int))GetProcAddress(sdl, "SDL_RWFromMem");
-    ua_fn.convert = (void *(__cdecl *)(void *, void *, unsigned int))GetProcAddress(sdl, "SDL_ConvertSurface");
-    ua_fn.img_load_rw = (void *(__cdecl *)(void *, int))GetProcAddress(image, "IMG_Load_RW");
     sdl_wm_info_get = (wm_info_fn)GetProcAddress(sdl, "SDL_GetWMInfo");
-    if (ua_fn.lock == NULL || ua_fn.unlock == NULL || ua_fn.free_surface == NULL || ua_fn.rw_from_mem == NULL ||
-        ua_fn.convert == NULL || ua_fn.img_load_rw == NULL || sdl_wm_info_get == NULL) {
-        return 0;
-    }
+    if (ua_fn.lock == NULL || ua_fn.unlock == NULL || sdl_wm_info_get == NULL) return 0;
     memset(w, 0, sizeof w);
     ftfp_site_branch(&w[0], LOADER_VA, 6, LOADER_STOCK, 0xE9, (const void *)loader);
     ftfp_site_branch(&w[1], EX_VA, 5, EX_STOCK, 0xE9, (const void *)blit_ex);
