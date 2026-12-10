@@ -116,9 +116,9 @@ class PresetSetTests(unittest.TestCase):
             self.assertIn("sharp_picture", gui.preset_selection("select_all", game), game)
         # Fish Tycoon's needs Maximizable window, which comes with it.
         self.assertIn("maximizable_window", gui.preset_selection("owners_defaults", "fish"))
-        self.assertEqual(gui.OWNERS_DEFAULTS_PICTURE_STYLE, "upscaled-art")
+        self.assertEqual(gui.OWNERS_DEFAULTS_PICTURE_STYLE, "pixel-sharp")
 
-    def test_owners_defaults_sets_the_picture_style_to_upscaled_art(self) -> None:
+    def test_owners_defaults_sets_the_picture_style_to_pixel_sharp(self) -> None:
         class Var:
             def __init__(self, value):
                 self.value = value
@@ -137,7 +137,7 @@ class PresetSetTests(unittest.TestCase):
         app.status_var = Var("")
         gui.App._apply_preset(app, "owners_defaults")
         self.assertEqual({g: gui.chosen_sharp_picture_style(app, g) for g in EVERY},
-                         {g: "upscaled-art" for g in EVERY})
+                         {g: "pixel-sharp" for g in EVERY})
         app.picture_styles = {game: Var("ai-4k") for game in EVERY}
         gui.App._apply_preset(app, "default_patches")
         self.assertEqual({g: gui.chosen_sharp_picture_style(app, g) for g in EVERY}, {g: "ai-4k" for g in EVERY})

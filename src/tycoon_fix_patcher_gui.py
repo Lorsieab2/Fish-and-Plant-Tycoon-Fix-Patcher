@@ -81,7 +81,9 @@ PRESET_TITLES = {key: text for text, key in PRESET_BUTTONS}
 # ticks Sharp Full Screen Picture with each game's Picture style set to Upscaled Art (it replaces
 # 2026-12-08's "turn off the 4k filter for all games"; Default Patches still leaves it off).
 OWNERS_DEFAULTS_OFF = frozenset({"everything_free", "unicode_system_font", "red_dead"})
-OWNERS_DEFAULTS_PICTURE_STYLE = picture_styles.UPSCALED_ART
+# Then (2026-12-09), after trying the upscaled art: "honestly I can't notice a difference from the
+# upscaled graphics. let's try the pixel filters instead" -- "Just Pixel-Sharp".
+OWNERS_DEFAULTS_PICTURE_STYLE = picture_styles.PIXEL_SHARP
 # The owner (2026-11-01): "anything that sets prices to 0 is DEFAULT OFF".
 # Every setting that makes a price $0; tests pin them off by default and out
 # of Default Patches.
@@ -116,7 +118,7 @@ PATCH_HELP = {
             "$0 (Free upgrades and Everything is Free), Add Money, Buy Multiple Golden Seahorses "
             "and the Optimize Prices button.",
             "Sharp Full Screen Picture (AI 4K Filter) stays off too; tick it yourself to use it "
-            "(Owner's Defaults ticks it, with Upscaled Art).",
+            "(Owner's Defaults ticks it, with Pixel-Sharp).",
             "It replaces the current ticks; any row can still be changed by hand afterwards.",
         ],
     ),
@@ -125,8 +127,8 @@ PATCH_HELP = {
         [
             "Ticks the patcher owner's own choice: every patch in both games except Everything is Free "
             "and Use Unicode Font (it keeps Render Unicode with In-Game Fonts, which excludes it).",
-            "Sharp Full Screen Picture is ticked with the 4x upscaled graphics: the Picture tab's style "
-            "is set to Upscaled Art in both games.",
+            "Sharp Full Screen Picture is ticked with the Picture tab's style set to "
+            "Pixel-Sharp in both games.",
             "On top of Default Patches that includes Free upgrades (every item on the Upgrades "
             "screen costs $0), Add Money, Buy Multiple Golden Seahorses and the Optimize Prices "
             "button.",
