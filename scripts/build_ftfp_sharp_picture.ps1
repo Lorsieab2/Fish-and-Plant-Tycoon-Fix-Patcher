@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-# "Sharp Picture.dll", one per game: the Sharp Full Screen Picture (4K Filter) (see
+# "Sharp Picture.dll", one per game: the Sharp Full Screen Picture (AI 4K Filter) (see
 # native/ftfp_fish_sharp_picture and native/ftfp_plant_sharp_picture; the filter is native/common/sharp_picture.h).
 # Loader tails. Shipped from assets\fish_tycoon_sharp_picture and assets\plant_tycoon_sharp_picture.
 # The shaders (native/common/sharp_picture.hlsl, the Virtual Villagers Fun Patcher's, byte for byte) are compiled
@@ -14,12 +14,18 @@ $buildRoot = Join-Path $projectRoot "build\ftfp_sharp_picture"
 $sdkRoot = "C:\Program Files (x86)\Windows Kits\10"
 $sdkVersion = "10.0.26100.0"
 $vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231"
+if (-not (Test-Path (Join-Path $vsTools "bin\Hostx64\x86\cl.exe"))) {
+    # a newer MSVC replaced it: the newest one that has the x86 compiler
+    $vsTools = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC" -Directory |
+        Where-Object { Test-Path (Join-Path $_.FullName "bin\Hostx64\x86\cl.exe") } |
+        Sort-Object Name -Descending | Select-Object -First 1 -ExpandProperty FullName
+}
 $fxc = Join-Path $sdkRoot "bin\$sdkVersion\x86\fxc.exe"
 
 New-Item -ItemType Directory -Path $buildRoot -Force | Out-Null
 
 foreach ($entry in @(@("vs_quad", "vs_3_0"), @("ed_step1", "ps_3_0"), @("ed_step2", "ps_3_0"),
-                     @("fit_rows", "ps_3_0"), @("fit_columns", "ps_3_0"))) {
+                     @("fit_rows", "ps_3_0"), @("fit_columns", "ps_3_0"), @("pixel_sharp", "ps_3_0"))) {
     & $fxc /nologo /T $entry[1] /E $entry[0] /O3 `
         /Vn ("g_sp_" + $entry[0]) /Fh (Join-Path $buildRoot ("sharp_picture_" + $entry[0] + ".h")) `
         (Join-Path $commonRoot "sharp_picture.hlsl") | Out-Null

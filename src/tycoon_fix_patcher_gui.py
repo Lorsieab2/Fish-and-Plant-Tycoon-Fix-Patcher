@@ -14,6 +14,7 @@ import webbrowser
 import cheat
 import difficulty_sliders as sliders
 import experimental
+from picture_kit import styles as picture_styles
 import tools_tab
 
 from tycoon_fix_patcher import (
@@ -76,9 +77,11 @@ PRESET_TITLES = {key: text for text, key in PRESET_BUTTONS}
 # Money are therefore ticked by it. The owner (2026-11-01): "For Owner's Defaults,
 # I'd like to have the ingame fonts toggled on." So Render Unicode with In-Game
 # Fonts is on and Use Unicode Font (which excludes it) stays off.
-# The owner (2026-12-08): "turn off the 4k filter for all games" -- Owner's Defaults
-# leaves Sharp Full Screen Picture (4K Filter) off too; it can still be ticked by hand.
-OWNERS_DEFAULTS_OFF = frozenset({"everything_free", "unicode_system_font", "red_dead", "sharp_picture"})
+# The owner (2026-12-09): "turn on the 4x upscaled graphics in owners defaults" -- Owner's Defaults
+# ticks Sharp Full Screen Picture with each game's Picture style set to Upscaled Art (it replaces
+# 2026-12-08's "turn off the 4k filter for all games"; Default Patches still leaves it off).
+OWNERS_DEFAULTS_OFF = frozenset({"everything_free", "unicode_system_font", "red_dead"})
+OWNERS_DEFAULTS_PICTURE_STYLE = picture_styles.UPSCALED_ART
 # The owner (2026-11-01): "anything that sets prices to 0 is DEFAULT OFF".
 # Every setting that makes a price $0; tests pin them off by default and out
 # of Default Patches.
@@ -112,17 +115,18 @@ PATCH_HELP = {
             "Cheats and anything free stay off until you tick them: every setting that makes prices "
             "$0 (Free upgrades and Everything is Free), Add Money, Buy Multiple Golden Seahorses "
             "and the Optimize Prices button.",
-            "Sharp Full Screen Picture (4K Filter) stays off too, as in Owner's Defaults; tick it "
-            "yourself to use it.",
+            "Sharp Full Screen Picture (AI 4K Filter) stays off too; tick it yourself to use it "
+            "(Owner's Defaults ticks it, with Upscaled Art).",
             "It replaces the current ticks; any row can still be changed by hand afterwards.",
         ],
     ),
     "owners_defaults": (
         "Owner's Defaults",
         [
-            "Ticks the patcher owner's own choice: every patch in both games except Everything is Free, "
-            "Sharp Full Screen Picture (4K Filter) and Use Unicode Font (it keeps Render Unicode with "
-            "In-Game Fonts, which excludes it).",
+            "Ticks the patcher owner's own choice: every patch in both games except Everything is Free "
+            "and Use Unicode Font (it keeps Render Unicode with In-Game Fonts, which excludes it).",
+            "Sharp Full Screen Picture is ticked with the 4x upscaled graphics: the Picture tab's style "
+            "is set to Upscaled Art in both games.",
             "On top of Default Patches that includes Free upgrades (every item on the Upgrades "
             "screen costs $0), Add Money, Buy Multiple Golden Seahorses and the Optimize Prices "
             "button.",
@@ -145,12 +149,12 @@ PATCH_HELP = {
 }
 
 
-# Sharp Full Screen Picture (4K Filter)'s Settings window (Plant Tycoon's row): black bars or stretch, as in
+# Sharp Full Screen Picture (AI 4K Filter)'s Settings window (Plant Tycoon's row): black bars or stretch, as in
 # the Virtual Villagers and Virtual Families patchers. Fish Tycoon's always keeps the picture's shape: it draws
 # in Maximizable window's rectangle, whose mouse mapping is for its black bars.
 SHARP_PICTURE_SETTING = "sharp_picture"
 SHARP_PICTURE_FITS = ("bars", "stretch")
-SHARP_PICTURE_SETTINGS_TITLE = "Sharp Full Screen Picture (4K Filter)"
+SHARP_PICTURE_SETTINGS_TITLE = "Sharp Full Screen Picture (AI 4K Filter)"
 SHARP_PICTURE_SETTINGS_INTRO = "How the sharp picture fills a screen wider than the game. Patch again after a change."
 SHARP_PICTURE_BARS_LABEL = "Keep the picture's shape: black bars at the sides"
 SHARP_PICTURE_STRETCH_LABEL = "Stretch the picture to fill the whole screen"
@@ -159,7 +163,7 @@ SETTING_HELP = {
     "sharp_picture_fit": (
         "Black bars or stretch",
         [
-            "Sharp Full Screen Picture (4K Filter): how the picture fills a screen wider than the game.",
+            "Sharp Full Screen Picture (AI 4K Filter): how the picture fills a screen wider than the game.",
             "Black bars (the default) keep the picture's shape, with bars at the sides.",
             "Stretch fills the whole screen; everything looks a little wider.",
             "The mouse is not changed either way: every click lands where it did.",
@@ -170,6 +174,19 @@ SETTING_HELP = {
 }
 
 
+# The Picture tab (the owner, 2026-12-08: "how about putting the upscale stuff in a new patcher tab? settings for
+# each game!!"): each game's picture style when Sharp Full Screen Picture is ticked. Written as "Style=" into
+# "Sharp Picture.ini"; the black bars or stretch choice (Plant Tycoon) sits there too.
+PICTURE_STYLES = picture_styles.STYLES            # the picture kit's styles.py
+PICTURE_TAB_INTRO = picture_styles.TAB_INTRO
+
+
+def chosen_sharp_picture_style(app, game_id: str) -> str:
+    variable = vars(app).get("picture_styles", {}).get(game_id)
+    value = variable.get() if variable is not None else ""
+    return value if value in {s[0] for s in PICTURE_STYLES} else PICTURE_STYLES[0][0]
+
+
 def chosen_sharp_picture_fit(app) -> str:
     variable = vars(app).get("sharp_picture_fit")
     value = variable.get() if variable is not None else ""
@@ -178,7 +195,7 @@ def chosen_sharp_picture_fit(app) -> str:
 
 # A patch row's own Settings... window (the Virtual Families and Virtual Villagers patchers': a patch's options sit
 # behind a button on its row). One mechanism for every such row: each Difficulty Slider and Plant Tycoon's Sharp
-# Full Screen Picture (4K Filter).
+# Full Screen Picture (AI 4K Filter).
 PATCH_SETTINGS_BUTTON = "Settings..."
 
 
@@ -318,6 +335,7 @@ class App(tk.Tk):
         self.unicode_font = tk.StringVar(master=self, value=DEFAULT_UNICODE_FONT)
         self.unicode_font_file = tk.StringVar(master=self, value="")   # the Unicode Font window's file
         self.sharp_picture_fit = tk.StringVar(master=self, value="bars")   # its Settings window: bars or stretch
+        self.picture_styles = {gid: tk.StringVar(master=self, value=PICTURE_STYLES[0][0]) for gid in GAMES}
         self.path_vars = {
             game_id: {
                 "vanilla": tk.StringVar(master=self),
@@ -488,11 +506,14 @@ class App(tk.Tk):
         one = ttk.Frame(notebook, padding=14)
         both = ttk.Frame(notebook, padding=14)
         tools = ttk.Frame(notebook, padding=14)
+        picture = ttk.Frame(notebook, padding=14)
         notebook.add(one, text="One Game")
         notebook.add(both, text="Both Games")
+        notebook.add(picture, text="Picture")
         notebook.add(tools, text="Tools")
         self._build_one_tab(one)
         self._build_both_tab(both)
+        self._build_picture_tab(picture)
         self._build_tools_tab(tools)
 
         status = ttk.LabelFrame(outer, text="Status and verification log", padding=10)
@@ -655,6 +676,9 @@ class App(tk.Tk):
         if preset == "owners_defaults":
             # The owner (2026-12-03): Owner's Defaults ticks the sliders at 1x.
             self.set_slider_values(sliders.clean_values(None))
+            # The owner (2026-12-09): "turn on the 4x upscaled graphics in owners defaults".
+            for variable in vars(self).get("picture_styles", {}).values():
+                variable.set(OWNERS_DEFAULTS_PICTURE_STYLE)
         self._save_settings()
         self.status_var.set(f"{PRESET_TITLES[preset]}: set in both games.")
 
@@ -1047,6 +1071,22 @@ class App(tk.Tk):
 
     # --- Tools: save backups and player slot names --------------------------
 
+    def _build_picture_tab(self, tab: ttk.Frame) -> None:
+        """The Picture tab: each game's style (AI 4K Filter, Pixel-Sharp, Upscaled Art) and, for Plant Tycoon,
+        black bars or stretch (Fish Tycoon's picture always keeps its shape)."""
+        ttk.Label(tab, text=PICTURE_TAB_INTRO, wraplength=860, justify="left").pack(anchor="w", pady=(0, 8))
+        for gid, spec in GAMES.items():
+            box = ttk.LabelFrame(tab, text=spec.title, padding=8)
+            box.pack(fill="x", pady=(0, 8))
+            for value, label, about in PICTURE_STYLES:
+                ttk.Radiobutton(box, text=f"{label}: {about}", value=value, variable=self.picture_styles[gid],
+                                command=self._save_settings).pack(anchor="w")
+            if gid == "plant":
+                ttk.Separator(box).pack(fill="x", pady=4)
+                for value, label in (("bars", SHARP_PICTURE_BARS_LABEL), ("stretch", SHARP_PICTURE_STRETCH_LABEL)):
+                    ttk.Radiobutton(box, text=label, value=value, variable=self.sharp_picture_fit,
+                                    command=self._save_settings).pack(anchor="w")
+
     def _build_tools_tab(self, tab: ttk.Frame) -> None:
         """The Tools tab, laid out and working like the Virtual Villagers Fun
         Patcher's (src/tools_tab.py)."""
@@ -1245,6 +1285,7 @@ class App(tk.Tk):
                 "unicode_font": chosen_unicode_font(self),
                 "unicode_font_file": chosen_unicode_font_file(self),
                 "sharp_picture_fit": chosen_sharp_picture_fit(self),
+                "sharp_picture_style": chosen_sharp_picture_style(self, game_id),
                 "sliders": {s.setting_id: self.slider_number(s.setting_id) for s in sliders.game_sliders(game_id)},
             }
         return configs
@@ -1414,6 +1455,11 @@ class App(tk.Tk):
             self.unicode_font_file.set(str(data.get("unicode_font_file", "")).strip())
         if "sharp_picture_fit" in vars(self):
             self.sharp_picture_fit.set("stretch" if data.get("sharp_picture_fit") == "stretch" else "bars")
+        if "picture_styles" in vars(self):
+            saved_styles = data.get("picture_styles") if isinstance(data.get("picture_styles"), dict) else {}
+            for gid, variable in self.picture_styles.items():
+                variable.set(saved_styles.get(gid) if saved_styles.get(gid) in {s[0] for s in PICTURE_STYLES}
+                             else PICTURE_STYLES[0][0])
         if "slider_values" in vars(self):
             self.slider_values = load_slider_settings(data)
         breeding = data.get("breeding_guide")
@@ -1470,7 +1516,7 @@ class App(tk.Tk):
         return dialog
 
     def _sharp_picture_settings(self, frame: ttk.Frame) -> str:
-        """Sharp Full Screen Picture (4K Filter)'s Settings: black bars (the default) or stretch ("Sharp
+        """Sharp Full Screen Picture (AI 4K Filter)'s Settings: black bars (the default) or stretch ("Sharp
         Picture.ini")."""
         ttk.Label(frame, text=SHARP_PICTURE_SETTINGS_INTRO, wraplength=520, justify="left").pack(
             anchor="w", pady=(0, 8))
@@ -1578,6 +1624,7 @@ class App(tk.Tk):
             "unicode_font": chosen_unicode_font(self),
             "unicode_font_file": chosen_unicode_font_file(self),
             "sharp_picture_fit": chosen_sharp_picture_fit(self),
+            "picture_styles": {gid: chosen_sharp_picture_style(self, gid) for gid in GAMES},
             "difficulty_sliders": sliders.clean_values(vars(self).get("slider_values")),
         }
         try:

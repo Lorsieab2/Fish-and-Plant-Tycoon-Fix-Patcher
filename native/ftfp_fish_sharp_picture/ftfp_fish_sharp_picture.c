@@ -1,4 +1,4 @@
-/* Sharp Picture (Fish Tycoon) -- "Sharp Full Screen Picture (4K Filter)": the game's picture drawn sharp at the
+/* Sharp Picture (Fish Tycoon) -- "Sharp Full Screen Picture (AI 4K Filter)": the game's picture drawn sharp at the
    window's own size, up to 4K, with the filter of the Virtual Villagers and Virtual Families patchers
    (../common/sharp_picture.h).
 
@@ -14,7 +14,8 @@
    (the same black bars, rounded down as it rounds them), so every click lands where it did.  Its window procedure
    draws the picture again on WM_PAINT.  At 800x600, in full screen, for a picture that is not 32 bits a pixel, or
    if Direct3D fails (then for the session), the flip goes on to Maximizable Window and SDL exactly as before.
-   The picture always keeps its shape here (no stretch): Maximizable Window's mouse mapping is for its bars.
+   The picture always keeps its shape here (no stretch): Maximizable Window's mouse mapping is for its bars.  The
+   style is the Picture tab's ("Style=pixel-sharp" in "Sharp Picture.ini" for Pixel-Sharp, else the AI 4K Filter).
 
    ALL OR NONE.  Installed only when the thunk holds its stock bytes and the slot holds SDL.dll's SDL_Flip or
    Maximizable Window's wrapper; nothing else of the game or of SDL.dll is written.  The result is in
@@ -208,11 +209,24 @@ static void write_install_log(void) {
 
 /* Called once by the executable's startup loader, before WinMain (a loader tail). */
 int __stdcall FtfpStartup(void) {
+    wchar_t ini[1024];
+    DWORD n;
+    wchar_t *slash;
+    int sp_style_ini_found = 0;
     if (installed) return 1;
     sp_stretch = 0;   /* Maximizable Window's bars, always */
     sp_round = 0;     /* its rectangle, rounded down as it rounds it */
+    /* the Picture tab's style, in "Sharp Picture.ini" beside this DLL: Pixel-Sharp or AI 4K Filter */
+    n = GetModuleFileNameW((HMODULE)&__ImageBase, ini, 1024);
+    if (n > 0 && n < 1024 && (slash = wcsrchr(ini, L'\\')) != NULL && (size_t)(slash - ini) + 20 < 1024) {
+        slash[1] = L'\0';
+        wcscat_s(ini, 1024, L"Sharp Picture.ini");
+        sp_style = sp_read_style(ini);
+        sp_style_ini_found = 1;
+    }
     __try {
         installed = install();
+        if (installed && sp_style_ini_found) sp_start_upscaled_art(ini);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         installed = 0;
     }

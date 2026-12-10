@@ -12,7 +12,11 @@
    measured; when frames run late (over 20 ms on average over 60 frames) it steps down to 2x for the rest of the
    session.  Any Direct3D failure stops the filter for the session (sp_fail) and the game draws as before.
 
-   The includer defines SP_FRAME_W / SP_FRAME_H, sets sp_stretch and sp_round before the first frame, and calls
+   THE STYLES.  sp_style picks "AI 4K Filter" (the filter above, the default) or "Pixel-Sharp" (pixel_sharp: each
+   game pixel a whole-number block of window pixels, blended only on the one-pixel seams, the original art big and
+   crisp).  The includer reads it from "Sharp Picture.ini" (sp_read_style).
+
+   The includer defines SP_FRAME_W / SP_FRAME_H, sets sp_style, sp_stretch and sp_round before the first frame, and calls
    sp_show (or sp_render, which draws without presenting).  No debug output; nothing is written. */
 #ifndef FTFP_SHARP_PICTURE_H
 #define FTFP_SHARP_PICTURE_H
@@ -29,6 +33,11 @@
 #include "sharp_picture_ed_step2.h"
 #include "sharp_picture_fit_rows.h"
 #include "sharp_picture_fit_columns.h"
+#include "sharp_picture_pixel_sharp.h"
+
+/* The picture's style ("Style=" in "Sharp Picture.ini", the patcher's Picture tab): */
+#define SP_STYLE_AI_4K 0        /* "AI 4K Filter": the edge-directed 2x (twice) and Catmull-Rom fit below */
+#define SP_STYLE_PIXEL_SHARP 1  /* "Pixel-Sharp": each game pixel a whole-number block, seams blended (one pass) */
 
 #define SP_LATE_MS 20.0         /* average GPU time per frame that counts as late (the frame is 33 ms) */
 #define SP_LATE_FRAMES 60       /* frames measured before deciding */
@@ -36,6 +45,7 @@
 
 typedef HRESULT(WINAPI *sp_create9ex_fn)(UINT, IDirect3D9Ex **);
 
+static int sp_style = SP_STYLE_AI_4K;
 static int sp_stretch;          /* 0 = black bars (the default), 1 = stretch to fill */
 static int sp_round = 1;        /* the bars' size: 1 rounded (as the references), 0 rounded down (Fish Tycoon's
                                    Maximizable Window, whose mouse mapping uses that rectangle) */
@@ -48,7 +58,7 @@ static IDirect3D9Ex *sp_d3d;
 static IDirect3DDevice9Ex *sp_dev;
 static D3DPRESENT_PARAMETERS sp_pp;
 static IDirect3DVertexShader9 *sp_vs;
-static IDirect3DPixelShader9 *sp_step1, *sp_step2, *sp_rows, *sp_columns;
+static IDirect3DPixelShader9 *sp_step1, *sp_step2, *sp_rows, *sp_columns, *sp_pixel_sharp;
 static IDirect3DTexture9 *sp_frame, *sp_lattice2, *sp_doubled2, *sp_lattice4, *sp_doubled4, *sp_mid;
 static int sp_mid_w, sp_mid_h;
 static IDirect3DQuery9 *sp_q_begin[SP_QUERIES], *sp_q_end[SP_QUERIES], *sp_q_disjoint[SP_QUERIES],
@@ -102,6 +112,7 @@ static void sp_free_device(void) {
     SP_RELEASE(sp_doubled2);
     SP_RELEASE(sp_lattice2);
     SP_RELEASE(sp_frame);
+    SP_RELEASE(sp_pixel_sharp);
     SP_RELEASE(sp_columns);
     SP_RELEASE(sp_rows);
     SP_RELEASE(sp_step2);
@@ -156,7 +167,8 @@ static int sp_make_device(HWND hwnd, int cw, int ch) {
         FAILED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_sp_ed_step1, &sp_step1)) ||
         FAILED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_sp_ed_step2, &sp_step2)) ||
         FAILED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_sp_fit_rows, &sp_rows)) ||
-        FAILED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_sp_fit_columns, &sp_columns))) {
+        FAILED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_sp_fit_columns, &sp_columns)) ||
+        FAILED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_sp_pixel_sharp, &sp_pixel_sharp))) {
         return 0;
     }
     if (FAILED(IDirect3DDevice9_CreateTexture(dev, SP_FRAME_W, SP_FRAME_H, 1, D3DUSAGE_DYNAMIC, D3DFMT_A8R8G8B8,
@@ -290,6 +302,41 @@ static int sp_render(int cw, int ch, int *stages_out, int *query_out) {
     float consts[3][4];
     int fx, fy, fwid, fhei, stages, bw, bh, q;
     sp_fit(cw, ch, &fx, &fy, &fwid, &fhei);
+    if (sp_style == SP_STYLE_PIXEL_SHARP) {
+        /* one pass, no prescale; no timing (it is cheap) */
+        IDirect3DDevice9_BeginScene(dev);
+        IDirect3DDevice9_SetVertexShader(dev, sp_vs);
+        IDirect3DDevice9_SetFVF(dev, D3DFVF_XYZW);
+        IDirect3DDevice9_SetRenderState(dev, D3DRS_CULLMODE, D3DCULL_NONE);
+        IDirect3DDevice9_SetRenderState(dev, D3DRS_ZENABLE, D3DZB_FALSE);
+        IDirect3DDevice9_SetRenderState(dev, D3DRS_ALPHABLENDENABLE, FALSE);
+        IDirect3DDevice9_SetRenderState(dev, D3DRS_SRGBWRITEENABLE, FALSE);
+        IDirect3DDevice9_SetSamplerState(dev, 0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+        IDirect3DDevice9_SetSamplerState(dev, 0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+        IDirect3DDevice9_SetSamplerState(dev, 0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+        IDirect3DDevice9_SetSamplerState(dev, 0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+        IDirect3DDevice9_SetSamplerState(dev, 0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+        IDirect3DDevice9_SetSamplerState(dev, 0, D3DSAMP_SRGBTEXTURE, FALSE);
+        consts[0][0] = (float)fx;
+        consts[0][1] = (float)fy;
+        consts[0][2] = (float)fwid;
+        consts[0][3] = (float)fhei;
+        consts[1][0] = (float)SP_FRAME_W;
+        consts[1][1] = (float)SP_FRAME_H;
+        consts[1][2] = 1.0f;
+        consts[1][3] = 0.0f;
+        IDirect3DDevice9_SetPixelShaderConstantF(dev, 1, &consts[0][0], 2);
+        if (FAILED(IDirect3DDevice9_GetBackBuffer(dev, 0, 0, D3DBACKBUFFER_TYPE_MONO, &back))) {
+            IDirect3DDevice9_EndScene(dev);
+            return 0;
+        }
+        sp_pass(sp_pixel_sharp, sp_frame, SP_FRAME_W, SP_FRAME_H, back);
+        IDirect3DSurface9_Release(back);
+        IDirect3DDevice9_EndScene(dev);
+        if (stages_out != NULL) *stages_out = 0;
+        if (query_out != NULL) *query_out = -1;
+        return 1;
+    }
     /* 4x only when the picture is shown more than twice its size (and the GPU keeps up); else 2x */
     stages = (sp_stages == 2 && fwid > 2 * SP_FRAME_W && fhei > 2 * SP_FRAME_H) ? 2 : 1;
     bw = SP_FRAME_W << stages;
@@ -368,6 +415,36 @@ static int sp_show(HWND hwnd, int cw, int ch, const void *pixels, int pitch) {
     }
     sp_timing();
     return 1;
+}
+
+/* "Style=" in an ini file: "pixel-sharp" -> Pixel-Sharp; anything else (or none) -> AI 4K Filter.  Other styles
+   ("upscaled-art") are drawn by their own companion; this filter then keeps AI 4K Filter as its fallback. */
+static int sp_read_style(const wchar_t *ini) {
+    wchar_t value[32];
+    GetPrivateProfileStringW(L"Sharp Picture", L"Style", L"", value, 32, ini);
+    return lstrcmpiW(value, L"pixel-sharp") == 0 ? SP_STYLE_PIXEL_SHARP : SP_STYLE_AI_4K;
+}
+
+/* The Picture tab's Upscaled Art ("Style=upscaled-art"): "Upscaled Art.dll" beside this DLL (native/common/
+   upscaled_art.h) draws the game with the 4x art, on top of this filter (its fallback). Loaded and started here,
+   after this DLL installed, so it chains on our wrappers; the game's loader is not changed. */
+typedef int(__stdcall *sp_startup_fn)(void);
+static void sp_start_upscaled_art(const wchar_t *ini) {
+    wchar_t value[32], path[1024];
+    wchar_t *slash;
+    HMODULE dll;
+    sp_startup_fn start;
+    GetPrivateProfileStringW(L"Sharp Picture", L"Style", L"", value, 32, ini);
+    if (lstrcmpiW(value, L"upscaled-art") != 0) return;
+    if (wcslen(ini) >= 1000) return;
+    wcscpy_s(path, 1024, ini);
+    if ((slash = wcsrchr(path, L'\\')) == NULL) return;
+    slash[1] = L'\0';
+    wcscat_s(path, 1024, L"Upscaled Art.dll");
+    dll = LoadLibraryExW(path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+    if (dll == NULL) return;
+    start = (sp_startup_fn)GetProcAddress(dll, "FtfpStartup");
+    if (start != NULL) start();
 }
 
 #endif

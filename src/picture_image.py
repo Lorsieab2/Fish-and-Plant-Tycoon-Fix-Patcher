@@ -23,8 +23,8 @@ SIZES = (("1x", 1), ("2x", 2), ("4x", 4))
 MAX_SIDE = 8192                 # the largest picture the Studio writes (a custom size is capped)
 
 
-class PictureError(Exception):
-    """A picture that cannot be drawn or read, in words for the player."""
+from picture_kit import PictureError  # noqa: E402  (the kit's: a picture that cannot be drawn or read)
+from picture_kit import studio as kit_studio  # noqa: E402
 
 
 # ------------------------------------------------------------------ the image
@@ -456,10 +456,15 @@ def encode_png(image: Image) -> bytes:
 # ------------------------------------------------------------------ export
 
 
-def export(image: Image, *, scale: int = 1, size: tuple[int, int] | None = None, margin: int = MARGIN) -> Image:
+def export(image: Image, *, scale: int = 1, size: tuple[int, int] | None = None, margin: int = MARGIN,
+           waifu2x: int = 0) -> Image:
     """Crop to the drawn pixels plus `margin` (0: none), then scale: `scale` crisply
-    (nearest neighbour) or `size=(w, h)` smoothly; a 0 in size keeps the aspect ratio."""
+    (nearest neighbour), `size=(w, h)` smoothly (a 0 keeps the aspect ratio), or `waifu2x` 2 or 4 times
+    with waifu2x (src/waifu2x_upscale.py, transparency kept)."""
     out = image.cropped(max(0, int(margin)))
+    if waifu2x:
+        import waifu2x_upscale
+        return waifu2x_upscale.upscale(out, int(waifu2x))
     if size is not None:
         w, h = (int(v or 0) for v in size)
         if w <= 0 and h <= 0:
@@ -648,14 +653,38 @@ class Sheets:
         return True
 
 
+# ------------------------------------------------------------------ Upscaled Art (the picture kit's studio.py)
+
+UPSCALE = kit_studio.UPSCALE
+upscaling = kit_studio.upscaling
+art4 = kit_studio.art4
+
+
+def upscaled_art(game: str):
+    """with upscaled_art("fish"): ... -- the drawing below is 4x from the patcher's bundled 4x art."""
+    return kit_studio.upscaled_art(Path(__file__).resolve().parents[1] / "assets" / f"{game}_tycoon_upscaled_art")
+
+
+def piece4(name: str, sheet: Image, rect: tuple, scale: int = 100, flip: bool = False) -> Image:
+    """The 4x picture of `rect` (game-size coordinates) of sheet `name`, scaled by `scale` percent as the game
+    scales it."""
+    piece = scaled_cell(art4(name, sheet), tuple(v * UPSCALE for v in rect), scale)[0]
+    return piece.flipped() if flip else piece
+
+
 def composite(sheets: Sheets, plan, width: int, height: int, origin: tuple[int, int] = (0, 0)) -> Image:
     """Draw a plan (Draw calls, in order) on a transparent width x height canvas, each call
-    moved by -origin."""
-    canvas = Image(width, height)
+    moved by -origin. With Upscaled Art on: a 4x canvas, each cell from the 4x art at 4x its place."""
+    f = upscaling()
+    canvas = Image(width * f, height * f)
     ox, oy = origin
     for call in plan:
         piece, dx, dy = _piece(sheets, call)
-        canvas.draw(piece, call.x + dx - ox, call.y + dy - oy, call.alpha, call.tint)
+        if f != 1:
+            sheet = sheets.image(call.file)
+            rect = cell_rect(sheet.width, sheet.height, call.cols, call.rows, call.cell)
+            piece = piece4(call.file, sheet, rect, call.scale, call.flip)
+        canvas.draw(piece, (call.x + dx - ox) * f, (call.y + dy - oy) * f, call.alpha, call.tint)
     return canvas
 
 

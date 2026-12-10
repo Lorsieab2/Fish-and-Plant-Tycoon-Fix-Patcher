@@ -1,4 +1,4 @@
-/* Sharp Picture (Plant Tycoon) -- "Sharp Full Screen Picture (4K Filter)": the game's picture drawn sharp at the
+/* Sharp Picture (Plant Tycoon) -- "Sharp Full Screen Picture (AI 4K Filter)": the game's picture drawn sharp at the
    window's own size, up to 4K, with the filter of the Virtual Villagers and Virtual Families patchers
    (../common/sharp_picture.h).
 
@@ -13,7 +13,8 @@
    not 800x600, SDL_RenderClear and SDL_RenderCopy then do nothing and SDL_RenderPresent draws the picture with the
    filter into a Direct3D 9Ex device of our own on the game's window and presents it -- black bars at the sides
    (the default), or stretched to fill ("Stretch=1" in "Sharp Picture.ini" beside this DLL, the patcher's Settings
-   window).  At exactly 800x600 SDL draws, as stock.  The game reads the mouse itself (SDL_GetMouseState, window
+   window), in the style the patcher's Picture tab chose ("Style=pixel-sharp" for Pixel-Sharp, else the AI 4K
+   Filter).  At exactly 800x600 SDL draws, as stock.  The game reads the mouse itself (SDL_GetMouseState, window
    pixels), so the mouse is left alone here: every click lands where it did before.  Big Window.dll (the Big Window
    setting), which converts the mouse to the picture's pixels, asks where the filter drew the picture
    (FtfpSharpPictureRect), so bars and stretch both map exactly.
@@ -242,8 +243,12 @@ int __stdcall FtfpStartup(void) {
     wchar_t ini[1024];
     if (installed) return 1;
     __try {
-        if (beside(ini, L"Sharp Picture.ini")) sp_stretch = GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini) == 1;
+        if (beside(ini, L"Sharp Picture.ini")) {
+            sp_stretch = GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini) == 1;
+            sp_style = sp_read_style(ini);   /* the Picture tab: Pixel-Sharp or AI 4K Filter */
+        }
         installed = install();
+        if (installed && beside(ini, L"Sharp Picture.ini")) sp_start_upscaled_art(ini);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         installed = 0;
     }

@@ -70876,7 +70876,7 @@
       "id": "big_window",
       "name": "Big Window (1024x768)",
       "summary": "The game's window opens at 1024x768 instead of 800x600, and is that size again after full screen. The picture fills it, scaled, and the mouse lands where you point.",
-      "description": "The game's window opens big: 1024x768 instead of 800x600, the window size of the newer LDW games (bigger still on the screen with Windows display scaling, for example 1536x1152 at 150%). It is that size again after full screen and after the screensaver. The picture has the same shape, so it fills the window, scaled with Windows' smoothing (or with the sharp filter when Sharp Full Screen Picture (4K Filter) is on), and the mouse lands where you point. On a screen too small for it, the window is as big as fits, but never smaller than 800x600. You can still resize or maximize the window. Needs Maximizable window. Full screen is unchanged. Not yet seen in a running game. Runs as a companion DLL the game loads at start, after the others; saves and game files are unchanged.",
+      "description": "The game's window opens big: 1024x768 instead of 800x600, the window size of the newer LDW games (bigger still on the screen with Windows display scaling, for example 1536x1152 at 150%). It is that size again after full screen and after the screensaver. The picture has the same shape, so it fills the window, scaled with Windows' smoothing (or with the sharp filter when Sharp Full Screen Picture (AI 4K Filter) is on), and the mouse lands where you point. On a screen too small for it, the window is as big as fits, but never smaller than 800x600. You can still resize or maximize the window. Needs Maximizable window. Full screen is unchanged. Not yet seen in a running game. Runs as a companion DLL the game loads at start, after the others; saves and game files are unchanged.",
       "category": "main",
       "default": true,
       "requires_settings": [
@@ -70897,9 +70897,9 @@
     },
     {
       "id": "sharp_picture",
-      "name": "Sharp Full Screen Picture (4K Filter)",
+      "name": "Sharp Full Screen Picture (AI 4K Filter)",
       "summary": "Draws the game's picture sharp at the window's own size, up to 4K: smooth, crisp edges and text instead of blurred, when the window is maximized, resized or shows the screensaver.",
-      "description": "Whenever Maximizable window shows the picture bigger or smaller than 800x600 (a maximized or resized window, the screensaver), the picture is drawn with the sharp filter instead of Windows' smoothing, in the same place with the same black bars, so every click lands where it did. Needs Maximizable window (full screen is a real 800x600 screen mode in Fish Tycoon, so it is not changed). A filter made for these games (not an AI upscale; no art is replaced), the one the Virtual Villagers and Virtual Families patchers use: an edge-directed 2x scaler (twice, 4x, when the picture is shown more than twice its size), then a Catmull-Rom fit to the window, drawn by the graphics card (Direct3D 9). When the computer's graphics cannot keep up, it switches to a lighter version of the filter by itself. If the graphics card cannot run it, the game draws its picture as before. At the game's own size, 800x600, nothing changes. Not yet seen in a running game (checked with the game's own drawing code and the filter's reference). Runs as a companion DLL the game loads at start, after the others; saves and game files are unchanged.",
+      "description": "Whenever Maximizable window shows the picture bigger or smaller than 800x600 (a maximized or resized window, the screensaver), the picture is drawn with the sharp filter instead of Windows' smoothing, in the same place with the same black bars, so every click lands where it did. Needs Maximizable window (full screen is a real 800x600 screen mode in Fish Tycoon, so it is not changed). An AI filter made for these games (the AI 4K Filter; no art is replaced), the one the Virtual Villagers and Virtual Families patchers use: an edge-directed 2x scaler (twice, 4x, when the picture is shown more than twice its size), then a Catmull-Rom fit to the window, drawn by the graphics card (Direct3D 9). When the computer's graphics cannot keep up, it switches to a lighter version of the filter by itself. If the graphics card cannot run it, the game draws its picture as before. At the game's own size, 800x600, nothing changes. Not yet seen in a running game (checked with the game's own drawing code and the filter's reference). Runs as a companion DLL the game loads at start, after the others; saves and game files are unchanged.",
       "category": "main",
       "default": false,
       "separate_output": true,
@@ -70913,8 +70913,14 @@
           {
             "path": "Sharp Picture.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Sharp Picture.dll",
-            "size": 107008,
-            "sha256": "8C94F90E4C2E320DE678B632712220B8332D9AA7D1B25D1B8474B69DBF432153"
+            "size": 109056,
+            "sha256": "56217145E38D9E8959007572DBB571279E3CEB4CE81F20697E34D8F461DB3969"
+          },
+          {
+            "path": "Upscaled Art.dll",
+            "destination": "Fish Tycoon Fix Patcher DLLs/Upscaled Art.dll",
+            "size": 124416,
+            "sha256": "314D3B67C7F98F0527A243927486E97666FCE3F8EC4F2CE1EA741C7B76A4FB0A"
           }
         ]
       }

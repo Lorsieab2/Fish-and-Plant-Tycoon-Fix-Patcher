@@ -1,4 +1,4 @@
-"""Sharp Full Screen Picture (4K Filter): "Sharp Picture.dll" in both games (native/ftfp_fish_sharp_picture,
+"""Sharp Full Screen Picture (AI 4K Filter): "Sharp Picture.dll" in both games (native/ftfp_fish_sharp_picture,
 native/ftfp_plant_sharp_picture; the filter is native/common/sharp_picture.h, after the Virtual Villagers and
 Virtual Families patchers).
 
@@ -73,14 +73,18 @@ class TheRows(unittest.TestCase):
     def test_off_by_default_and_a_pinned_loader_tail(self) -> None:
         for game in ("fish", "plant"):
             s = setting(game)
-            self.assertEqual(s["name"], "Sharp Full Screen Picture (4K Filter)")
+            self.assertEqual(s["name"], "Sharp Full Screen Picture (AI 4K Filter)")
             self.assertIs(s["default"], False)
             data = dll(game).read_bytes()
             folder = "Fish Tycoon Fix Patcher DLLs" if game == "fish" else "Plant Tycoon Fix Patcher DLLs"
             self.assertEqual(s["companion"], {
                 "source": f"assets/{game}_tycoon_sharp_picture", "loader_tail": DLL_NAME,
-                "files": [{"path": DLL_NAME, "destination": f"{folder}/{DLL_NAME}", "size": len(data),
-                           "sha256": hashlib.sha256(data).hexdigest().upper()}]})
+                "files": [{"path": name, "destination": f"{folder}/{name}", "size": len(blob),
+                           "sha256": hashlib.sha256(blob).hexdigest().upper()}
+                          for name, blob in ((DLL_NAME, data), ("Upscaled Art.dll",
+                                             (dll(game).parent / "Upscaled Art.dll").read_bytes()))]})
+            # Upscaled Art.dll is started by Sharp Picture.dll, only for Style=upscaled-art
+            self.assertIn("sp_start_upscaled_art(ini)", source(game))
             # a loader tail: no executable pin names it
             self.assertFalse(any(SETTING in key.split(",") for key in manifest(game)["patched_sha256_by_settings"]))
         self.assertEqual(setting("fish")["requires_settings"], ["maximizable_window"])
@@ -92,11 +96,19 @@ class TheRows(unittest.TestCase):
         for fit, value in (("bars", 0), (None, 0), ("stretch", 1), ("anything", 0)):
             path, data = fish_patcher.sharp_picture_ini(m, {SETTING}, fit)
             self.assertEqual(path, "Plant Tycoon Fix Patcher DLLs/Sharp Picture.ini")
-            self.assertIn(f"[Sharp Picture]\r\nStretch={value}\r\n".encode(), data)
+            self.assertIn(f"\r\nStretch={value}\r\n".encode(), data)
+            self.assertIn(b"[Sharp Picture]\r\nStyle=ai-4k\r\n", data)
         with tempfile.TemporaryDirectory() as tmp:
             done = fish_patcher.install_sharp_picture_ini(m, {SETTING}, Path(tmp), "stretch")
             self.assertEqual(done[0]["path"], "Plant Tycoon Fix Patcher DLLs/Sharp Picture.ini")
             self.assertIn(b"Stretch=1", (Path(tmp) / done[0]["path"]).read_bytes())
+        # the Picture tab's style, for either game (an unknown one is the AI 4K Filter)
+        for game in ("fish", "plant"):
+            for style, written in (("pixel-sharp", "pixel-sharp"), ("upscaled-art", "upscaled-art"),
+                                   (None, "ai-4k"), ("odd", "ai-4k")):
+                _, data = fish_patcher.sharp_picture_ini(manifest(game), {SETTING}, "bars", style)
+                self.assertIn(f"Style={written}\r\n".encode(), data)
+            self.assertIn("sp_read_style(ini)", source(game))
         # the DLL reads exactly that key
         self.assertIn('GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini)', source("plant"))
 
@@ -369,7 +381,7 @@ def previews(out_dir: Path) -> list[Path]:
             draw = ImageDraw.Draw(sheet)
             stock = "Maximizable window today (smoothing)" if game == "fish" else "Today (SDL, nearest pixel)"
             draw.text((10, 8), f"{title} Tycoon at 1920x1080 - {stock}", fill=(255, 255, 255))
-            draw.text((1960, 8), f"Sharp Full Screen Picture (4K Filter), {'4x' if r['stages'] == 2 else '2x'}",
+            draw.text((1960, 8), f"Sharp Full Screen Picture (AI 4K Filter), {'4x' if r['stages'] == 2 else '2x'}",
                       fill=(255, 255, 255))
             draw.text((10, 1086), "Detail, 4x enlarged", fill=(255, 255, 255))
             path = out_dir / f"Sharp Picture preview - {title}.png"

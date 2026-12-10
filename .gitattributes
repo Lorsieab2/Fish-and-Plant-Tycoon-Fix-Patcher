@@ -25,3 +25,6 @@ translations/**/*.tsv -text
 assets/translations/word-lists/** -text
 assets/fish_tycoon_sharp_picture/** -text
 assets/plant_tycoon_sharp_picture/** -text
+
+# the picture kit is copied byte for byte into every patcher (SHA256SUMS): never convert its line endings
+src/picture_kit/** -text

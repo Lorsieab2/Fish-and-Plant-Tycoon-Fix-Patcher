@@ -11,3 +11,5 @@ Picture Studio Pictures/
 translation_choice.json
 translations/*.txt
 translations/Shared/
+/Upscaled Art cache/
+/tools/
