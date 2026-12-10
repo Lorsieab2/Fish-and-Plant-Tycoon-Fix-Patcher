@@ -45,11 +45,38 @@
 #include <string.h>
 #include <wchar.h>
 
+/* 1 if the n bytes at a and b are the same: SSE2, 64 bytes a step (the compiler's own memcmp here is 4 bytes a step,
+   and these compares run on every draw). */
+static int ua_same(const void *a, const void *b, size_t n) {
+    const unsigned char *p = (const unsigned char *)a, *q = (const unsigned char *)b;
+    while (n >= 64) {
+        __m128i d = _mm_or_si128(
+            _mm_or_si128(_mm_xor_si128(_mm_loadu_si128((const __m128i *)p), _mm_loadu_si128((const __m128i *)q)),
+                         _mm_xor_si128(_mm_loadu_si128((const __m128i *)(p + 16)), _mm_loadu_si128((const __m128i *)(q + 16)))),
+            _mm_or_si128(_mm_xor_si128(_mm_loadu_si128((const __m128i *)(p + 32)), _mm_loadu_si128((const __m128i *)(q + 32))),
+                         _mm_xor_si128(_mm_loadu_si128((const __m128i *)(p + 48)), _mm_loadu_si128((const __m128i *)(q + 48)))));
+        if (_mm_movemask_epi8(_mm_cmpeq_epi8(d, _mm_setzero_si128())) != 0xFFFF) return 0;
+        p += 64;
+        q += 64;
+        n -= 64;
+    }
+    while (n >= 16) {
+        if (_mm_movemask_epi8(_mm_cmpeq_epi8(_mm_loadu_si128((const __m128i *)p), _mm_loadu_si128((const __m128i *)q))) != 0xFFFF) return 0;
+        p += 16;
+        q += 16;
+        n -= 16;
+    }
+    while (n > 0) {
+        if (*p++ != *q++) return 0;
+        --n;
+    }
+    return 1;
+}
 /* The game's screen: 800x600, or 1024x768 (VV5, VF2), chosen by the includer with ua_size() before ua_start().  The
    tables are sized for the biggest; the tiles are 40x40 at 800x600 and 32x32 at 1024x768 (both divide the screen). */
 #define UA_MAX_W 1024
 #define UA_MAX_H 768
-static int ua_w = 800, ua_h = 600, ua_ts = 40;
+static int ua_w = 800, ua_h = 600, ua_ts = 40, ua_tx = 20, ua_ty = 15, ua_cx = 100, ua_cy = 75, ua_sw = 3200, ua_sh = 2400;
 #define UA_W ua_w
 #define UA_H ua_h
 /* 1 if the game's screen is one Upscaled Art draws (800x600 or 1024x768); call before ua_start(). */
@@ -59,23 +86,32 @@ static int ua_size(int w, int h) {
     else return 0;
     ua_w = w;
     ua_h = h;
+    ua_tx = w / ua_ts;   /* (worked out once: the per-frame loops use them) */
+    ua_ty = h / ua_ts;
+    ua_cx = w / 8;
+    ua_cy = h / 8;
+    ua_sw = w * 4;
+    ua_sh = h * 4;
     return 1;
 }
 #define UA_K 4                          /* the art's scale */
-#define UA_SW (UA_W * UA_K)
-#define UA_SH (UA_H * UA_K)
+#define UA_SW ua_sw
+#define UA_SH ua_sh
 #define UA_TOL 24                       /* a 4x4 block's average may differ this much from the pixel's neighbors */
 #define UA_SHIFT 12                     /* an off block is moved to its pixel's value when the move is this small */
 #define UA_MAX_BAD 20                   /* percent of a picture's blocks that may be off before its art is unused */
 #define UA_MAX_CHANGES 3                /* times a picture's art is made again after the game changed it */
 #define UA_TEX_BUDGET (768u << 20)      /* art kept on the GPU (bytes); least recently drawn goes first */
 #define UA_BUCKETS 1024
+#define UA_SYNC_STEP 4                  /* rows looked at first under a blended draw: one in this many (see ua_sync) */
+#define UA_ROW_STEP 8                   /* a big picture's rows compared per draw: one in this many (see ua_art_for) */
+static unsigned int ua_frame_no;        /* frames shown */
 #define UA_TS ua_ts                     /* the screen's tiles (UA_TX x UA_TY of them) */
-#define UA_TX (UA_W / UA_TS)
-#define UA_TY (UA_H / UA_TS)
+#define UA_TX ua_tx
+#define UA_TY ua_ty
 #define UA_CS 8                         /* the screen's cells: the smooth 4x is made in those that need it */
-#define UA_CX (UA_W / UA_CS)
-#define UA_CY (UA_H / UA_CS)
+#define UA_CX ua_cx
+#define UA_CY ua_cy
 #define UA_MAX_TILES ((UA_MAX_W / 32) * (UA_MAX_H / 32))   /* tables of tiles and cells, sized for the biggest screen */
 #define UA_MAX_CELLS ((UA_MAX_W / UA_CS) * (UA_MAX_H / UA_CS))
 #if UA_CS != 8
@@ -932,12 +968,17 @@ static ua_entry *ua_art_for(void *surface, const ua_format *f, int sx, int sy, i
             return NULL;
         }
     } else {
-        for (y = sy; y < sy + sh; ++y) {
-            if (memcmp(pixels + (size_t)y * pitch + (size_t)sx * 4, e->ref + (size_t)y * w + sx, (size_t)sw * 4) != 0) {
+        /* Has the game changed the picture?  One row in UA_ROW_STEP is compared per draw, a different one each frame,
+           so a change is seen within UA_ROW_STEP frames at a fraction of the cost (the GPU's check of every block it
+           draws keeps the screen right meanwhile).  A small picture is compared whole. */
+        int step = sw * sh >= 4096 ? UA_ROW_STEP : 1, changed = 0;
+        for (y = sy + (int)((ua_frame_no + (unsigned int)sy) % (unsigned int)step); y < sy + sh; y += step) {
+            if (!ua_same(pixels + (size_t)y * pitch + (size_t)sx * 4, e->ref + (size_t)y * w + sx, (size_t)sw * 4)) {
+                changed = 1;
                 break;
             }
         }
-        if (y < sy + sh) {   /* the game changed the picture */
+        if (changed) {   /* the game changed the picture */
             ua_drop_art(e);
             e->serial = ++ua_serial;
             e->state = ++e->changes > UA_MAX_CHANGES || e->parent != NULL ? UA_NONE : UA_NEW;
@@ -1032,10 +1073,20 @@ static int ua_clip_screen(int *x, int *y, int *w, int *h) {
 static void ua_sync(int x, int y, int w, int h) {
     int i, j;
     if (!ua_live || ua_reset || !ua_clip_screen(&x, &y, &w, &h)) return;
+    if (h >= 2 * UA_SYNC_STEP) {   /* a quick look first: one row in UA_SYNC_STEP (a different one each frame) */
+        int found = 0;
+        for (j = y + (int)(ua_frame_no % UA_SYNC_STEP); j < y + h; j += UA_SYNC_STEP) {
+            if (!ua_same(ua_screen + (size_t)j * ua_screen_pitch + (size_t)x * 4, ua_ref + (size_t)j * UA_W + x, (size_t)w * 4)) {
+                found = 1;
+                break;
+            }
+        }
+        if (!found) return;   /* (a change it missed is caught by the GPU's check of the blocks drawn over it) */
+    }
     for (j = y; j < y + h; ++j) {
         const unsigned int *now = (const unsigned int *)(ua_screen + (size_t)j * ua_screen_pitch) + x;
         unsigned int *was = ua_ref + (size_t)j * UA_W + x;
-        if (memcmp(now, was, (size_t)w * 4) == 0) continue;
+        if (ua_same(now, was, (size_t)w * 4)) continue;
         for (i = 0; i < w; ++i) {
             if (now[i] != was[i]) {
                 was[i] = now[i];
@@ -1808,6 +1859,7 @@ static int ua_frame(void) {
     static RECT r[UA_MAX_CELLS];
     IDirect3DDevice9 *dev = (IDirect3DDevice9 *)ua_dev;
     int n, t, y, i, x0, y0, x1, y1, tx, ty;
+    ++ua_frame_no;
     ua_collect();
     if (ua_reset) {
         for (y = 0; y < UA_H; ++y) {
