@@ -13,6 +13,7 @@ the drawing, checking and showing is native/common/upscaled_art.h).
 """
 from __future__ import annotations
 
+import os
 import random
 import re
 import struct
@@ -311,6 +312,19 @@ class TheHarness(unittest.TestCase):
         m = re.search(r"frames (\d+) off (\d+)", out)
         self.assertIsNotNone(m, out)
         self.assertEqual(int(m.group(2)), 0, out)
+
+    def test_a_1024x768_game(self) -> None:
+        # VV5 and VF2: a 4096x3072 picture, 32x32 tiles (ua_size).
+        env = dict(os.environ, UA_SCREEN_1024="1")
+        for kind in ("busy", "change"):
+            result = subprocess.run([str(self.exe), "scenario", "3", "8", kind], capture_output=True, text=True,
+                                    timeout=900, env=env)
+            if result.returncode == 3:
+                raise unittest.SkipTest("no Direct3D 9Ex device here: " + result.stdout.strip())
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            m = re.search(r"frames (\d+) off (\d+) art (\d+) of (\d+)", result.stdout)
+            self.assertEqual(int(m.group(2)), 0, result.stdout)
+            self.assertEqual(int(m.group(4)), 8 * 1024 * 768, result.stdout)
 
     def test_the_art_check(self) -> None:
         w, h = 30, 20

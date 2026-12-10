@@ -503,7 +503,7 @@ static int run_scenario(unsigned int seed, int frames, int kind) {
             wait_for_gpu();
             QueryPerformanceCounter(&a);
             if (getenv("UA_PASSES") != NULL) {   /* (each pass timed on its own) */
-                static RECT r[UA_CX * UA_CY];
+                static RECT r[UA_MAX_CELLS];
                 static double pass[6];
                 LARGE_INTEGER p0, p1;
                 int n, t, i;
@@ -710,6 +710,7 @@ static int run_show(int cw, int ch, int px, int py, int pw, int ph, const char *
 int main(int argc, char **argv) {
     QueryPerformanceFrequency(&freq);
     setup();
+    if (getenv("UA_SCREEN_1024") != NULL) ua_size(1024, 768);   /* a 1024x768 game (VV5, VF2) */
     if (argc == 6 && strcmp(argv[1], "check") == 0) return run_check(argv[2], argv[3], atoi(argv[4]), atoi(argv[5]));
     if ((argc == 4 || argc == 5) && strcmp(argv[1], "scenario") == 0) {
         int kind = argc == 5 ? (strcmp(argv[4], "fade") == 0 ? 1 : (strcmp(argv[4], "change") == 0 ? 2 : (strcmp(argv[4], "calm") == 0 ? 3 : 0))) : 0;

@@ -1,4 +1,4 @@
-// Upscaled Art: the 3200x2400 picture on the GPU (native/common/upscaled_art.h), shader model 3.
+// Upscaled Art: the 4x picture (3200x2400, or 4096x3072 for a 1024x768 game) on the GPU (native/common/upscaled_art.h), shader model 3.
 //
 //   draw_blend, draw_copy  one picture's 4x art into the shadow (a quad a draw; bilinear on premultiplied texels,
 //                          clamped to the drawn rectangle; blend: premultiplied "over" times the draw's alpha;
@@ -17,7 +17,7 @@ sampler2D picture : register(s0);       // all POINT, CLAMP
 sampler2D shadow : register(s1);
 sampler2D smooth : register(s2);
 sampler2D decision : register(s3);
-float4 c_axis : register(c0);           // fit_*: (offset, out size, in size, -) along the pass's axis
+float4 c_axis : register(c0);           // fit_*: (offset, out size, in size, the picture's height) along the pass's axis
 float4 c_kernel : register(c1);         // fit_*: (stretch, support, taps, rows picture's width)
 float4 c_small : register(c2);          // 1/w, 1/h, w, h of the screen-sized textures (draw_*: of the art)
 float4 c_big : register(c3);            // 1/w, 1/h, w, h of the 4x textures
@@ -207,7 +207,7 @@ float4 resample(float at_, float other, float in_size, float other_size, bool al
 float4 fit_rows(float2 vpos : VPOS) : COLOR
 {
     // the target is (window width) x (picture height): rows are the picture's own
-    return resample(vpos.x + 0.5, (vpos.y + 0.5) / 2400.0, c_axis.z, 2400.0, true);
+    return resample(vpos.x + 0.5, (vpos.y + 0.5) / c_axis.w, c_axis.z, c_axis.w, true);
 }
 
 float4 fit_columns(float2 vpos : VPOS) : COLOR

@@ -45,8 +45,22 @@
 #include <string.h>
 #include <wchar.h>
 
-#define UA_W 800
-#define UA_H 600
+/* The game's screen: 800x600, or 1024x768 (VV5, VF2), chosen by the includer with ua_size() before ua_start().  The
+   tables are sized for the biggest; the tiles are 40x40 at 800x600 and 32x32 at 1024x768 (both divide the screen). */
+#define UA_MAX_W 1024
+#define UA_MAX_H 768
+static int ua_w = 800, ua_h = 600, ua_ts = 40;
+#define UA_W ua_w
+#define UA_H ua_h
+/* 1 if the game's screen is one Upscaled Art draws (800x600 or 1024x768); call before ua_start(). */
+static int ua_size(int w, int h) {
+    if (w == 800 && h == 600) ua_ts = 40;
+    else if (w == 1024 && h == 768) ua_ts = 32;
+    else return 0;
+    ua_w = w;
+    ua_h = h;
+    return 1;
+}
 #define UA_K 4                          /* the art's scale */
 #define UA_SW (UA_W * UA_K)
 #define UA_SH (UA_H * UA_K)
@@ -56,12 +70,14 @@
 #define UA_MAX_CHANGES 3                /* times a picture's art is made again after the game changed it */
 #define UA_TEX_BUDGET (768u << 20)      /* art kept on the GPU (bytes); least recently drawn goes first */
 #define UA_BUCKETS 1024
-#define UA_TS 40                        /* the screen's tiles (UA_TX x UA_TY of them) */
+#define UA_TS ua_ts                     /* the screen's tiles (UA_TX x UA_TY of them) */
 #define UA_TX (UA_W / UA_TS)
 #define UA_TY (UA_H / UA_TS)
 #define UA_CS 8                         /* the screen's cells: the smooth 4x is made in those that need it */
 #define UA_CX (UA_W / UA_CS)
 #define UA_CY (UA_H / UA_CS)
+#define UA_MAX_TILES ((UA_MAX_W / 32) * (UA_MAX_H / 32))   /* tables of tiles and cells, sized for the biggest screen */
+#define UA_MAX_CELLS ((UA_MAX_W / UA_CS) * (UA_MAX_H / UA_CS))
 #if UA_CS != 8
 #error "the screen scan reads 8 pixels at a time"
 #endif
@@ -963,11 +979,11 @@ static int ua_screen_pitch;             /* includer before each call below (the 
 static unsigned int *ua_ref;            /* UA_W x UA_H: the screen pixel each block stands for (raw) */
 static unsigned int *ua_up;             /* UA_W x UA_H: the screen as the GPU has it */
 static unsigned char *ua_redo;          /* UA_W x UA_H: 1 where the block is to be made again from the screen */
-static unsigned char ua_t_up[UA_TX * UA_TY];      /* tiles to upload */
-static unsigned char ua_c_smooth[UA_CX * UA_CY];  /* cells with blocks to make again: their smooth 4x made */
-static unsigned char ua_t_dirty[UA_TX * UA_TY];   /* tiles to check (decide and apply) */
-static unsigned char ua_t_redo[UA_TX * UA_TY];    /* tiles with blocks to make again */
-static unsigned char ua_t_redone[UA_TX * UA_TY];  /* ... last frame (their marks are cleared on the GPU now) */
+static unsigned char ua_t_up[UA_MAX_TILES];      /* tiles to upload */
+static unsigned char ua_c_smooth[UA_MAX_CELLS];  /* cells with blocks to make again: their smooth 4x made */
+static unsigned char ua_t_dirty[UA_MAX_TILES];   /* tiles to check (decide and apply) */
+static unsigned char ua_t_redo[UA_MAX_TILES];    /* tiles with blocks to make again */
+static unsigned char ua_t_redone[UA_MAX_TILES];  /* ... last frame (their marks are cleared on the GPU now) */
 
 /* The tiles a rectangle of screen pixels (x0, y0)-(x1, y1) touches, flagged (the passes take the pixels around a
    tile that its changes reach). */
@@ -1382,6 +1398,14 @@ static int ua_make_device(HWND hwnd, int cw, int ch) {
     ua_hwnd = hwnd;
     ua_reset = 1;
     dev = (IDirect3DDevice9 *)ua_dev;
+    {   /* the 4x picture (4096x3072 for a 1024x768 game) and shader model 3: else the game keeps its picture style */
+        D3DCAPS9 caps;
+        if (FAILED(IDirect3DDevice9_GetDeviceCaps(dev, &caps)) || caps.MaxTextureWidth < (DWORD)UA_SW ||
+            caps.MaxTextureHeight < (DWORD)UA_SH || caps.PixelShaderVersion < D3DPS_VERSION(3, 0) ||
+            caps.VertexShaderVersion < D3DVS_VERSION(3, 0)) {
+            return 0;
+        }
+    }
     if (FAILED(IDirect3DDevice9_CreateVertexShader(dev, (const DWORD *)g_ua_vs_quad, &ua_vs)) ||
         FAILED(IDirect3DDevice9_CreateVertexShader(dev, (const DWORD *)g_ua_vs_draw, &ua_vs_draw)) ||
         FAILED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_ua_fit_rows, &ua_rows)) ||
@@ -1490,7 +1514,7 @@ static int ua_rects(const unsigned char *flags, int gx, int gy, int size, int ma
    (w x h): one draw, a quad for each. */
 static void ua_run(IDirect3DPixelShader9 *ps, IDirect3DSurface9 *to, const RECT *r, int n, int k, int margin, int w,
                    int h) {
-    static float v[6 * UA_CX * UA_CY][4];
+    static float v[6 * UA_MAX_CELLS][4];
     static const int corner[6] = {0, 1, 2, 2, 1, 3};
     IDirect3DDevice9 *dev = (IDirect3DDevice9 *)ua_dev;
     int i, c, m = 0;
@@ -1739,12 +1763,12 @@ static void ua_draw_tiles(const ua_draw *d, int *x0, int *y0, int *x1, int *y1) 
 /* The frame: the worker's results taken, the screen's changes found and uploaded, and on the GPU, where the screen
    changed: the frame's draws, the smooth 4x and the check of every block.  The rectangles made again (screen
    pixels) are left in ua_fit_r for the fit.  0 on failure. */
-static RECT ua_fit_r[UA_CX * UA_CY];
+static RECT ua_fit_r[UA_MAX_CELLS];
 static int ua_fit_n;
-static unsigned char ua_t_lesser[UA_TX * UA_TY];  /* tiles with blocks made from the screen (art may do better) */
+static unsigned char ua_t_lesser[UA_MAX_TILES];  /* tiles with blocks made from the screen (art may do better) */
 
 static int ua_frame(void) {
-    static RECT r[UA_CX * UA_CY];
+    static RECT r[UA_MAX_CELLS];
     IDirect3DDevice9 *dev = (IDirect3DDevice9 *)ua_dev;
     int n, t, y, i, x0, y0, x1, y1, tx, ty;
     ua_collect();
@@ -1879,7 +1903,7 @@ static void ua_pass(IDirect3DPixelShader9 *ps, IDirect3DTexture9 *from, IDirect3
 /* The shadow fitted into the window's picture (ua_W, cw x ch) at the picture's rectangle (px, py, pw, ph): whole,
    or where the shadow was made again; then into the back buffer.  0 on failure. */
 static int ua_render(int px, int py, int pw, int ph) {
-    static RECT rows[UA_CX * UA_CY], columns[UA_CX * UA_CY];
+    static RECT rows[UA_MAX_CELLS], columns[UA_MAX_CELLS];
     static int last[4];
     IDirect3DDevice9 *dev = (IDirect3DDevice9 *)ua_dev;
     IDirect3DSurface9 *back = NULL;
@@ -1894,6 +1918,7 @@ static int ua_render(int px, int py, int pw, int ph) {
     ua_states();
     ua_axis(c, c + 4, px, pw, UA_SW);
     ua_axis(k, k + 4, py, ph, UA_SH);
+    c[3] = (float)UA_SH;      /* the picture's height (the rows pass) */
     k[7] = (float)ua_mid_w;   /* the rows picture's width */
     if (whole) {
         ua_pass(ua_rows, ua_S.tex, ua_mid.surf, c);
