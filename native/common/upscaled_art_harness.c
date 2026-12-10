@@ -290,8 +290,35 @@ static void game_ex(fake_surface *src, int x, int y, int sx1, int sy1, int sx2, 
     dll_out();
 }
 
-/* The frame shown as the DLLs show it. */
-static int show_frame(void) {
+/* A game's mirrored and tinted blitter (VV/VF-style: the color multiplied by a tint), unscaled, through ua_drew. */
+static void game_drew(fake_surface *src, int x, int y, int sx1, int sy1, int sw, int sh, float alpha, unsigned int tint,
+                      unsigned int flags) {
+    int i, j, c;
+    unsigned int ga = (unsigned int)(alpha * 255.0f + 0.5f);
+    use_screen();
+    dll_in();
+    ua_sync(x, y, sw, sh);
+    dll_out();
+    for (j = 0; j < sh; ++j) {
+        for (i = 0; i < sw; ++i) {
+            int X = x + i, Y = y + j;
+            int u = (flags & UA_DREW_FLIP_X) ? sw - 1 - i : i, v = (flags & UA_DREW_FLIP_Y) ? sh - 1 - j : j;
+            unsigned int s, a, out = 0;
+            if (X < 0 || Y < 0 || X >= UA_W || Y >= UA_H) continue;
+            s = ((unsigned int *)src->pixels)[(size_t)(sy1 + v) * src->w + sx1 + u];
+            for (c = 0; c < 24; c += 8) out |= ((((s >> c) & 0xFFu) * ((tint >> c) & 0xFFu) + 127u) / 255u) << c;
+            s = (s & 0xFF000000u) | out;
+            a = (src->flags & 0x10000u) ? ((s >> 24) * ga + 127) >> 8 : ga;
+            ((unsigned int *)screen->pixels)[(size_t)Y * UA_W + X] =
+                blend1(((unsigned int *)screen->pixels)[(size_t)Y * UA_W + X], s, a);
+        }
+    }
+    dll_in();
+    ua_drew(src, sx1, sy1, sw, sh, x, y, sw, sh, alpha, tint, UA_DREW_BLEND | flags, 0);
+    dll_out();
+}
+
+/* The frame shown as the DLLs show it. */static int show_frame(void) {
     int x, y, w, h, ok;
     use_screen();
     dll_in();
@@ -403,6 +430,11 @@ static void game_frame(fake_surface *background, fake_surface *cover, fake_surfa
         }
         if (rnd_in(0, 2) == 0) {
             game_blit(s, sx, sy, w, h, rnd_in(-60, UA_W), rnd_in(-60, UA_H));
+        } else if (kind != 3 && rnd_in(0, 3) == 0) {   /* mirrored and tinted (ua_drew) */
+            unsigned int tint = rnd_in(0, 1) ? 0xFFFFFFu : (rnd() & 0xFFFFFFu) | 0x404040u;
+            game_drew(s, rnd_in(-60, UA_W), rnd_in(-60, UA_H), sx, sy, w, h,
+                      rnd_in(0, 2) == 0 ? 1.0f : (float)rnd_in(5, 100) / 100.0f, tint,
+                      (rnd_in(0, 1) ? UA_DREW_FLIP_X : 0u) | (rnd_in(0, 1) ? UA_DREW_FLIP_Y : 0u));
         } else {
             float scale = rnd_in(0, 3) == 0 ? 1.0f : 0.4f + (float)rnd_in(0, 160) / 100.0f;
             float alpha = rnd_in(0, 2) == 0 ? 1.0f : (float)rnd_in(5, 100) / 100.0f;
@@ -596,8 +628,57 @@ static int run_scenario(unsigned int seed, int frames, int kind) {
     return 0;
 }
 
-/* ------------------------------------------------------------------------- show */
+/* ------------------------------------------------------------------------- mirrored */
 
+/* One picture of random pixels drawn mirrored (`flags`: UA_DREW_FLIP_X / _Y) through ua_drew once its art is ready:
+   each shadow pixel it covers must be the art's pixel read the mirrored way (the never-wrong passes would hide a
+   mirroring mistake by remaking the blocks from the screen, so this looks at the art itself). */
+static int run_mirrored(unsigned int flags) {
+    const int X0 = 100, Y0 = 80, W = 64, H = 48;
+    fake_surface *sprite;
+    const unsigned int *shadow;
+    unsigned int *art;
+    int aw = 0, ah = 0, i, j, f, bad = 0;
+    window = CreateWindowExW(0, L"STATIC", L"upscaled art harness", WS_POPUP, 0, 0, CW, CH, NULL, NULL, NULL, NULL);
+    if (window == NULL) return 2;
+    screen = make_surface(UA_W, UA_H, 0);
+    sprite = load_picture(W, H, 0, 1, 0);
+    use_screen();
+    if (!ua_start() || !show_frame()) {
+        printf("no Direct3D 9Ex device\n");
+        return 3;
+    }
+    for (f = 0; f < 3; ++f) {   /* the first draw hands the picture to the worker; then drawn from its art */
+        game_drew(sprite, X0, Y0, 0, 0, W, H, 1.0f, 0xFFFFFFu, flags);
+        if (!show_frame()) return 4;
+        wait_for_art();
+        wait_for_gpu();
+    }
+    shadow = read_shadow();
+    art = ua_decode(art_files[0].path, &aw, &ah);
+    if (shadow == NULL || art == NULL || aw != W * UA_K || ah != H * UA_K) {
+        printf("no read back\n");
+        return 4;
+    }
+    for (j = 0; j < ah; ++j) {
+        for (i = 0; i < aw; ++i) {
+            int u = (flags & UA_DREW_FLIP_X) ? aw - 1 - i : i, v = (flags & UA_DREW_FLIP_Y) ? ah - 1 - j : j, c;
+            unsigned int s = shadow[(size_t)(UA_K * Y0 + j) * UA_SW + UA_K * X0 + i], a = art[(size_t)v * aw + u];
+            for (c = 0; c < 24; c += 8) {
+                int d = (int)((s >> c) & 0xFFu) - (int)((a >> c) & 0xFFu);
+                if (d > 2 || d < -2) {
+                    ++bad;
+                    break;
+                }
+            }
+        }
+    }
+    free(art);
+    printf("mirrored %u: %d of %d pixels off the art\n", flags, bad, aw * ah);
+    return 0;
+}
+
+/* ------------------------------------------------------------------------- show */
 static double cr(double x) {
     x = fabs(x);
     if (x < 1.0) return (1.5 * x - 2.5) * x * x + 1.0;
@@ -712,6 +793,7 @@ int main(int argc, char **argv) {
     setup();
     if (getenv("UA_SCREEN_1024") != NULL) ua_size(1024, 768);   /* a 1024x768 game (VV5, VF2) */
     if (argc == 6 && strcmp(argv[1], "check") == 0) return run_check(argv[2], argv[3], atoi(argv[4]), atoi(argv[5]));
+    if (argc == 3 && strcmp(argv[1], "mirrored") == 0) return run_mirrored((unsigned int)atoi(argv[2]));
     if ((argc == 4 || argc == 5) && strcmp(argv[1], "scenario") == 0) {
         int kind = argc == 5 ? (strcmp(argv[4], "fade") == 0 ? 1 : (strcmp(argv[4], "change") == 0 ? 2 : (strcmp(argv[4], "calm") == 0 ? 3 : 0))) : 0;
         return run_scenario((unsigned int)atoi(argv[2]), atoi(argv[3]), kind);

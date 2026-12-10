@@ -1229,21 +1229,58 @@ static int ua_ex_rect(int x, int y, int sw, int sh, float scale, int centered, i
     return 1;
 }
 
-/* After the game's scaled or faded blit: the same draw into the shadow (bilinear in the art, blended). */
-static void ua_after_ex(void *src, int sx, int sy, int sw, int sh, const int r[4], float alpha) {
+/* ua_drew's flags */
+#define UA_DREW_BLEND 1u       /* drawn "over" by the picture's alpha (times `alpha`); else a copy */
+#define UA_DREW_FLIP_X 2u      /* mirrored left to right */
+#define UA_DREW_FLIP_Y 4u      /* mirrored top to bottom */
+#define UA_DREW_ADD 8u         /* added (light): not drawn in the shadow; made from the screen */
+
+/* The one call for every game's blitters (kit v8): after the game drew the picture `src`'s rectangle (sx, sy, sw,
+   sh) onto the screen at (dx, dy, dw, dh) -- any scale, as the game placed it, already clipped -- with `alpha`
+   (0..1) and `tint` (0xRRGGBB the color the game multiplied by; 0xFFFFFF none), the same draw into the shadow from
+   the picture's 4x art (bilinear).  `widen` pixels around the rectangle are checked again (1 for a scaled draw,
+   whose edges the game rounds its own way).  Fills, lines and anything else need no call: what the shadow does not
+   hold is made from the screen.  The draw is only noted here, never run again by the kit. */
+static void ua_drew(void *src, int sx, int sy, int sw, int sh, int dx, int dy, int dw, int dh, float alpha,
+                    unsigned int tint, unsigned int flags, int widen) {
     ua_format f;
     ua_entry *art;
-    unsigned int tint;
+    unsigned int art_tint;
     float a = alpha >= 1.0f ? 1.0f : (float)(int)(alpha * 255.0f + 0.5f) / 255.0f;
-    if (!ua_live || ua_reset || ua_dev == NULL || sx < 0 || sy < 0 || sw <= 0 || sh <= 0) return;
+    float u0 = (float)(UA_K * sx), v0 = (float)(UA_K * sy), u1 = (float)(UA_K * (sx + sw)), v1 = (float)(UA_K * (sy + sh)), t;
+    if (!ua_live || ua_reset || ua_dev == NULL || sx < 0 || sy < 0 || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) return;
+    if ((flags & UA_DREW_ADD) != 0 || a <= 0.0f) return;   /* (made from the screen) */
     if (!ua_read_format(src, &f) || sx + sw > UA_SURF_W(src) || sy + sh > UA_SURF_H(src)) return;
-    art = ua_art_for(src, &f, sx, sy, sw, sh, &tint);
+    art = ua_art_for(src, &f, sx, sy, sw, sh, &art_tint);
     if (art == NULL) return;
-    if (ua_push(art, tint, 1, a, (float)(UA_K * r[0]), (float)(UA_K * r[1]), (float)(UA_K * (r[0] + r[2])),
-                (float)(UA_K * (r[1] + r[3])), (float)(UA_K * sx), (float)(UA_K * sy), (float)(UA_K * (sx + sw)),
-                (float)(UA_K * (sy + sh)))) {
-        ua_settle(r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2);
+    tint &= 0xFFFFFFu;
+    if (tint != 0xFFFFFFu) {   /* the game's color times the art's own (recolored text) */
+        unsigned int out = 0;
+        int c;
+        for (c = 0; c < 24; c += 8) {
+            out |= ((((tint >> c) & 0xFFu) * ((art_tint >> c) & 0xFFu) + 127u) / 255u) << c;
+        }
+        art_tint = out;
     }
+    if ((flags & UA_DREW_FLIP_X) != 0) {
+        t = u0;
+        u0 = u1;
+        u1 = t;
+    }
+    if ((flags & UA_DREW_FLIP_Y) != 0) {
+        t = v0;
+        v0 = v1;
+        v1 = t;
+    }
+    if (ua_push(art, art_tint, (flags & UA_DREW_BLEND) != 0 || a < 1.0f, a, (float)(UA_K * dx), (float)(UA_K * dy),
+                (float)(UA_K * (dx + dw)), (float)(UA_K * (dy + dh)), u0, v0, u1, v1)) {
+        ua_settle(dx - widen, dy - widen, dw + 2 * widen, dh + 2 * widen);
+    }
+}
+
+/* After the game's scaled or faded blit: the same draw into the shadow (bilinear in the art, blended). */
+static void ua_after_ex(void *src, int sx, int sy, int sw, int sh, const int r[4], float alpha) {
+    ua_drew(src, sx, sy, sw, sh, r[0], r[1], r[2], r[3], alpha, 0xFFFFFFu, UA_DREW_BLEND, 1);
 }
 
 /* ------------------------------------------------------------------------------------------------- the GPU */
@@ -1604,10 +1641,10 @@ static void ua_replay(void) {
                         o[5] = V[k >> 1];
                         o[6] = d->alpha;
                         o[7] = 0.0f;
-                        o[8] = d->u0;                   /* the first and last texels drawn */
-                        o[9] = d->v0;
-                        o[10] = d->u1 - 1.0f;
-                        o[11] = d->v1 - 1.0f;
+                        o[8] = d->u0 < d->u1 ? d->u0 : d->u1;   /* the first and last texels drawn (mirrored too) */
+                        o[9] = d->v0 < d->v1 ? d->v0 : d->v1;
+                        o[10] = (d->u0 < d->u1 ? d->u1 : d->u0) - 1.0f;
+                        o[11] = (d->v0 < d->v1 ? d->v1 : d->v0) - 1.0f;
                         o[12] = (float)((d->tint >> 16) & 0xFFu) / 255.0f;
                         o[13] = (float)((d->tint >> 8) & 0xFFu) / 255.0f;
                         o[14] = (float)(d->tint & 0xFFu) / 255.0f;

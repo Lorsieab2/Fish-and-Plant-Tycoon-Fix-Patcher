@@ -313,6 +313,12 @@ class TheHarness(unittest.TestCase):
         self.assertIsNotNone(m, out)
         self.assertEqual(int(m.group(2)), 0, out)
 
+    def test_mirrored_draws_are_the_art_read_mirrored(self) -> None:
+        # ua_drew (kit v8): each 4x pixel of a mirrored draw is its art's pixel, read the mirrored way.
+        for flags in (0, 2, 4, 6):   # none, left-right, top-bottom, both
+            out = self.run_harness("mirrored", flags)
+            self.assertIn(f"mirrored {flags}: 0 of ", out)
+
     def test_a_1024x768_game(self) -> None:
         # VV5 and VF2: a 4096x3072 picture, 32x32 tiles (ua_size).
         env = dict(os.environ, UA_SCREEN_1024="1")
