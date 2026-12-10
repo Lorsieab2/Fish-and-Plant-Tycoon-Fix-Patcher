@@ -129,6 +129,39 @@ class HandChecked(unittest.TestCase):
         self.assertIn("test picture", fp.FALLBACK_NOTE)
         self.assertEqual(fp.LABEL, "Preview: what the game will look like with these settings")
 
+    def test_every_string_can_be_translated(self) -> None:
+        """The patcher's text(key, default) reaches every string the pane shows (VV request, kit 7.1)."""
+        import tkinter as tk
+        asked = []
+
+        def text(key, default):
+            asked.append(key)
+            return "{error} !!" if key == "error" else f"<{key}>"
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            def broken(folder):
+                raise OSError("x")
+            pane = fp.PreviewPane(root, broken, lambda: ("upscaled-art", 50, False), lambda: "X:/no", text=text,
+                                  screen=(1600, 1200))
+            labels = [w.cget("text") for w in pane.frame.winfo_children() if w.winfo_class() == "TLabel"]
+            self.assertIn("<label>", labels)
+            row = [w for w in pane.frame.winfo_children() if w.winfo_class() == "TFrame"][0]
+            self.assertEqual([b.cget("text") for b in row.winfo_children()], ["<zoom_1x>", "<zoom_2x>"])
+            pane.draw()
+            self._wait(root, pane)
+            self.assertIn("<note_fallback>", pane.note.cget("text"))
+            self.assertIn("<note_upscaled>", pane.note.cget("text"))
+            pane.show(pane._wanted + 1, None, False, "boom")
+            self.assertEqual(pane.note.cget("text"), "boom !!")
+            plain = fp.PreviewPane(root, broken, lambda: ("ai-4k", 50, False), lambda: "", screen=(1600, 1200))
+            plain.show(1, None, False, "boom")
+            self.assertEqual(plain.note.cget("text"), "The preview could not be drawn: boom")
+        finally:
+            root.destroy()
+        self.assertEqual(set(fp.TEXTS), {"label", "zoom_1x", "zoom_2x", "note_fallback", "note_upscaled",
+                                         "note_slow", "error"})
+
     def test_the_worker_never_holds_the_pane(self) -> None:
         """Closing the window during a draw must not leave the worker thread holding the pane's Tk objects (Tcl
         aborts the process when one is freed off the main thread; seen in VF2's CI without numpy)."""
