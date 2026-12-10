@@ -99,21 +99,64 @@ class HandChecked(unittest.TestCase):
         self.assertEqual(fp.best_zoom(f, (0, 0, 150, 130), (2560, 1440), view=(480, 360)), 1)
         self.assertTrue(fp.ppm(2, 1, b"\0" * 6).startswith(b"P6\n2 1\n255\n"))
 
-    def test_an_unreadable_game_shows_the_test_picture(self) -> None:
-        pane = type("Pane", (), {})()
-        pane._loaded = None
+    def _pane(self, root, scene, folder):
+        return fp.PreviewPane(root, scene, lambda: ("ai-4k", 50, False), lambda: folder, screen=(1600, 1200))
 
-        def broken(folder):
-            raise OSError("no such folder")
-        pane.scene = broken
-        (frame, focus), fallback = fp.PreviewPane._scene(pane, "X:/nothing")
-        self.assertTrue(fallback)
-        self.assertEqual((frame.width, frame.height), (800, 600))
-        pane._loaded = None
-        (_frame, _focus), fallback = fp.PreviewPane._scene(pane, "")       # no folder chosen
-        self.assertTrue(fallback)
+    def _wait(self, root, pane, seconds: float = 120) -> None:
+        import time
+        end = time.time() + seconds
+        while (pane._worker is not None or pane._job is not None) and time.time() < end:
+            root.update()
+            time.sleep(0.02)
+
+    def test_an_unreadable_game_shows_the_test_picture(self) -> None:
+        import tkinter as tk
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            def broken(folder):
+                raise OSError("no such folder")
+            for folder in ("X:/nothing", ""):                               # unreadable, and no folder chosen
+                pane = self._pane(root, broken, folder)
+                pane.draw()
+                self._wait(root, pane)
+                self.assertTrue(pane._cache["fallback"])
+                frame, _focus = pane._cache["frame"]
+                self.assertEqual((frame.width, frame.height), (800, 600))
+                self.assertIn(fp.FALLBACK_NOTE, pane.note.cget("text"))
+        finally:
+            root.destroy()
         self.assertIn("test picture", fp.FALLBACK_NOTE)
         self.assertEqual(fp.LABEL, "Preview: what the game will look like with these settings")
+
+    def test_the_worker_never_holds_the_pane(self) -> None:
+        """Closing the window during a draw must not leave the worker thread holding the pane's Tk objects (Tcl
+        aborts the process when one is freed off the main thread; seen in VF2's CI without numpy)."""
+        import gc
+        import threading
+        import tkinter as tk
+        import weakref
+        started, release = threading.Event(), threading.Event()
+
+        def slow(folder):
+            started.set()
+            release.wait(30)
+            return None
+        root = tk.Tk()
+        root.withdraw()
+        pane = self._pane(root, slow, "X:/slow")
+        pane.draw()
+        self.assertTrue(started.wait(30))
+        worker, gone = pane._worker, weakref.ref(pane)
+        self.assertNotIn(pane, gc.get_referents(worker._target))           # the closure holds no pane ...
+        root.destroy()                                                      # ... closed mid-draw
+        self.assertTrue(pane._closed)
+        del pane
+        gc.collect()
+        self.assertIsNone(gone())                                           # freed here, on the main thread
+        release.set()
+        worker.join(30)
+        self.assertFalse(worker.is_alive())
 
 
 @unittest.skipUnless(T.TOOLS, "needs MSVC and the Windows SDK's fxc")

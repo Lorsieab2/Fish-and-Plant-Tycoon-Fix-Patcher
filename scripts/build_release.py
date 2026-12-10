@@ -21,6 +21,8 @@ FILES = [
     "assets/plant.png",
     "assets/patcher_icon_64.png",
     "assets/patcher_icon_32.png",
+    "assets/fish_title_icon_64.png",
+    "assets/plant_title_icon_64.png",
     "data/fish_manifest.json",
     "data/plant_manifest.json",
     "data/translation_limits.json",
