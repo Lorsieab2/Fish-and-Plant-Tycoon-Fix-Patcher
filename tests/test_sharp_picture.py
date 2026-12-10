@@ -44,6 +44,11 @@ DLL_NAME = "Sharp Picture.dll"
 NATIVE = ROOT / "native"
 COMMON = NATIVE / "common"
 VS_TOOLS = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231")
+if not (VS_TOOLS / "bin" / "Hostx64" / "x86" / "cl.exe").is_file() and VS_TOOLS.parent.is_dir():
+    # a newer MSVC replaced it (as scripts/build_ftfp_sharp_picture.ps1): the newest with the x86 compiler
+    _found = sorted((p for p in VS_TOOLS.parent.iterdir() if (p / "bin" / "Hostx64" / "x86" / "cl.exe").is_file()),
+                    key=lambda p: p.name)
+    VS_TOOLS = _found[-1] if _found else VS_TOOLS
 CL = VS_TOOLS / "bin" / "Hostx64" / "x86" / "cl.exe"
 SDK = Path(r"C:\Program Files (x86)\Windows Kits\10")
 SDK_VERSION = "10.0.26100.0"
