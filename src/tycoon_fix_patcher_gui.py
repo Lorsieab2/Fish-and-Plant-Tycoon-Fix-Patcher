@@ -14,7 +14,9 @@ import webbrowser
 import cheat
 import difficulty_sliders as sliders
 import experimental
+from picture_kit import filter_preview
 from picture_kit import styles as picture_styles
+import picture_preview
 import tools_tab
 
 from tycoon_fix_patcher import (
@@ -42,6 +44,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SETTINGS_PATH = ROOT / "patcher_local_settings.json"
 FISH_PICTURE_PATH = ROOT / "assets" / "fish.png"
 PLANT_PICTURE_PATH = ROOT / "assets" / "plant.png"
+WINDOW_ICON_PATHS = (ROOT / "assets" / "patcher_icon_64.png", ROOT / "assets" / "patcher_icon_32.png")
 # Settings files written before v1.0.15 record only which settings were
 # enabled, not which existed. These are the settings those versions had, so
 # anything added later falls back to its manifest default.
@@ -80,8 +83,10 @@ PRESET_TITLES = {key: text for text, key in PRESET_BUTTONS}
 # The owner (2026-12-09): "turn on the 4x upscaled graphics in owners defaults" -- Owner's Defaults
 # ticks Sharp Full Screen Picture with each game's Picture style set to Upscaled Art (it replaces
 # 2026-12-08's "turn off the 4k filter for all games"; Default Patches still leaves it off).
+# The owner (2026-12-09), for Fish/Plant: "Yes, AI 4K at 50%" -- the style is now the AI 4K Filter, at Strength 50.
 OWNERS_DEFAULTS_OFF = frozenset({"everything_free", "unicode_system_font", "red_dead"})
-OWNERS_DEFAULTS_PICTURE_STYLE = picture_styles.UPSCALED_ART
+OWNERS_DEFAULTS_PICTURE_STYLE = picture_styles.AI_4K
+OWNERS_DEFAULTS_PICTURE_STRENGTH = 50
 # The owner (2026-11-01): "anything that sets prices to 0 is DEFAULT OFF".
 # Every setting that makes a price $0; tests pin them off by default and out
 # of Default Patches.
@@ -116,7 +121,7 @@ PATCH_HELP = {
             "$0 (Free upgrades and Everything is Free), Add Money, Buy Multiple Golden Seahorses "
             "and the Optimize Prices button.",
             "Sharp Full Screen Picture (AI 4K Filter) stays off too; tick it yourself to use it "
-            "(Owner's Defaults ticks it, with Upscaled Art).",
+            "(Owner's Defaults ticks it, with the AI 4K Filter at Strength 50).",
             "It replaces the current ticks; any row can still be changed by hand afterwards.",
         ],
     ),
@@ -125,8 +130,8 @@ PATCH_HELP = {
         [
             "Ticks the patcher owner's own choice: every patch in both games except Everything is Free "
             "and Use Unicode Font (it keeps Render Unicode with In-Game Fonts, which excludes it).",
-            "Sharp Full Screen Picture is ticked with the 4x upscaled graphics: the Picture tab's style "
-            "is set to Upscaled Art in both games.",
+            "Sharp Full Screen Picture is ticked: the Picture tab's style is set to the AI 4K Filter at "
+            "Strength 50 in both games.",
             "On top of Default Patches that includes Free upgrades (every item on the Upgrades "
             "screen costs $0), Add Money, Buy Multiple Golden Seahorses and the Optimize Prices "
             "button.",
@@ -185,6 +190,16 @@ def chosen_sharp_picture_style(app, game_id: str) -> str:
     variable = vars(app).get("picture_styles", {}).get(game_id)
     value = variable.get() if variable is not None else ""
     return value if value in {s[0] for s in PICTURE_STYLES} else PICTURE_STYLES[0][0]
+
+
+def chosen_sharp_picture_strength(app, game_id: str) -> int:
+    """The Picture tab's AI 4K Filter Strength for a game (0..100, steps of 5; 50 when unset)."""
+    variable = vars(app).get("picture_strengths", {}).get(game_id)
+    try:
+        value = int(round(float(variable.get()))) if variable is not None else None
+    except (tk.TclError, ValueError, TypeError):
+        value = None
+    return picture_styles.strength_or_default(value)
 
 
 def chosen_sharp_picture_fit(app) -> str:
@@ -336,6 +351,7 @@ class App(tk.Tk):
         self.unicode_font_file = tk.StringVar(master=self, value="")   # the Unicode Font window's file
         self.sharp_picture_fit = tk.StringVar(master=self, value="bars")   # its Settings window: bars or stretch
         self.picture_styles = {gid: tk.StringVar(master=self, value=PICTURE_STYLES[0][0]) for gid in GAMES}
+        self.picture_strengths = {gid: tk.IntVar(master=self, value=picture_styles.STRENGTH_DEFAULT) for gid in GAMES}
         self.path_vars = {
             game_id: {
                 "vanilla": tk.StringVar(master=self),
@@ -399,18 +415,13 @@ class App(tk.Tk):
         self.fish_emoji = self.fish_picture.subsample(8, 8)
         self.plant_emoji = self.plant_picture.subsample(8, 8)
 
-        # A native title bar accepts one square icon, so compose both supplied
-        # pictures into that icon without modifying either source PNG.
-        self.window_fish = self.fish_picture.subsample(12, 12)
-        self.window_plant = self.plant_picture.subsample(12, 12)
-        self.window_icon = tk.PhotoImage(master=self, width=32, height=32)
-        self.window_icon.tk.call(
-            str(self.window_icon), "copy", str(self.window_plant), "-to", 1, 9
-        )
-        self.window_icon.tk.call(
-            str(self.window_icon), "copy", str(self.window_fish), "-to", 16, 9
-        )
-        self.iconphoto(True, self.window_icon)
+        # The owner (2026-12-09): "putting the game icons as the patcher icon" -- "put the fish
+        # tycoon icon on one side and the plant tycoon one on the other side". The games' own
+        # exe icons (their 256-colour 32 and 16 px pictures): Fish Tycoon's on the left, Plant
+        # Tycoon's on the right, in a 64 and a 32 px window icon.
+        self.window_icon = tk.PhotoImage(master=self, file=str(WINDOW_ICON_PATHS[0]))
+        self.window_icon_small = tk.PhotoImage(master=self, file=str(WINDOW_ICON_PATHS[1]))
+        self.iconphoto(True, self.window_icon, self.window_icon_small)
 
     def _creator_line(
         self, parent: tk.Widget, *, small: bool = False
@@ -679,6 +690,13 @@ class App(tk.Tk):
             # The owner (2026-12-09): "turn on the 4x upscaled graphics in owners defaults".
             for variable in vars(self).get("picture_styles", {}).values():
                 variable.set(OWNERS_DEFAULTS_PICTURE_STYLE)
+        if preset in ("default_patches", "owners_defaults"):
+            # The AI 4K Filter's Strength (kit v5): the default, 50 (the owner, 2026-12-09: "50%").
+            for gid, variable in vars(self).get("picture_strengths", {}).items():
+                variable.set(OWNERS_DEFAULTS_PICTURE_STRENGTH)
+                self._picture_strength_state(gid)
+            for pane in vars(self).get("picture_previews", {}).values():
+                pane.changed()
         self._save_settings()
         self.status_var.set(f"{PRESET_TITLES[preset]}: set in both games.")
 
@@ -1072,20 +1090,58 @@ class App(tk.Tk):
     # --- Tools: save backups and player slot names --------------------------
 
     def _build_picture_tab(self, tab: ttk.Frame) -> None:
-        """The Picture tab: each game's style (AI 4K Filter, Pixel-Sharp, Upscaled Art) and, for Plant Tycoon,
-        black bars or stretch (Fish Tycoon's picture always keeps its shape)."""
+        """The Picture tab: each game's style (AI 4K Filter, Pixel-Sharp, Upscaled Art), the AI 4K Filter's
+        Strength and, for Plant Tycoon, black bars or stretch (Fish Tycoon's picture always keeps its shape); and a
+        live preview of the game's picture with those settings (the picture kit's filter_preview.py)."""
         ttk.Label(tab, text=PICTURE_TAB_INTRO, wraplength=860, justify="left").pack(anchor="w", pady=(0, 8))
+        self.picture_previews = {}
+        self.picture_strength_scales = {}
         for gid, spec in GAMES.items():
             box = ttk.LabelFrame(tab, text=spec.title, padding=8)
             box.pack(fill="x", pady=(0, 8))
             for value, label, about in PICTURE_STYLES:
                 ttk.Radiobutton(box, text=f"{label}: {about}", value=value, variable=self.picture_styles[gid],
-                                command=self._save_settings).pack(anchor="w")
+                                command=lambda g=gid: self._picture_changed(g)).pack(anchor="w")
+                if value == picture_styles.AI_4K:
+                    row = ttk.Frame(box)
+                    row.pack(anchor="w", padx=(24, 0), pady=(0, 2))
+                    ttk.Label(row, text=picture_styles.STRENGTH_LABEL).pack(anchor="w")
+                    scale = tk.Scale(row, from_=picture_styles.STRENGTH_MIN, to=picture_styles.STRENGTH_MAX,
+                                     resolution=picture_styles.STRENGTH_STEP, orient="horizontal", length=320,
+                                     variable=self.picture_strengths[gid],
+                                     command=lambda _v, g=gid: self._picture_changed(g))
+                    scale.pack(anchor="w")
+                    self.picture_strength_scales[gid] = scale
             if gid == "plant":
                 ttk.Separator(box).pack(fill="x", pady=4)
                 for value, label in (("bars", SHARP_PICTURE_BARS_LABEL), ("stretch", SHARP_PICTURE_STRETCH_LABEL)):
                     ttk.Radiobutton(box, text=label, value=value, variable=self.sharp_picture_fit,
-                                    command=self._save_settings).pack(anchor="w")
+                                    command=lambda g=gid: self._picture_changed(g)).pack(anchor="w")
+            ttk.Separator(box).pack(fill="x", pady=4)
+            pane = filter_preview.PreviewPane(
+                box, lambda folder, g=gid: picture_preview.preview_scene(g, folder),
+                lambda g=gid: (chosen_sharp_picture_style(self, g), chosen_sharp_picture_strength(self, g),
+                               g == "plant" and chosen_sharp_picture_fit(self) == "stretch"),
+                lambda g=gid: self.path_vars[g]["vanilla"].get())
+            pane.pack(anchor="w")
+            self.picture_previews[gid] = pane
+            self.path_vars[gid]["vanilla"].trace_add("write", lambda *_a, p=pane: p.changed())
+            self._picture_strength_state(gid)
+            pane.changed()
+
+    def _picture_strength_state(self, gid: str) -> None:
+        """The Strength slider is for the AI 4K Filter: greyed out with the other styles."""
+        scale = vars(self).get("picture_strength_scales", {}).get(gid)
+        if scale is not None:
+            ai = chosen_sharp_picture_style(self, gid) == picture_styles.AI_4K
+            scale.configure(state="normal" if ai else "disabled", foreground="#000000" if ai else "#999999")
+
+    def _picture_changed(self, gid: str) -> None:
+        self._save_settings()
+        self._picture_strength_state(gid)
+        for g, pane in vars(self).get("picture_previews", {}).items():
+            if g == gid or gid == "plant":
+                pane.changed()
 
     def _build_tools_tab(self, tab: ttk.Frame) -> None:
         """The Tools tab, laid out and working like the Virtual Villagers Fun
@@ -1286,6 +1342,7 @@ class App(tk.Tk):
                 "unicode_font_file": chosen_unicode_font_file(self),
                 "sharp_picture_fit": chosen_sharp_picture_fit(self),
                 "sharp_picture_style": chosen_sharp_picture_style(self, game_id),
+                "sharp_picture_strength": chosen_sharp_picture_strength(self, game_id),
                 "sliders": {s.setting_id: self.slider_number(s.setting_id) for s in sliders.game_sliders(game_id)},
             }
         return configs
@@ -1460,6 +1517,13 @@ class App(tk.Tk):
             for gid, variable in self.picture_styles.items():
                 variable.set(saved_styles.get(gid) if saved_styles.get(gid) in {s[0] for s in PICTURE_STYLES}
                              else PICTURE_STYLES[0][0])
+        if "picture_strengths" in vars(self):
+            saved = data.get("picture_strengths") if isinstance(data.get("picture_strengths"), dict) else {}
+            for gid, variable in self.picture_strengths.items():
+                variable.set(picture_styles.strength_or_default(saved.get(gid)))
+                self._picture_strength_state(gid)
+        for pane in vars(self).get("picture_previews", {}).values():
+            pane.changed()
         if "slider_values" in vars(self):
             self.slider_values = load_slider_settings(data)
         breeding = data.get("breeding_guide")
@@ -1625,6 +1689,7 @@ class App(tk.Tk):
             "unicode_font_file": chosen_unicode_font_file(self),
             "sharp_picture_fit": chosen_sharp_picture_fit(self),
             "picture_styles": {gid: chosen_sharp_picture_style(self, gid) for gid in GAMES},
+            "picture_strengths": {gid: chosen_sharp_picture_strength(self, gid) for gid in GAMES},
             "difficulty_sliders": sliders.clean_values(vars(self).get("slider_values")),
         }
         try:

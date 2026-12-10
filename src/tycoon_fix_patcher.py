@@ -305,6 +305,7 @@ def _namespace(
     sharp_picture_fit: str | None = None,
     sliders: dict | None = None,
     sharp_picture_style: str | None = None,
+    sharp_picture_strength: int | None = None,
 ) -> argparse.Namespace:
     spec = game_spec(game_id)
     return argparse.Namespace(
@@ -313,6 +314,7 @@ def _namespace(
         unicode_font_file=unicode_font_file,
         sharp_picture_fit=sharp_picture_fit,
         sharp_picture_style=sharp_picture_style,
+        sharp_picture_strength=sharp_picture_strength,
         game_dir=str(Path(vanilla_dir).expanduser()),
         manifest=str(spec.manifest_path),
         output_dir=str(Path(output_dir).expanduser()),
@@ -335,10 +337,11 @@ def run_game(
     sharp_picture_fit: str | None = None,
     sliders: dict | None = None,
     sharp_picture_style: str | None = None,
+    sharp_picture_strength: int | None = None,
 ) -> dict:
     spec = game_spec(game_id)
     args = _namespace(game_id, vanilla_dir, output_dir, enabled, dry_run, unicode_font, unicode_font_file,
-                      sharp_picture_fit, sliders, sharp_picture_style)
+                      sharp_picture_fit, sliders, sharp_picture_style, sharp_picture_strength)
     try:
         result = int(spec.engine.apply_manifest(args))
     except Exception as exc:
@@ -375,6 +378,7 @@ def run_games(
                 unicode_font_file=config.get("unicode_font_file"),
                 sharp_picture_fit=config.get("sharp_picture_fit"),
                 sharp_picture_style=config.get("sharp_picture_style"),
+                sharp_picture_strength=config.get("sharp_picture_strength"),
                 sliders=config.get("sliders"),
             )
         )
@@ -395,6 +399,7 @@ def run_games(
                 unicode_font_file=config.get("unicode_font_file"),
                 sharp_picture_fit=config.get("sharp_picture_fit"),
                 sharp_picture_style=config.get("sharp_picture_style"),
+                sharp_picture_strength=config.get("sharp_picture_strength"),
                 sliders=config.get("sliders"),
             )
         )
