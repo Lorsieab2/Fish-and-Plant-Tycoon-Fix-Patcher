@@ -134,7 +134,7 @@ PATCH_HELP = {
         [
             "Ticks the patcher owner's own choice: every patch in both games except Everything is Free "
             "and Use Unicode Font (it keeps Render Unicode with In-Game Fonts, which excludes it).",
-            "Sharp Full Screen Picture is ticked: the Picture tab's style is set to the AI 4K Filter at "
+            "Sharp Full Screen Picture is ticked: the Upscaling tab's style is set to the AI 4K Filter at "
             "Strength 50 in both games.",
             "On top of Default Patches that includes Free upgrades (every item on the Upgrades "
             "screen costs $0), Add Money, Buy Multiple Golden Seahorses and the Optimize Prices "
@@ -525,7 +525,7 @@ class App(tk.Tk):
         picture = ttk.Frame(notebook, padding=14)
         notebook.add(one, text="One Game")
         notebook.add(both, text="Both Games")
-        notebook.add(picture, text="Picture")
+        notebook.add(picture, text="Upscaling")   # the owner, 2026-12-11: "Upscaling", not "Picture"
         notebook.add(tools, text="Tools")
         self._build_one_tab(one)
         self._build_both_tab(both)

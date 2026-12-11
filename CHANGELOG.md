@@ -2,9 +2,10 @@
 
 ## v1.0.33
 
-- **Upscaled Art is hidden for now** (the owner, 2026-12-11: until the new HD plan is ready). The Picture tab offers the AI 4K Filter and Pixel-Sharp; a copy saved with Upscaled Art is patched with the AI 4K Filter. Its 4x art is no longer in the download, which is much smaller, and Picture Studio's "Upscaled Art 4x" size is gone with it. Owner's Defaults is unchanged: Sharp Full Screen Picture (AI 4K Filter) at Strength 50.
+- **The "Picture" tab is now called "Upscaling"** (the owner, 2026-12-11). Nothing else on it changed; the ini file and its settings keep their names.
+- **Upscaled Art is hidden for now** (the owner, 2026-12-11: until the new HD plan is ready). The Upscaling tab offers the AI 4K Filter and Pixel-Sharp; a copy saved with Upscaled Art is patched with the AI 4K Filter. Its 4x art is no longer in the download, which is much smaller, and Picture Studio's "Upscaled Art 4x" size is gone with it. Owner's Defaults is unchanged: Sharp Full Screen Picture (AI 4K Filter) at Strength 50.
 - **The AI 4K Filter is smoother when popups and screens change**: each game's picture is sent to the graphics card through three textures in turn, so the card never waits for the last one to finish drawing (from the Virtual Families patcher; picture kit 8). Both `Sharp Picture.dll` are rebuilt; no executable pin changes.
-- **Fixed: the Picture tab's live preview could crash the patcher** (a Tk error when Python tidied the preview's drawing thread). Python's tidy-up waits while the preview draws.
+- **Fixed: the Upscaling tab's live preview could crash the patcher** (a Tk error when Python tidied the preview's drawing thread). Python's tidy-up waits while the preview draws.
 
 ## v1.0.32
 
