@@ -1,5 +1,6 @@
-"""Upscaled Art: every picture of a game made 4x bigger by waifu2x (2x, then 2x again), transparency kept
-(waifu2x.py). Sprite sheets stay exact: 4x is a whole number, so every cell lands at 4x its place.
+"""Upscaled Art: every picture of a game made 4x bigger in one pass by waifu2x's swin_unet art scale4x model,
+transparency kept, every 4x4 block repaired to pass the renderer's check (swin4x.py; the owner, 2026-12-11, replacing
+cunet 2x twice). Sprite sheets stay exact: 4x is a whole number, so every cell lands at 4x its place.
 
 The owner (2026-12-08/09): the Picture tab's "Upscaled Art" style; "Bundle the upscaled art to save time. Dont bundle
 the upscaler just the art itself"; "make sure every single graphic is upscaled from any source". The art is made once
@@ -19,7 +20,7 @@ import shutil
 from pathlib import Path
 from typing import Callable
 
-from picture_kit import waifu2x
+from picture_kit import swin4x
 
 FOLDER = "Upscaled Art"             # beside the game's companion DLLs
 LISTING = "upscaled_art.json"
@@ -59,7 +60,8 @@ def build(found: dict, out: Path, decode: Callable, progress: Callable[[str], No
     for name, data in sorted(found.items()):
         digest = hashlib.sha256(data).hexdigest()
         entry = listing.get(name)
-        if entry and entry.get("sha256") == digest and (out / entry["file"]).is_file():
+        if (entry and entry.get("sha256") == digest and entry.get("model") == swin4x.MODEL_ID
+                and (out / entry["file"]).is_file()):
             continue
         try:
             todo[name] = decode(name, data)
@@ -68,16 +70,18 @@ def build(found: dict, out: Path, decode: Callable, progress: Callable[[str], No
             listing.pop(name, None)
     names = list(todo)
     if names:
-        say(f"Upscaled Art: redrawing {len(names)} pictures 4x with waifu2x (about 10 minutes the first time)...")
+        say(f"Upscaled Art: redrawing {len(names)} pictures 4x with waifu2x swin_unet...")
     for start in range(0, len(names), BATCH):
         chunk = {n: todo[n] for n in names[start:start + BATCH]}
-        big = waifu2x.upscale_many(chunk, FACTOR)
+        stats: dict = {}
+        big = swin4x.upscale_many(chunk, FACTOR, stats=stats)
         for name, image in big.items():
             file = name + ".png"
             (out / file).parent.mkdir(parents=True, exist_ok=True)
             (out / file).write_bytes(image.to_png())
             listing[name] = {"file": file, "sha256": digests[name], "size": [chunk[name].width, chunk[name].height],
-                             "upscaled": [image.width, image.height]}
+                             "upscaled": [image.width, image.height], "model": swin4x.MODEL_ID,
+                             "repaired": list(stats.get(name, (0, 0)))}
         _write(out, listing)
         say(f"Upscaled Art: {min(start + BATCH, len(names))} of {len(names)} done")
     _write(out, listing)

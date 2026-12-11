@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "src"))
 import fish_patcher  # noqa: E402
 import picture_image as pi  # noqa: E402
 import upscaled_art as ua  # noqa: E402
-import waifu2x_upscale  # noqa: E402
+from picture_kit import swin4x  # noqa: E402
 
 
 def png(w: int, h: int) -> bytes:
@@ -44,8 +44,8 @@ class UpscaledArtTests(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(__import__("shutil").rmtree, self.tmp, True)
         self.calls = []
-        patch = mock.patch.object(waifu2x_upscale, "upscale_many",
-                                  lambda p, f: self.calls.append(len(p)) or fake_many(p, f))
+        patch = mock.patch.object(swin4x, "upscale_many",
+                                  lambda p, f, stats=None: self.calls.append(len(p)) or fake_many(p, f))
         patch.start()
         self.addCleanup(patch.stop)
         # a patcher with no settings of its own (its pictures: test_upscaled_art_coverage.py)
