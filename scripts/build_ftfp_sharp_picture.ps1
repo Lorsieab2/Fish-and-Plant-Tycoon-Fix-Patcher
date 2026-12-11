@@ -50,7 +50,7 @@ foreach ($game in @("fish", "plant")) {
         /WX `
         /GS- `
         /Brepro `
-        ("/Fo" + $objRoot + "\") `
+        ("/Fo" + $objRoot + "\\") `
         /I $buildRoot `
         /I (Join-Path $vsTools "include") `
         /I (Join-Path $sdkRoot "Include\$sdkVersion\um") `

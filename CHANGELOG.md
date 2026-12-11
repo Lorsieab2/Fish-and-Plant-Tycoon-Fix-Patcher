@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.33
+
+- **Upscaled Art is hidden for now** (the owner, 2026-12-11: until the new HD plan is ready). The Picture tab offers the AI 4K Filter and Pixel-Sharp; a copy saved with Upscaled Art is patched with the AI 4K Filter. Its 4x art is no longer in the download, which is much smaller, and Picture Studio's "Upscaled Art 4x" size is gone with it. Owner's Defaults is unchanged: Sharp Full Screen Picture (AI 4K Filter) at Strength 50.
+- **The AI 4K Filter is smoother when popups and screens change**: each game's picture is sent to the graphics card through three textures in turn, so the card never waits for the last one to finish drawing (from the Virtual Families patcher; picture kit 8). Both `Sharp Picture.dll` are rebuilt; no executable pin changes.
+- **Fixed: the Picture tab's live preview could crash the patcher** (a Tk error when Python tidied the preview's drawing thread). Python's tidy-up waits while the preview draws.
+
 ## v1.0.32
 
 - **New: the Picture tab, with three picture styles for each game** (the owner, 2026-12-08). When Sharp Full Screen Picture (AI 4K Filter) is on and the window is bigger than the game, each game's picture can be drawn with the **AI 4K Filter** (as before), **Pixel-Sharp** (each game pixel a crisp square block, only the seams softened) or **Upscaled Art**: every picture of the game, and every picture the patcher adds or replaces (the DS fish, store items, buttons, font sheets, the new flowers, ...), redrawn 4x by waifu2x and drawn into a 4x picture, so the game's own art is shown in 4x detail. The 4x art ships with the patcher (Fish Tycoon 356 pictures, Plant Tycoon 260; waifu2x itself is not included) and is copied, each file checked, into "<game> Fix Patcher DLLs\Upscaled Art"; the companion `Upscaled Art.dll` (started by `Sharp Picture.dll`, no new loader tail, no executable pin changes) draws it. A picture without 4x art is enlarged smoothly, never in square blocks. Game files and saves are unchanged.

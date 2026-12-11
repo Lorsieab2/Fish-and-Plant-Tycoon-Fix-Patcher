@@ -109,7 +109,8 @@ class TheRows(unittest.TestCase):
             self.assertIn(b"Stretch=1", (Path(tmp) / done[0]["path"]).read_bytes())
         # the Picture tab's style, for either game (an unknown one is the AI 4K Filter)
         for game in ("fish", "plant"):
-            for style, written in (("pixel-sharp", "pixel-sharp"), ("upscaled-art", "upscaled-art"),
+            hidden = "ai-4k" if fish_patcher.UPSCALED_ART_HIDDEN else "upscaled-art"   # hidden: the AI 4K Filter
+            for style, written in (("pixel-sharp", "pixel-sharp"), ("upscaled-art", hidden),
                                    (None, "ai-4k"), ("odd", "ai-4k")):
                 _, data = fish_patcher.sharp_picture_ini(manifest(game), {SETTING}, "bars", style)
                 self.assertIn(f"Style={written}\r\n".encode(), data)

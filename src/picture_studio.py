@@ -40,6 +40,7 @@ WAIFU2X_SIZES = {"w2x2": 2, "w2x4": 4}
 # Upscaled Art (the owner, 2026-12-09: "make sure picture studio can have the upscaled art too"): drawn 4x from the
 # patcher's bundled 4x game art (picture_image.upscaled_art), the same art the Picture tab's Upscaled Art shows.
 UPSCALED_ART_SIZE = pi.kit_studio.SIZE_KEY
+from fish_patcher import UPSCALED_ART_HIDDEN  # noqa: E402  (hidden in this release, with its art)
 PREVIEW = 300                         # the preview area's side, in pixels
 CONTAINERS = {"fish": "tank", "plant": "greenhouse"}
 FACING_LABELS = ("Facing left", "Facing right", "Turning")      # the fish's ways (pictures_fish.FACINGS)
@@ -84,8 +85,7 @@ HELP = (
         "Show Spoilers is the Breeding Guide's setting: off, Make your own offers only the parts your save "
         "has discovered.",
         "Saving: \"Save PNG...\" saves the picture shown. Pick the size first: the game's own size, 2x or 4x "
-        "(each pixel made a crisp square), Upscaled Art 4x (drawn from the game art the "
-        "patcher ships redrawn 4x, as the Picture tab's Upscaled Art shows the game), waifu2x 2x or 4x (redrawn smooth and sharp by waifu2x, the "
+        "(each pixel made a crisp square), waifu2x 2x or 4x (redrawn smooth and sharp by waifu2x, the "
         "transparent background kept; it takes about 20 seconds, once for a whole \"Save all\"), or your own "
         "width and height (smoothly scaled; leave one empty to keep the shape). The picture is cut to what is drawn, with a small clear margin, or none if you untick "
         "it. \"Save all in this tank\" (or greenhouse) saves every picture in it into a new folder. In a tank "
@@ -331,8 +331,11 @@ class PictureStudio:
         ttk.Checkbutton(options, text="Show Spoilers", variable=self.spoilers_var).pack(side="left")
         ttk.Label(options, text="(every part, not only the ones you have discovered)").pack(side="left", padx=(6, 18))
         ttk.Label(options, text="PNG size:").pack(side="left")
-        for label, value in (("Game size", "1x"), ("2x", "2x"), ("4x", "4x"), (pi.kit_studio.SIZE_LABEL, UPSCALED_ART_SIZE),
-                             ("waifu2x 2x", "w2x2"), ("waifu2x 4x", "w2x4"), ("Custom:", "custom")):
+        sizes = [("Game size", "1x"), ("2x", "2x"), ("4x", "4x"), (pi.kit_studio.SIZE_LABEL, UPSCALED_ART_SIZE),
+                 ("waifu2x 2x", "w2x2"), ("waifu2x 4x", "w2x4"), ("Custom:", "custom")]
+        if UPSCALED_ART_HIDDEN:                  # its art is not shipped in this release
+            sizes = [s for s in sizes if s[1] != UPSCALED_ART_SIZE]
+        for label, value in sizes:
             ttk.Radiobutton(options, text=label, value=value, variable=self.size_var).pack(side="left", padx=(4, 0))
         self.width_entry = ttk.Entry(options, textvariable=self.width_var, width=6)
         self.width_entry.pack(side="left", padx=(2, 0))

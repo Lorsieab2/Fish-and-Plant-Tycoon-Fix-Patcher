@@ -227,6 +227,24 @@ GAMES_THERE = {"fish": (VANILLA_GAMES / "Fish Tycoon" / "Assets" / "ft.dat").is_
                "plant": (VANILLA_GAMES / "Plant Tycoon" / "Images").is_dir()}
 
 
+class TheWorkerGc(unittest.TestCase):
+    def test_no_collection_on_a_worker_thread(self) -> None:
+        # A closed window's Tk objects freed by a collection on a preview worker abort Tcl (found by the VF chat):
+        # the cycle collector is off while any worker runs, back on when the last one ends.
+        import gc
+        self.assertTrue(gc.isenabled())
+        fp._workers_gc(+1)
+        fp._workers_gc(+1)
+        self.assertFalse(gc.isenabled())
+        fp._workers_gc(-1)
+        fp._gc_resume()                 # (a worker still runs: stays off)
+        self.assertFalse(gc.isenabled())
+        fp._workers_gc(-1)
+        self.assertTrue(gc.isenabled())    # back on with the last worker
+        fp._gc_resume()
+        self.assertTrue(gc.isenabled())
+
+
 class TheScenes(unittest.TestCase):
     def test_each_games_scene(self) -> None:
         import picture_preview as pp

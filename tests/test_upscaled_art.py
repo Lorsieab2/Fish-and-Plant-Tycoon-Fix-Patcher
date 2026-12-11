@@ -102,6 +102,12 @@ class UpscaledArtTests(unittest.TestCase):
             entry["png_sha256"] = __import__("hashlib").sha256((bundle / entry["file"]).read_bytes()).hexdigest()
         (bundle / ua.LISTING).write_text(json.dumps(listing), encoding="utf-8")
         with mock.patch.object(ua, "bundled", lambda which: bundle):
+            with mock.patch.object(fish_patcher, "UPSCALED_ART_HIDDEN", True):      # hidden (v1.0.33): never
+                self.assertEqual(fish_patcher.install_upscaled_art(manifest, {"sharp_picture"}, staging,
+                                                                   "upscaled-art", self.fish, "fish"), [])
+            hide = mock.patch.object(fish_patcher, "UPSCALED_ART_HIDDEN", False)   # shown: installed as before
+            hide.start()
+            self.addCleanup(hide.stop)
             for style in (None, "ai-4k", "pixel-sharp"):
                 self.assertEqual(fish_patcher.install_upscaled_art(manifest, {"sharp_picture"}, staging, style,
                                                                    self.fish, "fish"), [])

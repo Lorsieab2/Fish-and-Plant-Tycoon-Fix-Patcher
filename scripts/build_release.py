@@ -9,7 +9,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUTS = ROOT / "outputs"
-VERSION = "v1.0.32"
+VERSION = "v1.0.33"
 NAME = f"Fish-and-Plant-Tycoon-Fix-Patcher-{VERSION}.zip"
 FILES = [
     "LICENSE",
@@ -197,6 +197,15 @@ def upscaled_art_files() -> list[str]:
     return found
 
 
+def fish_patcher_hides_upscaled_art() -> bool:
+    """Upscaled Art hidden in this release (src/fish_patcher.py UPSCALED_ART_HIDDEN): its art is not shipped."""
+    import sys
+    if str(ROOT / "src") not in sys.path:
+        sys.path.insert(0, str(ROOT / "src"))
+    import fish_patcher
+    return fish_patcher.UPSCALED_ART_HIDDEN
+
+
 def shipped_translations(root: Path | None = None) -> list[str]:
     """Every accepted community translation in the public folder (translations/<game>/<code>.tsv, and
     the older *.txt names): shipped in the ZIP, so it is in every player's language list, credited
@@ -250,7 +259,9 @@ def main() -> int:
     missing = missing_modules(FILES)
     if missing:
         raise RuntimeError(f"release list is missing modules the patcher imports: {missing}")
-    FILES = FILES + bundled_asset_files() + shipped_translations() + upscaled_art_files()
+    FILES = FILES + bundled_asset_files() + shipped_translations()
+    if not fish_patcher_hides_upscaled_art():
+        FILES += upscaled_art_files()
     OUTPUTS.mkdir(exist_ok=True)
     target = OUTPUTS / NAME
     temp = OUTPUTS / (NAME + ".tmp")
