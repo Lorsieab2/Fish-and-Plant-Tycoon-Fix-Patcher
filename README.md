@@ -8,7 +8,7 @@ An offline Windows patcher combining the current Fish Tycoon Fix Patcher and
 Plant Tycoon Fix Patcher in the same player-facing format as the Virtual
 Villagers Fun Patcher.
 
-Current release: **v1.0.32**. See [CHANGELOG.md](CHANGELOG.md) for what each
+Current release: **v1.0.33**. See [CHANGELOG.md](CHANGELOG.md) for what each
 version changed.
 
 ## Supported copies
@@ -940,7 +940,8 @@ ticks in **both games** at once:
   (both make prices $0), **Add Money**, **Buy Multiple Golden Seahorses**
   and the **Optimize Prices button**.
 - **Owner's Defaults**: the patcher owner's own choice, every patch in both
-  games except Everything is Free and Sharp Full Screen Picture (AI 4K Filter):
+  games except Everything is Free: Sharp Full Screen Picture is on with HD
+  Upscaled Art (lossless), falling back to the AI 4K Filter at Strength 50.
   Default Patches plus Free upgrades, Add Money, Buy Multiple Golden
   Seahorses and the Optimize Prices button.
 - **Deselect All Patches**: unticks every patch in both games.

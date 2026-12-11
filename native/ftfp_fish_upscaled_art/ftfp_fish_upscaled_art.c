@@ -9,16 +9,21 @@
    blitters (tests/fish_draw_emulator.py): 0x404150, SDL_UpperBlit as it is, and 0x4041C0 (thiscall: surface, x, y,
    the source's x1, y1, x2, y2, alpha, scale, centered; ret 0x28), SDL_UpperBlit at scale 1 and alpha 1, else its own
    scaled and faded drawing into the screen's pixels.  The text (0x4087E0, or Unicode Text.dll's) blits its letters
-   with SDL_UpperBlit or 0x4041C0 too.  Anything else (fills, the game's pixel writes) is caught by the screen's
-   check (../common/upscaled_art.h, NEVER WRONG).  The draws are noted as they happen and drawn on the GPU when the
-   frame is shown (../common/upscaled_art.h, AS FAST AS THE GAME).
+   with SDL_UpperBlit or 0x4041C0 too.  The game's color fills (the dimming behind a window, panels) are one
+   routine, 0x403610 (thiscall: the graphics, its rectangle x1, y1, x2, y2, red, green, blue and alpha 0..1; ret
+   0x14): SDL_FillRect at alpha 1, else its own blend into the screen's pixels; they are drawn the same in the
+   shadow (ua_filled), so the art under them stays upscaled.  Anything else (the game's pixel writes) is caught by
+   the screen's check (../common/upscaled_art.h, NEVER WRONG).  The draws are noted as they happen and drawn on the
+   GPU when the frame is shown (../common/upscaled_art.h, AS FAST AS THE GAME).
 
-   THE HOOKS.  Two entries, one call and three import slots, all checked and written, or none (../ftfp_ds_fish/
+   THE HOOKS.  Three entries, one call and three import slots, all checked and written, or none (../ftfp_ds_fish/
    install_sites.h):
      0x409AB0 (81 EC 40 01 00 00, sub esp, 0x140): a jump to loader(), which runs the loader and notes the
        surface's picture name.
      0x4041C0 (83 EC 4C D9 EE, sub esp, 0x4C; fldz): a jump to blit_ex(), which runs the blitter and draws the same
        into the shadow.
+     0x403610 (83 EC 0C 55 56, sub esp, 0xC; push ebp; push esi): a jump to fill(), which runs the fill and fills
+       the same in the shadow.
      0x40884A (E8 to 0x402730), the text's call of its font recoloring: to recolor(), which notes the colored
        copy with its font sheet (its art is the sheet's art in that color).
      SDL_UpperBlit 0x44018C (thunk 0x42A600), SDL_FreeSurface 0x440178 (thunk 0x42A5E2): SDL.dll's own.
@@ -38,6 +43,7 @@
 #define RECOLOR_CALL_VA 0x0040884Au   /* the text's call of the font recoloring 0x402730 */
 #define RECOLOR_VA 0x00402730u
 #define EX_VA 0x004041C0u
+#define FILL_VA 0x00403610u
 #define BLIT_SLOT 0x0044018Cu
 #define BLIT_THUNK 0x0042A600u
 #define FREE_SLOT 0x00440178u
@@ -45,12 +51,14 @@
 #define FLIP_SLOT 0x004401C8u
 #define FLIP_THUNK 0x0042A62Au
 #define GRAPHICS_SCREEN 0x30
+#define GRAPHICS_CLIP 0x38            /* the graphics' clip: x1, y1, x2, y2 */
 
 extern IMAGE_DOS_HEADER __ImageBase;
 
 static const unsigned char LOADER_STOCK[6] = {0x81, 0xEC, 0x40, 0x01, 0x00, 0x00};
 static const unsigned char RECOLOR_CALL_STOCK[5] = {0xE8, 0xE1, 0x9E, 0xFF, 0xFF};
 static const unsigned char EX_STOCK[5] = {0x83, 0xEC, 0x4C, 0xD9, 0xEE};
+static const unsigned char FILL_STOCK[5] = {0x83, 0xEC, 0x0C, 0x55, 0x56};
 
 typedef struct sdl_wm_info {
     BYTE major, minor, patch;
@@ -62,6 +70,7 @@ typedef void *(__fastcall *loader_fn)(void *self, void *edx, const char *name);
 typedef void *(__fastcall *recolor_fn)(void *font, void *edx, unsigned int color);
 typedef void(__fastcall *ex_fn)(void *self, void *edx, void *src, int x, int y, int sx1, int sy1, int sx2, int sy2,
                                 float alpha, float scale, int centered);
+typedef void(__fastcall *fill_fn)(void *self, void *edx, int *rect, float red, float green, float blue, float alpha);
 typedef int(__cdecl *blit_fn)(void *src, short *sr, void *dst, short *dr);
 typedef void(__cdecl *free_fn)(void *surface);
 typedef int(__cdecl *flip_fn)(void *surface);
@@ -93,6 +102,16 @@ __declspec(naked) static void ex_stock(void) {
         sub esp, 0x4C
         fldz
         mov eax, 0x004041C5
+        jmp eax
+    }
+}
+
+__declspec(naked) static void fill_stock(void) {
+    __asm {
+        sub esp, 0xC
+        push ebp
+        push esi
+        mov eax, 0x00403615
         jmp eax
     }
 }
@@ -177,6 +196,46 @@ static void __fastcall blit_ex(void *self, void *edx, void *src, int x, int y, i
             ua_fn.unlock(screen);
         }
         ua_fn.unlock(src);
+    }
+}
+
+/* The game's color fill (0x403610): the rectangle (x1, y1)-(x2, y2) clipped to the graphics' clip, filled with the
+   color (each 0..1, times 255 truncated) at alpha 1, else blended over by round(alpha * 255).  The same fill in the
+   shadow, so what is under it stays upscaled. */
+static void __fastcall fill(void *self, void *edx, int *rect, float red, float green, float blue, float alpha) {
+    int mirror = 0, blend = 0, x = 0, y = 0, w = 0, h = 0;
+    unsigned int argb = 0;
+    if (ua_live && !ua_failed && self != NULL && rect != NULL && alpha > 0.0f && alpha <= 1.0f) {
+        __try {
+            const int *clip = (const int *)((char *)self + GRAPHICS_CLIP);
+            if (*(void **)((char *)self + GRAPHICS_SCREEN) == screen && lock_screen()) {
+                x = rect[0] > clip[0] ? rect[0] : clip[0];
+                y = rect[1] > clip[1] ? rect[1] : clip[1];
+                w = (rect[2] < clip[2] ? rect[2] : clip[2]) - x;
+                h = (rect[3] < clip[3] ? rect[3] : clip[3]) - y;
+                mirror = ua_clip_screen(&x, &y, &w, &h);
+                if (mirror) {
+                    blend = alpha != 1.0f;
+                    argb = ((unsigned int)(int)(red * 255.0) & 0xFFu) << 16 |
+                           ((unsigned int)(int)(green * 255.0) & 0xFFu) << 8 |
+                           ((unsigned int)(int)(blue * 255.0) & 0xFFu) |
+                           (blend ? (unsigned int)(int)(alpha * 255.0 + 0.5) << 24 : 0xFF000000u);
+                    if (blend) ua_sync(x, y, w, h);
+                }
+                ua_fn.unlock(screen);
+            }
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            mirror = 0;
+        }
+    }
+    ((fill_fn)(void *)fill_stock)(self, edx, rect, red, green, blue, alpha);
+    if (mirror && lock_screen()) {
+        __try {
+            ua_filled(x, y, w, h, argb, blend);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            ua_fail();
+        }
+        ua_fn.unlock(screen);
     }
 }
 
@@ -357,7 +416,7 @@ static int slot_site(ftfp_site_write *w, unsigned int slot, unsigned int thunk, 
 static int install(void) {
     HMODULE sdl = GetModuleHandleA("SDL.dll");
     static unsigned char expect[3][4];
-    ftfp_site_write w[6];
+    ftfp_site_write w[7];
     void *now[3];
     if (sdl == NULL) return 0;
     ua_fn.lock = (int(__cdecl *)(void *))GetProcAddress(sdl, "SDL_LockSurface");
@@ -379,7 +438,8 @@ static int install(void) {
     next_free = (free_fn)now[1];
     next_flip = (flip_fn)now[2];
     ftfp_site_branch(&w[5], RECOLOR_CALL_VA, 5, RECOLOR_CALL_STOCK, 0xE8, (const void *)recolor);
-    return ftfp_install_sites(w, 6);
+    ftfp_site_branch(&w[6], FILL_VA, 5, FILL_STOCK, 0xE9, (const void *)fill);
+    return ftfp_install_sites(w, 7);
 }
 
 /* Called once by the executable's startup loader, before WinMain (a loader tail). */

@@ -737,7 +737,68 @@ static int run_filled(unsigned int argb) {
     return 0;
 }
 
-/* ------------------------------------------------------------------------- show */static double cr(double x) {
+/* Skin tones (kit v8): a sheet's 4x art toned with a mask and tone table (ua_tone_pixels) must be accepted against
+   the game's toned 1x picture -- whole, and a part of it (VF's toned copies) -- and refused against the untoned one. */
+static unsigned int tone_of(unsigned int c, unsigned int m, const unsigned int *lut, int cell) {
+    int lum = (int)((77u * ((c >> 16) & 0xFFu) + 150u * ((c >> 8) & 0xFFu) + 29u * (c & 0xFFu)) >> 8), k;
+    unsigned int t = lut[(size_t)cell * 256 + lum], r = 0;
+    for (k = 0; k < 24; k += 8) {
+        int v = (int)((c >> k) & 0xFFu), w = (int)((t >> k) & 0xFFu);
+        r |= (unsigned int)(v + ((w - v) * (int)m + (w >= v ? 127 : -127)) / 255) << k;
+    }
+    return (c & 0xFF000000u) | r;
+}
+
+static int run_toned(void) {
+    const int SW_ = 64, SH_ = 48, SCW = 16, SCH = 16, SCOLS = SW_ / SCW, SCELLS = (SW_ / SCW) * (SH_ / SCH);
+    unsigned int *mask, *lut, *toned1, *plain1, *art, *out, *part1, *part4;
+    int aw = 0, ah = 0, x, y, l, c, whole, wrong, part;
+    rng_state = 7;
+    load_picture(SW_, SH_, 0, 1, 1);
+    plain1 = art_files[0].pixels;
+    art = ua_decode(art_files[0].path, &aw, &ah);
+    mask = (unsigned int *)malloc((size_t)SW_ * SH_ * 4);
+    lut = (unsigned int *)malloc((size_t)SCELLS * 256 * 4);
+    toned1 = (unsigned int *)malloc((size_t)SW_ * SH_ * 4);
+    out = (unsigned int *)malloc((size_t)SW_ * SH_ * 16 * 4);
+    part1 = (unsigned int *)malloc((size_t)32 * 16 * 4);
+    part4 = (unsigned int *)malloc((size_t)32 * 16 * 16 * 4);
+    if (art == NULL || !mask || !lut || !toned1 || !out || !part1 || !part4) return 2;
+    for (y = 0; y < SH_; ++y) {   /* skin: the left half, a soft edge at x 30..33 */
+        for (x = 0; x < SW_; ++x) {
+            unsigned int m = x < 30 ? 255u : x < 34 ? (unsigned int)(255 - (x - 29) * 51) : 0u;
+            mask[(size_t)y * SW_ + x] = m * 0x01010101u;
+        }
+    }
+    for (c = 0; c < SCELLS; ++c) {   /* each cell its own tone curve */
+        for (l = 0; l < 256; ++l) {
+            unsigned int r = (unsigned int)(l * (6 + c % 3) / 10 + 40), g = (unsigned int)(l * 5 / 10 + 20 + c),
+                         b = (unsigned int)(l * 3 / 10 + 10);
+            lut[(size_t)c * 256 + l] = (r > 255 ? 255 : r) << 16 | g << 8 | b;
+        }
+    }
+    for (y = 0; y < SH_; ++y) {   /* the game's toned picture (each 1x pixel toned) */
+        for (x = 0; x < SW_; ++x) {
+            toned1[(size_t)y * SW_ + x] = tone_of(plain1[(size_t)y * SW_ + x], mask[(size_t)y * SW_ + x] & 0xFFu, lut,
+                                                x / SCW + (y / SCH) * SCOLS);
+        }
+    }
+    ua_tone_pixels(art, aw, ah, mask, lut, SCELLS, SCW, SCH, 0, 0, aw, ah, out);
+    whole = ua_check_art(out, aw, toned1, SW_, SH_);
+    ua_tone_pixels(art, aw, ah, mask, lut, SCELLS, SCW, SCH, 0, 0, aw, ah, out);
+    wrong = ua_check_art(out, aw, plain1, SW_, SH_);
+    for (y = 0; y < 16; ++y) {   /* a part: (16, 16), 32 x 16 */
+        for (x = 0; x < 32; ++x) part1[(size_t)y * 32 + x] = toned1[(size_t)(16 + y) * SW_ + 16 + x];
+    }
+    ua_tone_pixels(art, aw, ah, mask, lut, SCELLS, SCW, SCH, 16, 16, 32 * 4, 16 * 4, part4);
+    part = ua_check_art(part4, 32 * 4, part1, 32, 16);
+    printf("toned: whole %d part %d untoned %d\n", whole, part, wrong);
+    return 0;
+}
+
+/* ------------------------------------------------------------------------- show */
+
+static double cr(double x) {
     x = fabs(x);
     if (x < 1.0) return (1.5 * x - 2.5) * x * x + 1.0;
     if (x < 2.0) return ((-0.5 * x + 2.5) * x - 4.0) * x + 2.0;
@@ -852,6 +913,7 @@ int main(int argc, char **argv) {
     if (getenv("UA_SCREEN_1024") != NULL) ua_size(1024, 768);
     if (getenv("UA_COMPRESSED") != NULL) ua_compressed = 1;   /* HDCompressed=1 */   /* a 1024x768 game (VV5, VF2) */
     if (argc == 6 && strcmp(argv[1], "check") == 0) return run_check(argv[2], argv[3], atoi(argv[4]), atoi(argv[5]));
+    if (argc == 2 && strcmp(argv[1], "toned") == 0) return run_toned();
     if (argc == 3 && strcmp(argv[1], "filled") == 0) return run_filled((unsigned int)strtoul(argv[2], NULL, 16));
     if (argc == 3 && strcmp(argv[1], "mirrored") == 0) return run_mirrored((unsigned int)atoi(argv[2]));
     if ((argc == 4 || argc == 5) && strcmp(argv[1], "scenario") == 0) {

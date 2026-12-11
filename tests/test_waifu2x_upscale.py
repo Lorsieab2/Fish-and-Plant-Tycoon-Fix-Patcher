@@ -60,6 +60,19 @@ class Waifu2xUpscaleTests(unittest.TestCase):
                 if v == 0:
                     self.assertEqual(bytes(out.data[i * 4:i * 4 + 3]), b"\0\0\0")
 
+    def test_soft_transparency_keeps_its_strength(self):
+        """A faint shadow (alpha 44, then 20) keeps its alpha; only clear-next-to-solid edges are steepened."""
+        img = pi.Image(10, 10)
+        for y in range(2, 8):
+            for x in range(2, 8):
+                img.data[(y * 10 + x) * 4:(y * 10 + x) * 4 + 4] = bytes((0, 0, 0, 44 if x < 5 else 20))
+        out = w.upscale(img, 4)
+        a = out.data[3::4]
+        self.assertEqual(a[(4 * 4) * 40 + 3 * 4], 44)
+        self.assertEqual(a[(4 * 4) * 40 + 6 * 4], 20)
+        before = sum(img.data[3::4]) * 16
+        self.assertAlmostEqual(sum(a) / before, 1.0, delta=0.05)
+
     def test_no_dark_fringe(self):
         out = w.upscale(sprite(), 4)
         for i, v in enumerate(out.data[3::4]):

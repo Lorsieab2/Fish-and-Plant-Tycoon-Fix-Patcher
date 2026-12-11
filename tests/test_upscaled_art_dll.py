@@ -64,7 +64,8 @@ EXES = {"fish": VANILLA_GAMES / "Fish Tycoon" / "Fish Tycoon.exe",
         "plant": VANILLA_GAMES / "Plant Tycoon" / "Plant Tycoon.exe"}
 
 # What each DLL writes: the entries (stock bytes) and the import slots (thunk, slot, SDL name).
-ENTRIES = {"fish": {0x409AB0: bytes.fromhex("81EC40010000"), 0x4041C0: bytes.fromhex("83EC4CD9EE")},
+ENTRIES = {"fish": {0x409AB0: bytes.fromhex("81EC40010000"), 0x4041C0: bytes.fromhex("83EC4CD9EE"),
+                    0x403610: bytes.fromhex("83EC0C5556")},
            "plant": {0x40A4D0: bytes.fromhex("81EC40010000"), 0x404610: bytes.fromhex("83EC5CD9EE")}}
 SLOTS = {"fish": [(0x42A600, 0x44018C, "SDL_UpperBlit"), (0x42A5E2, 0x440178, "SDL_FreeSurface"),
                   (0x42A62A, 0x4401C8, "SDL_Flip")],
@@ -246,6 +247,50 @@ class TheGamesBlitter(unittest.TestCase):
         for seed in (3, 5, 6, 11):
             self.draw("plant", seed)
 
+    def test_fish_fill(self) -> None:
+        # Fish's color fill 0x403610 as ftfp_fish_upscaled_art.c's fill() reads it: thiscall (rectangle x1, y1, x2,
+        # y2; red, green, blue, alpha 0..1), clipped to the graphics' +0x38; SDL_FillRect at alpha 1, else blended.
+        exe = EXES["fish"]
+        if not exe.is_file():
+            self.skipTest("no vanilla games here")
+        fill, map_rgb, map_rgba, lock, unlock, fill_rect = 0x403610, 0x42A5E8, 0x42A5D0, 0x42A5D6, 0x42A5CA, 0x42A5EE
+        bits = lambda v: struct.unpack("<I", struct.pack("<f", v))[0]  # noqa: E731
+        w, h = 200, 150
+        for seed, alpha in ((1, 0.4), (2, 0.75), (3, 1.0)):
+            rnd = random.Random(seed)
+            emu = Emulator(exe, None, {})
+            filled = []
+            emu.hook(map_rgb, lambda e: (e.arg(1) & 0xFF) << 16 | (e.arg(2) & 0xFF) << 8 | (e.arg(3) & 0xFF), 0)
+            emu.hook(map_rgba, lambda e: 0x00FFFFFF, 0)
+            emu.hook(lock, lambda e: 0, 0)
+            emu.hook(unlock, lambda e: 0, 0)
+            emu.hook(fill_rect, lambda e: filled.append(
+                (struct.unpack("<hhHH", bytes(e.uc.mem_read(e.arg(1), 8))), e.arg(2))) or 0, 0)
+            dst = bytes(rnd.getrandbits(8) if i % 4 != 3 else 255 for i in range(w * h * 4))
+            d, dpx = _surface(emu, w, h, False, False, dst)
+            graphics = emu.alloc(0x100)
+            emu.write32(graphics + 0x30, d)
+            emu.uc.mem_write(graphics + 0x38, struct.pack("<4i", 0, 0, w, h))
+            rect = emu.alloc(0x10)
+            x1, y1 = rnd.randint(-20, 100), rnd.randint(-20, 70)
+            x2, y2 = x1 + rnd.randint(30, 150), y1 + rnd.randint(30, 120)
+            emu.uc.mem_write(rect, struct.pack("<4i", x1, y1, x2, y2))
+            red, green, blue = 0.2, 0.5, 0.9
+            emu.call(fill, rect, bits(red), bits(green), bits(blue), bits(alpha), ecx=graphics, count=50_000_000)
+            cx1, cy1, cx2, cy2 = max(x1, 0), max(y1, 0), min(x2, w), min(y2, h)
+            color = [int(struct.unpack("<f", struct.pack("<f", v))[0] * 255.0) for v in (blue, green, red)]
+            if alpha == 1.0:
+                self.assertEqual(filled, [((cx1, cy1, cx2 - cx1, cy2 - cy1), color[2] << 16 | color[1] << 8 | color[0])])
+                continue
+            after = bytes(emu.uc.mem_read(dpx, w * h * 4))
+            a = int(struct.unpack("<f", struct.pack("<f", alpha))[0] * 255.0 + 0.5)
+            for k in range(w * h):
+                px, py = k % w, k // w
+                inside = cx1 <= px < cx2 and cy1 <= py < cy2
+                for c in range(3):
+                    want = (color[c] * a + dst[4 * k + c] * (255 - a)) / 255 if inside else dst[4 * k + c]
+                    self.assertLessEqual(abs(want - after[4 * k + c]), 3, (seed, px, py, c))   # (its >> 8s)
+
 
 # ---------------------------------------------------------------- the harness (MSVC)
 
@@ -338,6 +383,12 @@ class TheHarness(unittest.TestCase):
             m = re.search(r"frames (\d+) off (\d+) art (\d+) of (\d+)", result.stdout)
             self.assertEqual(int(m.group(2)), 0, result.stdout)
             self.assertEqual(int(m.group(4)), 8 * 1024 * 768, result.stdout)
+
+    def test_toned_skin_art(self) -> None:
+        # Skin tones (kit v8): a sheet's art toned with its mask and tone table is accepted against the game's toned
+        # picture, whole (VV's toned sheets) and a part (VF's toned copies, ua_toned), and refused against the untoned.
+        out = self.run_harness("toned")
+        self.assertIn("toned: whole 1 part 1 untoned 0", out)
 
     def test_compressed_art_is_never_wrong(self) -> None:
         # HDCompressed=1 (kit v8): art kept as DXT5/DXT1.  Not exact, but the GPU block check keeps every block right,

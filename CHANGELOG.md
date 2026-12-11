@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.0.33
+
+- **GPU Upscaled Art (picture kit v8): much faster.** The art is now drawn on the graphics card. Its share of the game's main thread fell from about 30% to about 13%.
+- **Art cache:** checked art is saved once to `%LOCALAPPDATA%\picture_kit\art-cache` and loaded ahead, so new screens show HD art sooner. It is safe to delete.
+- **Night and haze tints:** the art stays upscaled under the game's night and haze tints.
+- **New Picture tab box: "Compressed art (for weak computers)".** Off by default.
+- **Art memory is sized to the graphics card.**
+- **AI 4K Filter:** popups and screen changes are smoother (a 3-texture upload ring).
+- **Fixed: closing a picture preview while it was drawing could crash the patcher.** It no longer can.
+- **Owner's Defaults now uses HD Upscaled Art (lossless).** If that art is not available, it falls back to the AI 4K Filter at Strength 50.
+
 ## v1.0.32
 
 - **New: the Picture tab, with three picture styles for each game** (the owner, 2026-12-08). When Sharp Full Screen Picture (AI 4K Filter) is on and the window is bigger than the game, each game's picture can be drawn with the **AI 4K Filter** (as before), **Pixel-Sharp** (each game pixel a crisp square block, only the seams softened) or **Upscaled Art**: every picture of the game, and every picture the patcher adds or replaces (the DS fish, store items, buttons, font sheets, the new flowers, ...), redrawn 4x by waifu2x and drawn into a 4x picture, so the game's own art is shown in 4x detail. The 4x art ships with the patcher (Fish Tycoon 356 pictures, Plant Tycoon 260; waifu2x itself is not included) and is copied, each file checked, into "<game> Fix Patcher DLLs\Upscaled Art"; the companion `Upscaled Art.dll` (started by `Sharp Picture.dll`, no new loader tail, no executable pin changes) draws it. A picture without 4x art is enlarged smoothly, never in square blocks. Game files and saves are unchanged.

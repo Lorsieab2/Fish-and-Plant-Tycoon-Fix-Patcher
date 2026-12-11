@@ -10776,14 +10776,14 @@
           {
             "path": "Sharp Picture.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Sharp Picture.dll",
-            "size": 111104,
-            "sha256": "68B4024DCBDB8B377841A4C0BB63D9CF7865A51E86D42454320DF4474501DC04"
+            "size": 111616,
+            "sha256": "F477AC0CBBC39798D8A271175F1924644271F4925B4DB581A2A1AE25D049966B"
           },
           {
             "path": "Upscaled Art.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Upscaled Art.dll",
-            "size": 124928,
-            "sha256": "8A502F20A3177D7870ADF384CACC99E8D3D112A778750CA5C4323DFF19C75DA6"
+            "size": 203776,
+            "sha256": "B8C6644E76458E065BC70C7C2DCB26BE22ECF48E9D6E2A0529D83EBD642656B8"
           }
         ]
       }
