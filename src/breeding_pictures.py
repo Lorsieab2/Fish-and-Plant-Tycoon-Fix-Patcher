@@ -586,11 +586,15 @@ def photo(tk_mod, master, source: ArtSource, art: tuple, cache: dict):
             data = source.read(a.file)
             if data is None:
                 return None
+            import picture_image                # the HD art at its normal size when it is on (picture_image.hd_png)
+            game = getattr(source, "game", None)
+            shown = picture_image.hd_png(game, data)
             try:
-                sheet = tk_mod.PhotoImage(master=master, data=base64.b64encode(data))
+                sheet = tk_mod.PhotoImage(master=master, data=base64.b64encode(shown))
             except tk_mod.TclError:
                 return None
-            cache[a.file] = sheet
+            if shown is not data or not picture_image.hd_has_art(game, data):    # not while its HD art is made
+                cache[a.file] = sheet
         if isinstance(a, Cell):
             w, h = sheet.width() // a.cols, sheet.height() // a.rows
             x, y = (a.index % a.cols) * w, (a.index // a.cols) * h

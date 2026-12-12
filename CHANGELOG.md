@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **New: HD art, Disabled / 2x / 4x, for each game on the Upscaling tab** (the owner, 2026-12-11). The game's pictures redrawn at 2x or 4x (waifu2x swin_unet, made once on the developer's PC) and drawn at their normal size; it needs a graphics card with Shader Model 3, and the AI 4K Filter is used otherwise. Disabled by default and in Default Patches; Owner's Defaults sets 4x (with the AI 4K Filter at Strength 50, as before). Written as `HDScale=2` or `HDScale=4` into "Sharp Picture.ini" (nothing when Disabled), and that scale's art is copied, each file checked, into "<game> Fix Patcher DLLs\HD Art\<2x|4x>". A picture a mod changed keeps its original. The game itself draws the HD art once the new HD renderer comes to these games in a later update; until then it shows the AI 4K Filter as before.
+- **The patcher's own windows show the HD art when it is on**: the Upscaling tab's preview, Picture Studio and its pickers, and the Breeding Guide's pictures draw each game picture from the HD art, shown at its normal size. Each picture is made once, in the background, and kept in an "HD Art Pictures" folder beside the patcher (each file checked); until it is ready the window shows the original picture. A picture without HD art is drawn as before.
+- Tests: the Upscaling preview's translation test knows the "Preview size:" label (picture kit 7.3).
+
 ## v1.0.33
 
 - **The "Picture" tab is now called "Upscaling"** (the owner, 2026-12-11). Nothing else on it changed; the ini file and its settings keep their names.

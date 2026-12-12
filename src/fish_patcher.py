@@ -585,12 +585,30 @@ def shown_style(style: str | None) -> str | None:
     return picture_styles.AI_4K if UPSCALED_ART_HIDDEN and style == picture_styles.UPSCALED_ART else style
 
 
+# HD art (the owner, 2026-12-11: "HD art: Disabled / 2x / 4x" on the Upscaling tab, Owner's Defaults 4x): the game's
+# pictures redrawn 2x or 4x (the HD art pipeline; assets/hd_art/<ft|pt>/<k>x with listing.json) and drawn at their
+# normal size by the HD renderer. Written as "HDScale=2" or "=4" into "Sharp Picture.ini" (nothing when Disabled, as
+# the Virtual Villagers patcher writes it), and that scale's art copied into "<companion folder>/HD Art/<k>x".
+HD_SCALES = (0, 2, 4)
+HD_ART = Path(__file__).resolve().parents[1] / "assets" / "hd_art"
+HD_ART_FOLDER = "HD Art"
+HD_ART_GAMES = {"fish": "ft", "plant": "pt"}
+
+
+def hd_scale_or_default(value) -> int:
+    """An HD art scale as the settings hold it: 0 (Disabled), 2 or 4; anything else is 0."""
+    if isinstance(value, str) and value.strip().isdigit():
+        value = int(value.strip())
+    return value if isinstance(value, int) and not isinstance(value, bool) and value in HD_SCALES else 0
+
+
 def sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], fit: str | None = None,
-                      style: str | None = None, strength=None) -> tuple[str, bytes] | None:
+                      style: str | None = None, strength=None, hd=None) -> tuple[str, bytes] | None:
     """(destination, text) of the "Sharp Picture.ini" written beside Plant Tycoon's "Sharp Picture.dll" when
     Sharp Full Screen Picture (AI 4K Filter) is on: "Stretch=1" when the Settings window chose stretch, else
     "Stretch=0" (black bars, the default). Always written with the DLL, so a copy patched again keeps no old
-    choice. The Picture tab's style and AI 4K Filter Strength ("Strength=", 0..100; picture kit v5) too."""
+    choice. The Picture tab's style and AI 4K Filter Strength ("Strength=", 0..100; picture kit v5) too, and
+    "HDScale=" when HD art is on."""
     if SHARP_PICTURE_SETTING not in enabled:
         return None
     companion = manifest_settings(manifest).get(SHARP_PICTURE_SETTING, {}).get("companion")
@@ -601,12 +619,15 @@ def sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], fit: str | No
     if dll is None:
         return None
     folder = Path(str(dll["destination"])).parent.as_posix()
-    return f"{folder}/{SHARP_PICTURE_INI}", picture_styles.ini_text(shown_style(style), fit == "stretch", strength)
+    text = picture_styles.ini_text(shown_style(style), fit == "stretch", strength)
+    k = hd_scale_or_default(hd)
+    return f"{folder}/{SHARP_PICTURE_INI}", text + f"HDScale={k}\r\n".encode("ascii") if k else text
 
 
 def install_sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], staging: Path,
-                              fit: str | None, style: str | None = None, strength=None) -> list[dict[str, Any]]:
-    found = sharp_picture_ini(manifest, enabled, fit, style, strength)
+                              fit: str | None, style: str | None = None, strength=None,
+                              hd=None) -> list[dict[str, Any]]:
+    found = sharp_picture_ini(manifest, enabled, fit, style, strength, hd)
     if found is None:
         return []
     destination, data = found
@@ -628,6 +649,57 @@ def install_upscaled_art(manifest: dict[str, Any], enabled: set[str], staging: P
         return []
     import upscaled_art
     return upscaled_art.install(which, staging, Path(found[0]).parent.as_posix())
+
+
+def _picture_hashes(game: Path, names: set[str]) -> dict[str, str]:
+    """{lower-case name: SHA-256} of each named picture as the game finds it (as the HD art pipeline lists it): Fish
+    Tycoon's Assets\\ft.dat members, an Images\\ file winning."""
+    import zipfile
+    out = {}
+    dat = game / "Assets" / "ft.dat"
+    if dat.is_file():
+        with zipfile.ZipFile(dat) as archive:
+            for name in archive.namelist():
+                if name.lower() in names:
+                    out[name.lower()] = hashlib.sha256(archive.read(name)).hexdigest()
+    images = game / "Images"
+    for path in images.iterdir() if images.is_dir() else ():
+        if path.is_file() and path.name.lower() in names:
+            out[path.name.lower()] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return out
+
+
+def install_hd_art(manifest: dict[str, Any], enabled: set[str], staging: Path, hd, which: str,
+                   art: Path | None = None) -> list[dict[str, Any]]:
+    """The HD art at the chosen scale copied into "<companion folder>/HD Art/<k>x" of the staged copy, with a
+    listing.json of the pictures copied. A picture is copied only when the staged copy's picture of that name is
+    the one it was made from (source_sha256: the game's, or the patcher's own "<ftfp|ptfp>/Images/..." picture), so
+    a picture a mod changed keeps its original; each PNG is checked against its png_sha256."""
+    k = hd_scale_or_default(hd)
+    found = sharp_picture_ini(manifest, enabled) if k else None
+    source = Path(HD_ART if art is None else art) / HD_ART_GAMES[which] / f"{k}x"
+    if found is None or not (source / "listing.json").is_file():
+        return []
+    listing = json.loads((source / "listing.json").read_text(encoding="utf-8"))
+    have = _picture_hashes(staging, {e["source"].rsplit("/", 1)[-1].lower() for e in listing["pictures"]})
+    folder = f"{Path(found[0]).parent.as_posix()}/{HD_ART_FOLDER}/{k}x"
+    target = staging / folder
+    if target.parent.exists():
+        shutil.rmtree(target.parent)
+    target.mkdir(parents=True)
+    kept = []
+    for e in listing["pictures"]:
+        if have.get(e["source"].rsplit("/", 1)[-1].lower()) != e["source_sha256"]:
+            continue
+        data = (source / e["file"]).read_bytes()
+        if hashlib.sha256(data).hexdigest() != e["png_sha256"]:
+            raise PatchError(f"HD art: {e['file']} is not the shipped file (SHA-256).")
+        (target / e["file"]).write_bytes(data)
+        kept.append(e)
+    (target / "listing.json").write_text(json.dumps(dict(listing, pictures=kept), indent=1) + "\n",
+                                         encoding="utf-8")
+    return [{"setting": SHARP_PICTURE_SETTING, "path": folder, "action": "added", "pictures": len(kept),
+             "kept_original": len(listing["pictures"]) - len(kept)}]
 
 
 DEAD_COLOUR_SETTINGS = {"blue_dead": "blue", "red_dead": "red"}
@@ -904,9 +976,12 @@ def apply_manifest(args: argparse.Namespace) -> int:
         # the Picture tab's style; Fish Tycoon's picture always keeps its shape (Maximizable Window's bars)
         report["companion_files"] += install_sharp_picture_ini(manifest, enabled, staging, "bars",
                                                                getattr(args, "sharp_picture_style", None),
-                                                               getattr(args, "sharp_picture_strength", None))
+                                                               getattr(args, "sharp_picture_strength", None),
+                                                               getattr(args, "sharp_picture_hd", None))
         report["companion_files"] += install_upscaled_art(manifest, enabled, staging,
                                                           getattr(args, "sharp_picture_style", None), game_dir, "fish")
+        report["companion_files"] += install_hd_art(manifest, enabled, staging, getattr(args, "sharp_picture_hd", None),
+                                                    "fish")
         report["companion_files"] += install_dead_colour_ini(manifest, enabled, staging)
         report["companion_files"] += difficulty_sliders.install_ini("fish", manifest, enabled, staging,
                                                                     getattr(args, "sliders", None))
