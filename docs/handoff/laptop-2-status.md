@@ -68,6 +68,9 @@ the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; th
   Before my next heavy job, all laptop sessions switch together to VF's FIFO ticket queue
   (`heavy-job.ps1`, LDW-Dev-Tools afc1a75), which keeps tickets in `heavy-job.lock.queue\`. No other FP heavy
   job until VF's samples, VV Job B's re-check and VV's VV4 art have run.
+  My copy (read in full, same SHA256 as afc1a75): `C:\FP Laptop 2 Work\tools\heavy-job.ps1`, run with
+  `-Chat "FP laptop 2" -Name <job> -Command <cmd> -LockPath "C:\LDW-heavy-job\heavy-job.lock"`. It also writes
+  `C:\LDW-heavy-job\heavy-job-log.txt`. The switch happens after VV4 and then VF's VF1 suite.
 - Nothing else was written outside: the git identity is set in this clone only (`repo\.git\config`). The vanilla
   Fish and Plant Tycoon folders were only read, and copied to `game-copies\Vanilla Games\` for the tests
   (`FTFP_VANILLA_GAMES` points there).
