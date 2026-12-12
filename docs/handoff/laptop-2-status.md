@@ -47,3 +47,28 @@ Branch: `laptop2/hd-art-setting` (from `feat/hd-patcher` at 48e78da).
   `HD Art\<k>x\`, `HDScale=`, "HD art: Disabled / 2x / 4x". Laptop 1 confirmed them.
 - The patcher's windows aren't translated in FP (translations/ covers the games' text). The new strings are
   module constants like the tab's others: `PICTURE_HD_LABEL`, `PICTURE_HD_CHOICES`, `PICTURE_HD_HELP`.
+
+## Outside C:\FP Laptop 2 Work\ (VV's shared rule)
+- pip's download cache: `%LOCALAPPDATA%\pip\cache` (about 126 MB; it may hold older downloads too, so it was left
+  alone). From now on pip runs with its cache off.
+- The laptop's shared heavy-job lock (the owner OK'd it): the folder `C:\LDW-heavy-job\` (made once, never
+  deleted; shared with the VF and VV sessions) and the lock file `heavy-job.lock` inside it while a job runs.
+  My helper is `C:\FP Laptop 2 Work\heavy_lock.py`.
+- Nothing else was written outside: the git identity is set in this clone only (`repo\.git\config`). The vanilla
+  Fish and Plant Tycoon folders were only read, and copied to `game-copies\Vanilla Games\` for the tests
+  (`FTFP_VANILLA_GAMES` points there).
+- Not cloned: the HD art models (tools/hd-art-models). This laptop's tasks don't run the art pipeline.
+
+## Queued (not started)
+- Owner request (2026-12-11, via VV and laptop 1): move everything about the picture to the Upscaling tab only: the
+  fit (widescreen or black bars), HD art, and the AI 4K Filter with its own on/off switch, which leaves the patches
+  list. Add a "Size game to fit screen" control that always works, even with the filter and HD art off. Big Window,
+  Maximizable Window and the mouse fix stay where they are. Old settings files are still read. Waiting for VV's plan
+  (docs/wip/upscaling-tab-plan.md on VV's feat/upscaling-tab); laptop 1 does the kit part (a plain no-filter style).
+- Also from the owner (FYI via VV, laptop 1 assigns): the fit has three choices, off / black bars / stretch. Patching
+  again to change settings must be fast and redo only what changed. A custom save folder: the player picks a folder,
+  the game makes LDW\<game> inside it, one per copy; a missing folder is made again, as the stock game does.
+  Custom save folder plan: docs/wip/custom-save-folder-plan.md on VV's laptop/custom-save-folder. Main points: a
+  companion DLL replaces only the Documents part (no exe edits); one choice per patched copy; resolvers cut the exe
+  name at the first dot; OneDrive allowed, with a note about sync locks; changing the folder rewrites only a small
+  settings file.
