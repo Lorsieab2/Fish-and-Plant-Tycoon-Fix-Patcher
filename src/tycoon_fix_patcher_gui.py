@@ -16,6 +16,7 @@ import difficulty_sliders as sliders
 import experimental
 from picture_kit import filter_preview
 from picture_kit import styles as picture_styles
+import picture_image
 import picture_preview
 import tools_tab
 
@@ -189,6 +190,13 @@ SETTING_HELP = {
 import fish_patcher as _fp  # noqa: E402  (Upscaled Art hidden in this release: fish_patcher.UPSCALED_ART_HIDDEN)
 PICTURE_STYLES = tuple(s for s in picture_styles.STYLES if s[0] in _fp.SHARP_PICTURE_STYLES)
 PICTURE_TAB_INTRO = picture_styles.TAB_INTRO
+# HD art (the owner, 2026-12-11): "HD art: Disabled / 2x / 4x" per game, Disabled by default, 4x in Owner's Defaults.
+# Written as "HDScale=" into "Sharp Picture.ini" with that scale's art (fish_patcher.install_hd_art).
+PICTURE_HD_LABEL = "HD art:"
+PICTURE_HD_CHOICES = ((0, "Disabled"), (2, "2x"), (4, "4x"))
+PICTURE_HD_HELP = ("The game's pictures redrawn at 2x or 4x, drawn at their normal size. Needs a graphics card with "
+                   "Shader Model 3; otherwise the AI 4K Filter is used.")
+OWNERS_DEFAULTS_PICTURE_HD = 4
 
 
 def chosen_sharp_picture_style(app, game_id: str) -> str:
@@ -205,6 +213,22 @@ def chosen_sharp_picture_strength(app, game_id: str) -> int:
     except (tk.TclError, ValueError, TypeError):
         value = None
     return picture_styles.strength_or_default(value)
+
+
+def chosen_sharp_picture_hd(app, game_id: str) -> int:
+    """The Upscaling tab's HD art scale for a game: 0 (Disabled), 2 or 4; 0 when unset."""
+    variable = vars(app).get("picture_hd", {}).get(game_id)
+    try:
+        value = variable.get() if variable is not None else 0
+    except (tk.TclError, ValueError):
+        value = 0
+    return _fp.hd_scale_or_default(value)
+
+
+def share_hd_art(app) -> None:
+    """The patcher's own windows draw each game's pictures from its HD art when it is on (picture_image)."""
+    for gid in GAMES:
+        picture_image.hd_scales[gid] = chosen_sharp_picture_hd(app, gid)
 
 
 def chosen_sharp_picture_fit(app) -> str:
@@ -357,6 +381,7 @@ class App(tk.Tk):
         self.sharp_picture_fit = tk.StringVar(master=self, value="bars")   # its Settings window: bars or stretch
         self.picture_styles = {gid: tk.StringVar(master=self, value=PICTURE_STYLES[0][0]) for gid in GAMES}
         self.picture_strengths = {gid: tk.IntVar(master=self, value=picture_styles.STRENGTH_DEFAULT) for gid in GAMES}
+        self.picture_hd = {gid: tk.IntVar(master=self, value=0) for gid in GAMES}
         self.path_vars = {
             game_id: {
                 "vanilla": tk.StringVar(master=self),
@@ -700,6 +725,10 @@ class App(tk.Tk):
             for gid, variable in vars(self).get("picture_strengths", {}).items():
                 variable.set(OWNERS_DEFAULTS_PICTURE_STRENGTH)
                 self._picture_strength_state(gid)
+            # HD art: Disabled in Default Patches, 4x in Owner's Defaults (the owner, 2026-12-11).
+            for variable in vars(self).get("picture_hd", {}).values():
+                variable.set(OWNERS_DEFAULTS_PICTURE_HD if preset == "owners_defaults" else 0)
+            share_hd_art(self)
             for pane in vars(self).get("picture_previews", {}).values():
                 pane.changed()
         self._save_settings()
@@ -1117,6 +1146,14 @@ class App(tk.Tk):
                                      command=lambda _v, g=gid: self._picture_changed(g))
                     scale.pack(anchor="w")
                     self.picture_strength_scales[gid] = scale
+            ttk.Separator(box).pack(fill="x", pady=4)
+            row = ttk.Frame(box)
+            row.pack(anchor="w")
+            ttk.Label(row, text=PICTURE_HD_LABEL).pack(side="left", padx=(0, 6))
+            for value, label in PICTURE_HD_CHOICES:
+                ttk.Radiobutton(row, text=label, value=value, variable=self.picture_hd[gid],
+                                command=lambda g=gid: self._picture_changed(g)).pack(side="left", padx=(0, 8))
+            ttk.Label(box, text=PICTURE_HD_HELP, wraplength=820, justify="left").pack(anchor="w")
             if gid == "plant":
                 ttk.Separator(box).pack(fill="x", pady=4)
                 for value, label in (("bars", SHARP_PICTURE_BARS_LABEL), ("stretch", SHARP_PICTURE_STRETCH_LABEL)):
@@ -1143,6 +1180,7 @@ class App(tk.Tk):
 
     def _picture_changed(self, gid: str) -> None:
         self._save_settings()
+        share_hd_art(self)
         self._picture_strength_state(gid)
         for g, pane in vars(self).get("picture_previews", {}).items():
             if g == gid or gid == "plant":
@@ -1348,6 +1386,7 @@ class App(tk.Tk):
                 "sharp_picture_fit": chosen_sharp_picture_fit(self),
                 "sharp_picture_style": chosen_sharp_picture_style(self, game_id),
                 "sharp_picture_strength": chosen_sharp_picture_strength(self, game_id),
+                "sharp_picture_hd": chosen_sharp_picture_hd(self, game_id),
                 "sliders": {s.setting_id: self.slider_number(s.setting_id) for s in sliders.game_sliders(game_id)},
             }
         return configs
@@ -1527,6 +1566,11 @@ class App(tk.Tk):
             for gid, variable in self.picture_strengths.items():
                 variable.set(picture_styles.strength_or_default(saved.get(gid)))
                 self._picture_strength_state(gid)
+        if "picture_hd" in vars(self):
+            saved = data.get("picture_hd") if isinstance(data.get("picture_hd"), dict) else {}
+            for gid, variable in self.picture_hd.items():
+                variable.set(_fp.hd_scale_or_default(saved.get(gid)))
+            share_hd_art(self)
         for pane in vars(self).get("picture_previews", {}).values():
             pane.changed()
         if "slider_values" in vars(self):
@@ -1695,6 +1739,7 @@ class App(tk.Tk):
             "sharp_picture_fit": chosen_sharp_picture_fit(self),
             "picture_styles": {gid: chosen_sharp_picture_style(self, gid) for gid in GAMES},
             "picture_strengths": {gid: chosen_sharp_picture_strength(self, gid) for gid in GAMES},
+            "picture_hd": {gid: chosen_sharp_picture_hd(self, gid) for gid in GAMES},
             "difficulty_sliders": sliders.clean_values(vars(self).get("slider_values")),
         }
         try:
