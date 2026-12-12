@@ -118,20 +118,50 @@ class TheRows(unittest.TestCase):
         # the DLL reads exactly that key
         self.assertIn('GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini)', source("plant"))
 
-    def test_the_settings_window(self) -> None:
+    def test_the_upscaling_tabs_picture_size(self) -> None:
+        """The owner (2026-12-12): Picture size is Off or Stretch to Screen, Off in every preset; the filter's row is
+        ticked on the Upscaling tab, not the Patches tab, and has no Settings window. Fish Tycoon cannot stretch yet."""
         import tycoon_fix_patcher_gui as gui
-        self.assertEqual(gui.SHARP_PICTURE_FITS, ("bars", "stretch"))
-        title, lines = gui.SETTING_HELP["sharp_picture_fit"]
-        self.assertEqual(title, "Black bars or stretch")
-        self.assertIn("Black bars (the default) keep the picture's shape, with bars at the sides.", lines)
-        text = (ROOT / "src" / "tycoon_fix_patcher_gui.py").read_text(encoding="utf-8")
-        self.assertIn('(setting_id == SHARP_PICTURE_SETTING and game_id == "plant")', text)
-        self.assertIn('"sharp_picture_fit": chosen_sharp_picture_fit(self),', text)
+        self.assertEqual(gui.UPSCALING_FIT_KEYS, ("off", "stretch"))
+        self.assertEqual(gui.UPSCALING_STRETCH_GAMES, {"plant"})
+        self.assertEqual(gui.SETTING_HELP["sharp_picture_fit"][0], "Picture size")
+        self.assertFalse(gui.has_patch_settings("plant", SETTING))
+        self.assertIn(SETTING, gui.UPSCALING_TAB_ROWS)
+
+        class Var:
+            def __init__(self, value):
+                self.value = value
+
+            def get(self):
+                return self.value
 
         class Fake:
             pass
         app = Fake()
-        self.assertEqual(gui.chosen_sharp_picture_fit(app), "bars")
+        self.assertEqual(gui.chosen_upscaling_fit(app, "plant"), "off")          # unset
+        app.upscaling_fits = {"fish": Var("stretch"), "plant": Var("stretch")}
+        self.assertEqual(gui.chosen_upscaling_fit(app, "plant"), "stretch")
+        self.assertEqual(gui.chosen_upscaling_fit(app, "fish"), "off")           # not yet for Fish
+        app.upscaling_fits["plant"] = Var("bars")
+        self.assertEqual(gui.chosen_upscaling_fit(app, "plant"), "off")          # an old or bad value
+        # what ships: filter, stretch or HD art; the plain Pixel-Sharp style without the filter
+        self.assertFalse(gui.upscaling_companion_needed(False, "off", 0))
+        self.assertTrue(gui.upscaling_companion_needed(False, "stretch", 0))
+        self.assertTrue(gui.upscaling_companion_needed(False, "off", 4))
+        self.assertTrue(gui.upscaling_companion_needed(True, "off", 0))
+        self.assertEqual(gui.upscaling_style(False, "ai-4k"), "pixel-sharp")
+        self.assertEqual(gui.upscaling_style(True, "ai-4k"), "ai-4k")
+        self.assertEqual(gui.sharp_picture_fit_for("off"), "bars")
+        self.assertEqual(gui.sharp_picture_fit_for("stretch"), "stretch")
+        # settings: the new key; an older file's one fit follows Plant's filter tick; "bars" is Off
+        self.assertEqual(gui.saved_upscaling_fits({"upscaling_fits": {"plant": "stretch", "fish": "stretch"}}, {}),
+                         {"fish": "off", "plant": "stretch"})
+        self.assertEqual(gui.saved_upscaling_fits({"upscaling_fits": {"plant": "bars"}}, {}),
+                         {"fish": "off", "plant": "off"})
+        self.assertEqual(gui.saved_upscaling_fits({"sharp_picture_fit": "stretch"}, {"plant": True}),
+                         {"fish": "off", "plant": "stretch"})
+        self.assertEqual(gui.saved_upscaling_fits({"sharp_picture_fit": "stretch"}, {"plant": False}),
+                         {"fish": "off", "plant": "off"})
 
 
 @NEEDS_PEFILE
