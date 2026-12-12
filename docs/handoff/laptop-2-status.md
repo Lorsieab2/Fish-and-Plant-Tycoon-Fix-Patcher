@@ -51,6 +51,14 @@ the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; th
 - The patcher's windows aren't translated in FP (translations/ covers the games' text). The new strings are
   module constants like the tab's others: `PICTURE_HD_LABEL`, `PICTURE_HD_CHOICES`, `PICTURE_HD_HELP`.
 
+## Two-computer split (owner-approved 2026-12-11, relayed by VV)
+- Laptops: long self-contained jobs (HD art, investigations, plans, code). Main PCs: live game tests, shipped
+  binary builds, reviews, merges, releases.
+- Design questions go to the main-PC chat, which asks the owner once and relays; laptops don't ask the owner.
+- Laptops commit compile-checked source only: no shipped DLL/EXE builds, no binaries, no re-pins.
+- At most 5 helpers running at once per chat.
+- The owner is signed in to GitHub: never ask again. Push; the main-PC chat opens PRs when gh can't here.
+
 ## Outside C:\FP Laptop 2 Work\ (VV's shared rule)
 - pip's download cache: `%LOCALAPPDATA%\pip\cache` (about 126 MB; it may hold older downloads too, so it was left
   alone). From now on pip runs with its cache off.
