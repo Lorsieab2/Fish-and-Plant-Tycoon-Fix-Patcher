@@ -122,6 +122,7 @@ FILES = [
     "src/picture_kit/studio.py",
     "src/picture_kit/styles.py",
     "src/picture_kit/filter_preview.py",
+    "src/picture_kit/hd_art.py",
     "src/picture_kit/SHA256SUMS",
     "src/picture_preview.py",
     "src/pictures_fish.py",

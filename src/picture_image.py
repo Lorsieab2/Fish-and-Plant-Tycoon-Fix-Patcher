@@ -10,10 +10,14 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass
+import hashlib
+import json
 import os
 from pathlib import Path
+import queue
 import re
 import struct
+import threading
 import uuid
 import zlib
 
@@ -25,6 +29,7 @@ MAX_SIDE = 8192                 # the largest picture the Studio writes (a custo
 
 from picture_kit import PictureError  # noqa: E402  (the kit's: a picture that cannot be drawn or read)
 from picture_kit import studio as kit_studio  # noqa: E402
+from picture_kit import hd_art as kit_hd_art  # noqa: E402
 
 
 # ------------------------------------------------------------------ the image
@@ -630,11 +635,14 @@ def scaled_cell(sheet: "Image", rect: tuple, scale: int) -> tuple["Image", int, 
 
 
 class Sheets:
-    """Decoded sheets, read once from a source with .read(name) -> bytes | None."""
+    """Decoded sheets, read once from a source with .read(name) -> bytes | None. With `game` given and that game's
+    HD art on (hd_scales), each sheet is the HD art at its normal size (hd_picture)."""
 
-    def __init__(self, source) -> None:
+    def __init__(self, source, game: str | None = None) -> None:
         self.source = source
+        self.game = game
         self._images: dict[str, Image] = {}
+        self.pending: set[str] = set()      # sheets whose HD art is still being made: not kept, so it shows when ready
 
     def image(self, name: str) -> Image:
         key = name.casefold()
@@ -642,7 +650,16 @@ class Sheets:
             data = self.source.read(name) if self.source is not None else None
             if data is None:
                 raise PictureError(f"The game picture {name} was not found.")
-            self._images[key] = decode_png(data)
+            image = decode_png(data)
+            if self.game is None:
+                self._images[key] = image
+                return image
+            hd = hd_picture(self.game, image, data)
+            if hd is image and _hd_entry(self.game, data) is not None:
+                self.pending.add(key)
+                return image
+            self.pending.discard(key)
+            self._images[key] = hd
         return self._images[key]
 
     def has(self, name: str) -> bool:
@@ -651,6 +668,207 @@ class Sheets:
         except PictureError:
             return False
         return True
+
+
+# ------------------------------------------------------------------ HD art in the patcher's windows (kit 7.3 hd_art)
+# The owner (2026-12-11): "the patcher and everything should use the hd art if enabled". With a game's HD art on (the
+# Upscaling tab sets hd_scales), every game picture the patcher's windows draw (the Upscaling preview, Picture Studio
+# and its pickers, the Breeding Guide's pictures) is the HD art shown at the picture's normal size, so every layout
+# stays the game's. The 2x art is used whichever scale is on: at the normal size the two look the same, and the 4x art
+# takes about 40 s a big picture to read and shrink in plain Python. A picture with no HD art, or one a mod changed
+# (source_sha256), is the original. Each normal-size picture is made once, ever (laptop 1, the owner's rule "process
+# once, cache permanently"): kept in "HD Art Pictures" beside the patcher, by png_sha256 and size, each file checked
+# against its SHA-256 in index.json. Made off the window's thread: a window shows the original until it is ready.
+HD_ART_ROOT = Path(__file__).resolve().parents[1] / "assets" / "hd_art"
+HD_CACHE_ROOT = Path(__file__).resolve().parents[1] / "HD Art Pictures"
+HD_ART_GAMES = {"fish": "ft", "plant": "pt"}
+HD_WINDOW_SCALE = 2
+hd_scales = {"fish": 0, "plant": 0}
+_hd_art: dict = {}                   # (game, scale) -> kit_hd_art.HdArt or None, opened once
+_hd_images: dict = {}                # cache file name -> the picture at its normal size
+_hd_lock = threading.Lock()
+_hd_jobs: "queue.Queue" = queue.Queue()
+_hd_queued: set = set()
+_hd_worker: list = []
+
+
+def hd_art(game: str):
+    """The HD art the windows draw a game's pictures from (the 2x art, else the chosen scale's), or None when that
+    game's HD art is off or not there."""
+    chosen = hd_scales.get(game, 0)
+    if not chosen:
+        return None
+    for k in dict.fromkeys((HD_WINDOW_SCALE, chosen)):
+        if (game, k) not in _hd_art:
+            try:
+                art = kit_hd_art.open_hd_art(HD_ART_ROOT, HD_ART_GAMES[game], k, Image)
+            except (OSError, ValueError, KeyError):
+                art = None
+            if art is not None:
+                art.by_sha = {e["source_sha256"]: e for e in art.by_source.values()}
+            _hd_art[(game, k)] = art
+        if _hd_art[(game, k)] is not None:
+            return _hd_art[(game, k)]
+    return None
+
+
+def _hd_entry(game: str, data: bytes):
+    """(the HD art, its listing entry, the cache file name) for the game picture whose file is `data`, or None."""
+    art = hd_art(game)
+    e = art.by_sha.get(hashlib.sha256(data).hexdigest()) if art is not None else None
+    if e is None:
+        return None
+    return art, e, f"{e['png_sha256']}_{int(e['logical_w'])}x{int(e['logical_h'])}.png"
+
+
+def _hd_cached(name: str) -> bytes | None:
+    """The cache file `name`, when its SHA-256 is the one index.json gives."""
+    try:
+        index = json.loads((HD_CACHE_ROOT / "index.json").read_text(encoding="utf-8"))
+        data = (HD_CACHE_ROOT / name).read_bytes()
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(index, dict) and index.get(name) == hashlib.sha256(data).hexdigest() else None
+
+
+def _hd_make(art, e, name: str, image: Image) -> Image:
+    """The picture at its normal size from the HD art (each whole picture, grid cell or glyph from its HD texels,
+    shrunk k times), kept in memory and in the cache folder; `image` itself when the HD art is damaged."""
+    k, kind = int(e["scale"]), e.get("kind", "whole")
+    if kind == "grid" and (int(e.get("cols", 1)), int(e.get("rows", 1))) != (1, 1):
+        cw, ch = int(e["cell_w"]), int(e["cell_h"])
+        rects = [(c * cw, r * ch, cw, ch) for r in range(int(e["rows"])) for c in range(int(e["cols"]))]
+    elif kind == "glyphs":
+        rects = [(x0, y0, x1 - x0, y1 - y0) for x0, y0, x1, y1 in (g["logical"] for g in e.get("glyphs", ()))]
+    else:
+        rects = [(0, 0, image.width, image.height)]
+    out = image.copy()
+    try:
+        for x, y, w, h in rects:
+            big = art.picture(e["source"], (x, y, w, h)) if w > 0 and h > 0 else None
+            if big is not None and (big.width, big.height) == (w * k, h * k):
+                _paste(out, _shrink(big, k), x, y)
+    except OSError:                                 # damaged HD art (png_sha256): the original
+        return image
+    finally:
+        art._textures.pop(e["file"], None)          # the big texture is not kept
+    png = out.to_png()
+    with _hd_lock:
+        _hd_images[name] = out
+        try:
+            HD_CACHE_ROOT.mkdir(parents=True, exist_ok=True)
+            (HD_CACHE_ROOT / name).write_bytes(png)
+            index_path = HD_CACHE_ROOT / "index.json"
+            try:
+                index = json.loads(index_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                index = {}
+            index = index if isinstance(index, dict) else {}
+            index[name] = hashlib.sha256(png).hexdigest()
+            temp = index_path.with_name("index.json.tmp")
+            temp.write_text(json.dumps(index, indent=0, sort_keys=True), encoding="utf-8")
+            os.replace(temp, index_path)
+        except OSError:
+            pass                                    # no cache folder: made again next session
+    return out
+
+
+def _hd_ready(game: str, data: bytes, image: Image | None) -> tuple[Image | None, bytes | None]:
+    """(the normal-size HD picture, its PNG) when it is made; else (None, None), and it is made now off the window's
+    thread, or queued for the HD worker when called on it."""
+    found = _hd_entry(game, data)
+    if found is None:
+        return None, None
+    art, e, name = found
+    if name in _hd_images:
+        return _hd_images[name], None
+    png = _hd_cached(name)
+    if png is not None:
+        return None, png
+    if threading.current_thread() is not threading.main_thread():
+        image = image if image is not None else decode_png(data)
+        if (int(e["logical_w"]), int(e["logical_h"])) != (image.width, image.height):
+            return None, None
+        return _hd_make(art, e, name, image), None
+    with _hd_lock:
+        if name not in _hd_queued:
+            _hd_queued.add(name)
+            _hd_jobs.put((game, bytes(data)))
+            if not _hd_worker:
+                worker = threading.Thread(target=_hd_work, name="HD art", daemon=True)
+                _hd_worker.append(worker)
+                worker.start()
+    return None, None
+
+
+def _hd_work() -> None:
+    while True:
+        game, data = _hd_jobs.get()
+        try:
+            _hd_ready(game, data, None)
+        except Exception:                           # a picture that cannot be made stays the original
+            pass
+        finally:
+            _hd_jobs.task_done()
+
+
+def hd_picture(game: str, image: Image, data: bytes) -> Image:
+    """`image` (the game picture whose file is `data`) as the game's HD art at its normal size, or `image` itself
+    when there is no HD art for it or it is not made yet."""
+    made, png = _hd_ready(game, data, image)
+    if made is None and png is not None:
+        made = decode_png(png)
+        if (made.width, made.height) == (image.width, image.height):
+            _hd_images[_hd_entry(game, data)[2]] = made
+        else:
+            made = None
+    return made if made is not None else image
+
+
+def hd_has_art(game: str | None, data: bytes) -> bool:
+    """Whether the game picture whose file is `data` has HD art in use (made or not yet)."""
+    return game is not None and _hd_entry(game, data) is not None
+
+
+def hd_png(game: str | None, data: bytes) -> bytes:
+    """A game picture's file `data` as the PNG of its HD art at its normal size (the Breeding Guide's pictures), or
+    `data` itself when there is none or it is not made yet."""
+    if game is None:
+        return data
+    made, png = _hd_ready(game, data, None)
+    return png if png is not None else made.to_png() if made is not None else data
+
+
+def _shrink(image: Image, k: int) -> Image:
+    """`image` made k times smaller, each pixel the mean of its k x k block (premultiplied, so clear edges stay
+    clean)."""
+    w, h = image.width // k, image.height // k
+    out = Image(w, h)
+    src, dst, sw, n = image.data, out.data, image.width, k * k
+    for y in range(h):
+        for x in range(w):
+            r = g = b = a = 0
+            for j in range(k):
+                at = ((y * k + j) * sw + x * k) * 4
+                for _ in range(k):
+                    pa = src[at + 3]
+                    r += src[at] * pa
+                    g += src[at + 1] * pa
+                    b += src[at + 2] * pa
+                    a += pa
+                    at += 4
+            d = (y * w + x) * 4
+            if a:
+                dst[d:d + 4] = bytes(((r + a // 2) // a, (g + a // 2) // a, (b + a // 2) // a, (a + n // 2) // n))
+    return out
+
+
+def _paste(dst: Image, src: Image, x: int, y: int) -> None:
+    """src's pixels replace dst's at (x, y) (inside dst)."""
+    row = src.width * 4
+    for j in range(src.height):
+        at = ((y + j) * dst.width + x) * 4
+        dst.data[at:at + row] = src.data[j * row:(j + 1) * row]
 
 
 # ------------------------------------------------------------------ Upscaled Art (the picture kit's studio.py)
@@ -698,7 +916,8 @@ def _piece(sheets: Sheets, call: Draw) -> tuple[Image, int, int]:
         if call.flip:
             piece = piece.flipped()
         cached = (piece, dx, dy)
-        sheets._images[key] = cached
+        if call.file.casefold() not in getattr(sheets, "pending", ()):
+            sheets._images[key] = cached
     return cached
 
 

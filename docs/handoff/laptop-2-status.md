@@ -3,12 +3,47 @@
 Branch: `laptop2/hd-art-setting` (from `feat/hd-patcher` at 48e78da).
 
 ## Done
-- Setup: clone, venv (numpy, Pillow, pytest, pytest-xdist) in `C:\FP Laptop 2 Work\`.
-
-## In progress
-- Task 1: run the kit 7.3 tests.
+1. Kit 7.3 checked: test_hd_art_kit, test_picture_kit, test_filter_preview pass. The one failure was the test
+   (it didn't know the new `zoom_label`); fixed in tests only. Kit files, KIT_VERSION (7.3) and SHA256SUMS unchanged.
+2. HD art setting: "HD art: Disabled / 2x / 4x" per game on the Upscaling tab (under the styles and Strength).
+   Disabled by default and in Default Patches; Owner's Defaults 4x. Saved as `picture_hd` in the settings file and
+   passed as `sharp_picture_hd` to both engines. `fish_patcher.sharp_picture_ini` adds `HDScale=2|4` after the kit's
+   ini text, only when on (as VV's `sharp_picture_ini_text`); `picture_kit/styles.py` is untouched.
+3. Install: `fish_patcher.install_hd_art` copies `assets/hd_art/<ft|pt>/<k>x` into
+   "<DLL folder>/HD Art/<k>x" of the staged copy, with a listing.json of what was copied. An entry is copied
+   only when the staged copy's picture of that name (an Images\ file winning over ft.dat, as `fp_config._game_files`)
+   has its source_sha256. So the patcher's own pictures get their `ftfp/`/`ptfp/` entries, and a picture a mod changed
+   keeps its original. Each PNG is checked against png_sha256 (a mismatch stops the patch, as Upscaled Art does).
+   Checked on the real vanilla Fish Tycoon: all 237 `Images/` entries match, and all 91 `ftfp/` entries match the
+   patcher's own pictures.
+4. Patcher windows: `picture_image.Sheets(source, game)` draws each sheet from the HD art at its normal size
+   (each whole picture, grid cell or glyph from `HdArt.picture`, shrunk k times with a box filter) when that game's HD
+   is on (`picture_image.hd_scales`, kept in step by the GUI). This covers the Upscaling preview, Picture Studio and its
+   pickers; the Breeding Guide's pictures go through `picture_image.hd_png`. The 2x art is used whichever scale is on
+   (laptop 1 agreed). Each picture is made once, ever: off the window's thread (a single HD worker; the preview's own
+   worker makes it at once), cached on disk in "HD Art Pictures" beside the patcher by png_sha256 + size, and each file
+   is checked against its SHA-256 in index.json. The window shows the original until it's ready; a Sheets or Breeding
+   Guide cache doesn't keep the original while it's pending. No HD art, a source_sha256 mismatch or a damaged PNG
+   gives the original.
+5. Tests: `tests/test_hd_art_setting.py` (made-up listings; a real-Fish-listing check runs when the art is in the
+   repo). Installed pefile, pytest-subtests and pyyaml in the venv for the existing suites.
+6. CHANGELOG "Unreleased" section; version unchanged.
+- Also: `scripts/build_release.py` now ships `src/picture_kit/hd_art.py` (picture_image imports it; without
+  it a release would fail to start).
 
 ## Notes and questions
-- VV's `docs/wip/hd-patcher-contract.md` is not on `feat/hd-shadow-renderer-vv1` yet (checked at 767e0a6).
-  Unchecked names used: folder `HD Art\<k>x\` (matches VV's `hd_art.h`), ini key `HDScale=0|2|4`,
-  setting text "HD art: Disabled / 2x / 4x".
+- Speed (real Fish 2x art, the tank preview): about 11-14 s the first time ever, then about 1.4 s in a new session
+  (disk cache). The 4x art would take about 41 s a big picture in plain Python. At the normal size the HD art looks
+  almost the same as the original (2,213 of 1.9 M bytes differ by more than 8). Owner: should the windows ever show
+  pictures bigger? If the first-time cost is too slow, laptop 1 offered to make the normal-size pictures and ship them.
+- The release does not ship `assets/hd_art` yet (build_release lists files one by one). With HD on and no art
+  shipped, the ini still says HDScale and nothing is copied. Adding the art to the release is for laptop 1 and the
+  owner (Fish 2x is 81 MB, 4x is 252 MB).
+- VV's renderer (hd_art.h) reads "HD Art\<k>x\index.txt" made by VV's `scripts/package_hd_art.py`. FP copies
+  listing.json + PNGs, as asked. The packaging step can be added when FP adopts the renderer.
+- Turning HD art on or off: windows opened afterwards use the new setting (Picture Studio and the Breeding
+  Guide keep the pictures they already loaded until they reload).
+- VV's `docs/wip/hd-patcher-contract.md` is still missing on `feat/hd-shadow-renderer-vv1` (767e0a6). Names used:
+  `HD Art\<k>x\`, `HDScale=`, "HD art: Disabled / 2x / 4x". Laptop 1 confirmed them.
+- The patcher's windows aren't translated in FP (translations/ covers the games' text). The new strings are
+  module constants like the tab's others: `PICTURE_HD_LABEL`, `PICTURE_HD_CHOICES`, `PICTURE_HD_HELP`.

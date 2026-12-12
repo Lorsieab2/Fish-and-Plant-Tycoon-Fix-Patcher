@@ -733,7 +733,7 @@ class FishRenderer:
 
     def __init__(self, source) -> None:
         self.source = source
-        self.sheets = pi.Sheets(source)
+        self.sheets = pi.Sheets(source, GAME)
         self.problem = getattr(source, "problem", "") or ""
         self._save_key = None
         self._save = None
