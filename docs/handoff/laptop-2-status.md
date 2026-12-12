@@ -31,6 +31,9 @@ Branch: `laptop2/hd-art-setting` (from `feat/hd-patcher` at 48e78da).
 - Also: `scripts/build_release.py` now ships `src/picture_kit/hd_art.py` (picture_image imports it; without
   it a release would fail to start).
 
+PR: Lorsieab2/Fish-and-Plant-Tycoon-Fix-Patcher#126 into feat/hd-patcher (opened by laptop 1; not for merge until
+the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; they hang on this laptop.
+
 ## Notes and questions
 - Speed (real Fish 2x art, the tank preview): about 11-14 s the first time ever, then about 1.4 s in a new session
   (disk cache). The 4x art would take about 41 s a big picture in plain Python. At the normal size the HD art looks
