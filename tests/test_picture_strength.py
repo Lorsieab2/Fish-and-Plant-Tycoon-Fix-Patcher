@@ -39,7 +39,7 @@ class TheIni(unittest.TestCase):
     def test_ini_text(self) -> None:
         # the old two-argument call still works and writes the default
         self.assertEqual(styles.ini_text("ai-4k", False),
-                         b"; Written by the patcher for Sharp Full Screen Picture (the Picture tab).\r\n"
+                         b"; Written by the patcher for Sharp Full Screen Picture (the Upscaling tab).\r\n"
                          b"[Sharp Picture]\r\nStyle=ai-4k\r\nStretch=0\r\nStrength=50\r\n")
         self.assertIn(b"\r\nStrength=100\r\n", styles.ini_text("ai-4k", True, 100))
         self.assertIn(b"\r\nStrength=0\r\n", styles.ini_text("pixel-sharp", False, 0))

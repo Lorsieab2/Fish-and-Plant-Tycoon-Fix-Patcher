@@ -6,7 +6,7 @@ unchanged and keep only game-specific code outside it.
   waifu2x.py       waifu2x 2x / 4x with transparency kept (Picture Studio's waifu2x sizes, the art builder)
   upscaled_art.py  the Upscaled Art art: making it, bundling it (lossless smaller PNGs) and installing it (SHA-256)
   studio.py        Picture Studio's "Upscaled Art 4x": pictures drawn from the 4x art at 4x the game's layout
-  styles.py        the Picture tab's three styles, the AI 4K Filter's Strength (kit v5) and the "Sharp Picture.ini"
+  styles.py        the Upscaling tab's (was "Picture"; the owner, 2026-12-11) three styles, the AI 4K Filter's Strength (kit v5) and the "Sharp Picture.ini"
   filter_preview.py  (kit v6) the Picture tab's live preview: a CPU copy of sharp_picture.hlsl and its tkinter pane;
                    each game gives a preview_scene hook (its contract is in that file's docstring)
   native/common/   (kit v2, beside the patcher's src) the DLL side, copied to each patcher's native/common:
@@ -24,7 +24,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-KIT_VERSION = "7.1"
+KIT_VERSION = "7.2"   # 7.2: the AI 4K Filter upload ring, the preview GC pause, the "Upscaling" tab name
 HERE = Path(__file__).resolve().parent
 SUMS = "SHA256SUMS"
 NATIVE = ("sharp_picture.h", "sharp_picture.hlsl", "upscaled_art.h", "upscaled_art.hlsl")    # in native/common

@@ -573,7 +573,16 @@ SHARP_PICTURE_INI = "Sharp Picture.ini"
 SHARP_PICTURE_FITS = ("bars", "stretch")
 # The Picture tab's styles ("Style=" in the ini; the owner, 2026-12-08): AI 4K Filter (the edge-directed filter, the
 # default), Pixel-Sharp (whole-number blocks, seams blended), Upscaled Art (waifu2x 4x art, its own companion).
-SHARP_PICTURE_STYLES = picture_styles.KEYS                 # the picture kit's styles.py
+# Upscaled Art is hidden in this release (the owner, 2026-12-11: "Hide it until HD plan done"): not offered, never
+# written to the ini (a saved choice becomes the AI 4K Filter) and its art is neither shipped nor installed.
+UPSCALED_ART_HIDDEN = True
+SHARP_PICTURE_STYLES = tuple(k for k in picture_styles.KEYS
+                             if not (UPSCALED_ART_HIDDEN and k == picture_styles.UPSCALED_ART))
+
+
+def shown_style(style: str | None) -> str | None:
+    """`style`, or the AI 4K Filter for a hidden one."""
+    return picture_styles.AI_4K if UPSCALED_ART_HIDDEN and style == picture_styles.UPSCALED_ART else style
 
 
 def sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], fit: str | None = None,
@@ -592,7 +601,7 @@ def sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], fit: str | No
     if dll is None:
         return None
     folder = Path(str(dll["destination"])).parent.as_posix()
-    return f"{folder}/{SHARP_PICTURE_INI}", picture_styles.ini_text(style, fit == "stretch", strength)
+    return f"{folder}/{SHARP_PICTURE_INI}", picture_styles.ini_text(shown_style(style), fit == "stretch", strength)
 
 
 def install_sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], staging: Path,
@@ -612,7 +621,7 @@ def install_upscaled_art(manifest: dict[str, Any], enabled: set[str], staging: P
                          game_dir: str | Path, which: str) -> list[dict[str, Any]]:
     """The Picture tab's Upscaled Art: the bundled 4x art (src/upscaled_art.py) copied into
     "<companion folder>/Upscaled Art", when Sharp Full Screen Picture is on with that style."""
-    if style != "upscaled-art":
+    if shown_style(style) != "upscaled-art":
         return []
     found = sharp_picture_ini(manifest, enabled, None, style)
     if found is None:

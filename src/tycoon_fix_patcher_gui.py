@@ -134,7 +134,7 @@ PATCH_HELP = {
         [
             "Ticks the patcher owner's own choice: every patch in both games except Everything is Free "
             "and Use Unicode Font (it keeps Render Unicode with In-Game Fonts, which excludes it).",
-            "Sharp Full Screen Picture is ticked: the Picture tab's style is set to the AI 4K Filter at "
+            "Sharp Full Screen Picture is ticked: the Upscaling tab's style is set to the AI 4K Filter at "
             "Strength 50 in both games.",
             "On top of Default Patches that includes Free upgrades (every item on the Upgrades "
             "screen costs $0), Add Money, Buy Multiple Golden Seahorses and the Optimize Prices "
@@ -186,7 +186,8 @@ SETTING_HELP = {
 # The Picture tab (the owner, 2026-12-08: "how about putting the upscale stuff in a new patcher tab? settings for
 # each game!!"): each game's picture style when Sharp Full Screen Picture is ticked. Written as "Style=" into
 # "Sharp Picture.ini"; the black bars or stretch choice (Plant Tycoon) sits there too.
-PICTURE_STYLES = picture_styles.STYLES            # the picture kit's styles.py
+import fish_patcher as _fp  # noqa: E402  (Upscaled Art hidden in this release: fish_patcher.UPSCALED_ART_HIDDEN)
+PICTURE_STYLES = tuple(s for s in picture_styles.STYLES if s[0] in _fp.SHARP_PICTURE_STYLES)
 PICTURE_TAB_INTRO = picture_styles.TAB_INTRO
 
 
@@ -524,7 +525,7 @@ class App(tk.Tk):
         picture = ttk.Frame(notebook, padding=14)
         notebook.add(one, text="One Game")
         notebook.add(both, text="Both Games")
-        notebook.add(picture, text="Picture")
+        notebook.add(picture, text="Upscaling")   # the owner, 2026-12-11: "Upscaling", not "Picture"
         notebook.add(tools, text="Tools")
         self._build_one_tab(one)
         self._build_both_tab(both)
