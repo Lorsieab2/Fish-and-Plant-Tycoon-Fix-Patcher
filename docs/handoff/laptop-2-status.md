@@ -76,7 +76,7 @@ the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; th
 ## Other laptop-2 jobs (from laptop 1)
 - Plant Tycoon HD art, on branch laptop2/hd-art-pt (from feat/hd-art-swin edf8a5a): 2x pushed (bfdbfab: 251
   pictures, 93 MB, 57 min on the Iris Xe GPU) and 4x pushed (5c898aa: 251 pictures, 283 MB, 74 min). Done;
-  laptop 1 checks it and merges it into feat/hd-art-swin.
+  laptop 1 checked it and merged it into feat/hd-art-swin (fast-forward to 5c898aa).
 - Time Controls plan (no code), on branch laptop2/time-controls-plan: docs/wip/time-controls-plan.md, final with the
   owner's answers. It is implemented after laptop 1's save-folder work, which edits the same files.
 
