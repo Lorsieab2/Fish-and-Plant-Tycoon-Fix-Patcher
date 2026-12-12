@@ -1531,6 +1531,10 @@ class App(tk.Tk):
             pane.changed()
         if "slider_values" in vars(self):
             self.slider_values = load_slider_settings(data)
+        # the save roots chosen for any copy (src/save_folder.py): the save tools search them too
+        import save_folder
+        roots = data.get("save_roots") if isinstance(data.get("save_roots"), list) else []
+        self.save_roots = [str(path) for path in save_folder.remember_roots(roots)]
         breeding = data.get("breeding_guide")
         if isinstance(breeding, dict):
             self.breeding_settings = {"show_spoilers": bool(breeding.get("show_spoilers", False))}
@@ -1696,6 +1700,7 @@ class App(tk.Tk):
             "picture_styles": {gid: chosen_sharp_picture_style(self, gid) for gid in GAMES},
             "picture_strengths": {gid: chosen_sharp_picture_strength(self, gid) for gid in GAMES},
             "difficulty_sliders": sliders.clean_values(vars(self).get("slider_values")),
+            "save_roots": list(getattr(self, "save_roots", [])),
         }
         try:
             SETTINGS_PATH.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")

@@ -33,6 +33,8 @@ import save_tools
 import text_maker_window
 import unicode_font_window
 import translations_window
+import save_folder
+import save_folder_window
 
 GAMES = {"fish": "Fish Tycoon", "plant": "Plant Tycoon"}
 LIMIT = save_tools.NAME_BOX_BYTES          # every name box's limit, bytes as stored
@@ -131,6 +133,14 @@ HELP = {
     "text_maker": text_maker_window.HELP,
     "unicode_font": unicode_font_window.HELP,
     "translations": translations_window.HELP,
+    "save_folder": ("Save Folder", [
+        "Where a patched copy of the game saves. The folder you choose stands in for Documents: the game makes "
+        "its LDW save folder inside it. Each patched copy has its own choice; nothing chosen means Documents.",
+        "Switching (with the game closed) copies everything in the save folder in use to the new one and checks "
+        "every file; the originals stay where they are. If the new folder already has files with the same names, "
+        "you are asked once, and those files are backed up first to LDW\\Save Folder Backups.",
+        "Needs a copy patched with the Custom save folder setting (on by default).",
+    ]),
 }
 
 
@@ -170,6 +180,7 @@ class ToolsTab:
             ("Game Text...", "text_maker", lambda: self.text_maker(self.app.game_choice.get())),
             ("Unicode Font...", "unicode_font", self.unicode_font),
             ("Translations...", "translations", lambda: self.translations(self.app.game_choice.get())),
+            ("Save Folder...", "save_folder", lambda: self.save_folder(self.app.game_choice.get())),
         )):
             self._link(links, text, command).pack(side="left", padx=(0 if index == 0 else 18, 0))
             self._help(links, key).pack(side="left", padx=(3, 0))
@@ -188,6 +199,7 @@ class ToolsTab:
             ("picture_studio", "Picture studio...", self.studio),
             ("text_maker", "Game text...", self.text_maker),
             ("translations", "Translations...", self.translations),
+            ("save_folder", "Save folder...", self.save_folder),
         )
         for column, (key, _text, _command) in enumerate(columns, start=1):
             self._help(grid, key).grid(row=0, column=column, padx=(12, 0), pady=(0, 2))
@@ -1062,6 +1074,30 @@ class ToolsTab:
         app = self.app
         folders = {game: [app.path_vars[game][key].get() for key in ("vanilla", "output")] for game in GAMES}
         unicode_font_window.open_window(app, folders)
+
+    # ------------------------------------------------------------ save folder
+
+    def save_folder(self, game_id: str | None) -> None:
+        """The Save Folder window (src/save_folder_window.py) for the game's patched copy, when there is one."""
+        app = self.app
+        exe = None
+        if game_id is not None:
+            output = app.path_vars[game_id]["output"].get().strip()
+            folder = Path(output) if output else None
+            if folder is not None and folder.is_dir():
+                exes = sorted((p for p in folder.glob("*.exe")
+                               if p.name.casefold().startswith(GAMES[game_id].casefold())),
+                              key=lambda p: (not save_folder_window.ships_companion(p), p.name.casefold()))
+                exe = exes[0] if exes else None
+        save_folder_window.open_save_folder(app, exe, remember=self._remember_save_root)
+
+    def _remember_save_root(self, root: Path) -> None:
+        app = self.app
+        roots = [*save_folder.remembered_roots(), root]
+        app.save_roots = [str(path) for path in save_folder.remember_roots(roots)]
+        saver = getattr(app, "_save_settings", None)
+        if callable(saver):
+            saver()
 
     # ------------------------------------------------------------ translations
 
