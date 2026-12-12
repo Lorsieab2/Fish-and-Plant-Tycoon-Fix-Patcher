@@ -4,6 +4,18 @@ Status: plan only, no code. Laptop 2, 2026-12-11. The owner asked for "more time
 does it". The reference is VF's Time Controls: VF2 `runtime/native/b200time/b200time.cpp`, header items 1-7, and VF1
 `native/vf1fun/features.inc`, "game speed and pause".
 
+## The owner's answers (2026-12-11, through laptop 1)
+
+1. **Speeds.** Fish: 1/2, Normal, 2x (stock) plus new **5x** and **10x**. Plant: Slow, Normal, Fast (stock; Fast is
+   5x) plus a new **10x**, and no 2x.
+2. **The button** goes in each game's own **Options** screen, next to the game's speed setting: in Fish's Options popup
+   near the speed radios, and in Plant's Options dialog beside the speed row. The exact spots are in "Button placement"
+   below.
+3. **A save at 5x/10x always holds Normal**, as VF does.
+4. **Time Warp at 5x/10x plays the warped hours at the stock speed.**
+
+The implementation waits for laptop 1's custom save folder work, which edits the same files.
+
 Everything below was read statically from vanilla copies of `Fish Tycoon.exe` and `Plant Tycoon.exe` (capstone), plus
 FP's own DLL sources. No game was run. Labels: **proved** means seen in the disassembly or FP source and re-checked;
 **likely**; **unknown**.
@@ -94,14 +106,7 @@ stock 2x.
   value at `[esp+0x10]` (0x42302A), which is the event code **8**. So changing only the difficulty at 10x would set
   speed 8. Cancel writes nothing. **proved**
 - The popup has no room for another control: the speed rows end at y 216, Fullscreen starts at 230, OK is at 294.
-- **Suggested button (owner question 2):**
-  - **A. Tank screen, bottom right:** a Screensaver-style button just above the stock Screensaver button (710,548,
-    80x51), at about (710,494). It is always at hand during play. Whether the space is free of the panel art, the
-    isolation tank, the trash and the supply slots is **unknown** and needs a look at the panel picture.
-  - **B. Main Menu:** a sixth step of the menu's diagonal, under Exit (266,353), at about (306,413), beside where Options
-    lives. It only works from the menu.
-  - The store's Upgrades screen (like Time Warp) works only while DS Store's Upgrades page is on, so it is not
-    recommended.
+- **The button (owner's answer 2):** in this popup, near the speed radios. See "Button placement" below.
 
 ### 4. Hook plan (companion DLL, loader tail)
 
@@ -111,13 +116,14 @@ stock 2x.
 - Otherwise write the wanted value (2 or 1).
 - **Pause is the stock 9999.** That gives "TIME STOPPED" and the Stop radio for free, and the update already throws away
   paused time.
+- 5x and 10x are offered only here; the stock 1/2, Normal and 2x stay as they are.
 - On Resume, let one update run while still at 9999 (set the 300 s timer `impl+0x30` to 0), then write the speed.
   Otherwise up to 300 s of paused time would age at the new speed. **likely**
 - At 10x, each 300 s update gives 5 age steps in one burst. Lowering the timer would smooth this out (**likely** safe,
   but it needs a live check on the main PC).
 
 **(b) Save writes a stock speed.** Wrap slot 0x4424D4 and the direct call at 0x41A663.
-- For a game slot (not 0 or 11) holding a non-stock value: write the stock speed (owner question 3), call the previous
+- For a game slot (not 0 or 11) holding a non-stock value: write **Normal (10)** (owner's answer 3), call the previous
   function, then put the live value back.
 - DS Store hooks these sites with fixed expected bytes, so it must install first; Extra Tanks and Supply Slots chain.
   As a loader tail this DLL installs last. Check every on/off combination of those patches.
@@ -134,11 +140,8 @@ stock 2x.
 - Leaving all four radios unchecked at 5x/10x is truthful.
 - An optional "5x"/"10x" note on the tank screen could be drawn in overlay slot 0x443A70, chained after Tank Counts.
 
-**(e) Opening the dialog.**
-- For A: add the button when the tank screen opens (slot 0x443A78, stock 0x421F50), using the stock sequence
-  0x401B10 / 0x4015E0 / 0x40A9E0, as DS Store's Upgrades button does. Handle its id in OnCommand slot 0x443A60 (stock
-  0x41EDC0, which takes ids 1-5). Pick an id that doesn't clash with Extra Tanks' controls.
-- For B: Main Menu OnCommand slot 0x4439A4 (stock 0x41CBB0; ids 1-8 through the jump table at 0x41CDA0).
+**(e) Opening the dialog.** The button lives in the Options popup: it is added after the popup's constructor 0x422530
+builds its controls, and its id is handled in the same OnCommand wrap as (d). See "Button placement".
 
 ## Plant Tycoon
 
@@ -154,10 +157,10 @@ current value**, and stopped means ≥ 9999. **proved**
 | Slow | 15 | 4 | 0.67x |
 | Normal | 10 | 6 | 1x |
 | Fast | 2 | 30 | **5x (already stock)** |
-| (possible new 2x) | 5 | 12 | 2x |
 | **new 10x** | **1** | 60 | 10x |
 
-A field of 0 is not "stopped": it would divide by zero, giving an infinite age. So 1 (10x) is the fastest possible, and
+No 2x (field 5) is offered (owner's answer 1). A field of 0 is not "stopped": it would divide by zero, giving an
+infinite age. So 1 (10x) is the fastest possible, and
 "10x Fast" cannot be stored. **proved**
 
 Every writer (a scan for +0x534 and 0x270F): **proved**
@@ -212,13 +215,7 @@ same field. **proved**
   draws no speed radios at all**: the radios vanish. **proved**
 - In the greenhouse the only time controls are Space and the "Time Paused" line in the plant info. The game's tip says
   "The speed of time can be changed from Options."
-- **Suggested button (owner question 2):**
-  - **A. Greenhouse top strip:** a text-only button styled like the stock "Replay Tutorial Instruction" button (white
-    text, no picture). It is always at hand during play.
-  - **B. Options:** a "Time Controls..." text button right of Fast (about x 665-715, y 415-445) or between the labels and
-    Done. Both are tight, and it is only reachable from the menu.
-  - The store's Upgrades shelf is full (Time Warp, Add Money, Extra Nursery).
-  - None of the positions has been checked on screen.
+- **The button (owner's answer 2):** in this dialog, beside the speed row. See "Button placement" below.
 
 ### 4. Hook plan (companion DLL, loader tail, chaining slots as Prune Zoom's `known_slot` does)
 
@@ -233,8 +230,8 @@ same field. **proved**
 
 **(b) Save.** Chain slot **0x467D6C** (Prune Zoom already chains it). Avoid the byte sites 0x41D120 (New Flowers),
 0x41D156 (Extra Greenhouses) and 0x41D160 (Unicode).
-- For slot 1-5 with a base speed not in 2/10/15: optionally settle with 0x41D810 first, write the stock speed (+9999 if
-  stopped), call the next handler, then restore the live value.
+- For slot 1-5 with a base speed not in 2/10/15: optionally settle with 0x41D810 first, write **Normal (10)** (+9999
+  if stopped; owner's answer 3), call the next handler, then restore the live value.
 
 **(c) Load.** Chain slot **0x467D68** (no FP DLL uses it).
 - After a successful load of slot 1-5, a base speed not in 2/10/15 (0 included) becomes 10, keeping +9999 if stopped.
@@ -245,18 +242,17 @@ same field. **proved**
   code does, so the row is shown with nothing selected instead of vanishing.
 - Clicks need nothing: Slow/Normal/Fast write absolute values, and Stop adds 9999.
 
-**(e) Opening the dialog.**
-- For A: the greenhouse draw slot 0x46923C (Greenhouse Counts chains it) plus the mouse slot 0x469224 (Greenhouse
-  Counts, Extra Greenhouses, Chemical Slots and Prune Zoom chain it).
-- For B: the Options draw and click slots above.
-- The dialog itself is built like `time_warp_popup.h`.
+**(e) Opening the dialog.** The button lives in the Options dialog: it is drawn in the Options draw chain (d) and
+hit-tested in a chain of the click slot 0x4693EC. See "Button placement". The dialog itself is built like
+`time_warp_popup.h`.
 
 ## Shared concerns
 
 - **Time Warp** (DS Store for Fish, Plant Upgrades for Plant) plays its hours through the live speed. At 10x, a 10-hour
-  warp would give 600 steps instead of 60 (72 h = 4320 units). Recommendation: Time Warp uses the stock speed. Either
-  the Time Warp DLL asks Time Controls through an export, or Time Controls wraps the warp. It should also say "Resume"
-  (not only "turn time back on in Options") when refused while paused. (Owner question 4.)
+  warp would give 600 steps instead of 60 (72 h = 4320 units). **Owner's answer 4: Time Warp plays at the stock
+  speed.** At 5x/10x it computes and plays its hours at Normal: either the Time Warp DLL asks Time Controls for the
+  stock speed through an export, or Time Controls puts Normal in the field for the warp and the live speed back after
+  it. It should also say "Resume" (not only "turn time back on in Options") when refused while paused.
 - **Difficulty Sliders' Growth Speed** multiplies on top of the chosen speed. This is expected. Fish's
   `speed×600/tenths` is at least 6, so it is safe.
 - **New game:** reset the choice to the field after a new game. Fish's tutorial forces 2x each time the tank screen
@@ -281,14 +277,82 @@ same field. **proved**
 - Laptop 1 is editing several of those files for the save folder right now, so the implementation waits for that work.
   Shipped DLLs are built on the main PC.
 
-## Questions for the owner (laptop 1 asks them once)
+## Button placement (owner's answer 2: in Options, next to the speed setting)
 
-1. **Plant's choices.** Plant's stock Fast is already 5x Normal. Should Plant offer Slow, Normal, Fast (5x) and a new
-   10x? Or also a 2x between Normal and Fast? Fish would offer 1/2, Normal, 2x, plus new 5x and 10x.
-2. **Where the button goes.** Fish: (A) on the tank screen above the Screensaver button, or (B) on the Main Menu under
-   Exit. Plant: (A) a text button in the greenhouse's top strip, or (B) beside the speed row in Options. A is always at
-   hand during play; B sits next to the game's own speed setting, but only from the menu.
-3. **What a save holds at 5x/10x:** Normal always, or the last stock speed the player chose (for example 2x or Fast)?
-   VF uses Normal.
-4. **Time Warp at 5x/10x:** play the warped hours at the stock speed (recommended), or at the live 5x/10x speed (up to
-   10 times as many steps)?
+The layouts below come from each Options constructor and draw, laid out with the game's own art from vanilla copies;
+no game was run. The mockups are composed pictures, not screenshots. Positions are absolute on the 800x600 screen.
+
+### Plant: on the Done row, under Normal and Fast (fits as is)
+
+![Plant Options with the proposed button](images/time-controls-plant-options.png)
+
+Red outlines are the stock elements, cyan the free areas, yellow the proposed button.
+
+- The Options dialog is 640x508 at (80,44); the frame leaves about x 88-711, y 52-549 usable.
+- The speed row: radios at x 280 / 396 / 512 / 628, y 415-447; labels at y 445-466 ("Fast" ends at x 659). Done
+  (`widePTButton02.png`, 3 frames of 163x39) is at (319,492)-(482,531).
+- **Nothing fits on the speed row itself:** right of Fast there are only 47x33 px, and "Time Controls..." is 128 px
+  wide in the game's font (font 0, 21 px tall).
+- **The button: (505,492)-(668,531)**, 163x39. It has the same art, y and height as Done, 23 px to its right, and is
+  centred under the Normal and Fast columns, about 26 px below the speed labels. Frames 0/1/2 are normal, hover and
+  pressed. The label "Time Controls..." is white, centred like the stock labels (starting at about (523,501)).
+- **Draw:** in the Options draw chain (slot 0x469418), after the stock draw. That same wrapper draws the blank speed
+  radios at a non-stock speed (Plant 4(d)).
+- **Click:** wrap the click slot 0x4693EC (stock 0x42BF70, thiscall `(type, x, y)`, `ret 0xC`, screen coordinates):
+  - type 1 (move) tracks the hover;
+  - type 2 (press) inside the rectangle sets pressed and returns without calling the stock handler;
+  - type 3 (release) inside the rectangle after a press opens the dialog;
+  - everything else goes to the next handler.
+
+  The stock press hit-tests only its own rectangles and falls through otherwise, so nothing collides. No FP DLL uses
+  either slot.
+
+### Fish: no room near the speed radios as the popup is; two ways (one more owner choice)
+
+![Fish Options as stock: free areas in green, option 1 in red](images/time-controls-fish-options-stock.png)
+
+- The popup is 270x350 at (265,125)-(535,475) (centred by `0x401D90(0x10E, 0x15E)`). It has a plain fill and the rope
+  border, with no background picture.
+- The speed radios (`OptionsRadioButton.png`, 26x26) are at (281,287) Stop Time, (411,287) Normal, (281,315) 1/2 speed
+  and (411,315) 2x speed. The labels start 30 px right of each radio. The font is font 0, 20 px tall.
+- "Game Speed" sits at (351,261)-(450,281), "Fullscreen" at (358,355)-(442,375), and OK/Cancel at (307,419) /
+  (418,419).
+- **Free space near the speed radios is too small:** 14 px between the speed rows and "Fullscreen", 13 px between Hard
+  and "Game Speed", and 85 px beside the "Game Speed" header ("Time Controls..." is 131 px wide).
+- **Option 1, moving nothing:** a text link "Time Controls" (116 px, white, game font) at **(285,225)-(401,245)**, in
+  the empty third row of the Sounds column. That is beside Hard and 16 px above "Game Speed". It is drawn in the
+  popup's overlay slot 0x443AD4 (stock 0x41B5F0) and hit-tested by wrapping the popup's mouse slot 0x443ABC (stock
+  0x401040: `xor al,al; ret 0xC`). Whether that slot's x,y are screen or popup coordinates is **unknown**.
+- **Option 2, a row of its own under the speed radios:** the popup grows to 270x402 at (265,99), and the button sits
+  at **(325,321)-(475,366)**, right under the speed rows. "Fullscreen", its radios and OK/Cancel move down 52 px.
+
+  ![Fish Options grown by 52 px with the button under the speed radios](images/time-controls-fish-options-grown.png)
+
+  - **Art:** every rope button has its text baked in (Ok, Cancel, ...), so there is no blank one to reuse. Either the
+    button is text-only (white game font with a hover highlight, as in the mockup, so no new art), or a new 3-frame
+    `TimeControlsButton.png` (150x45 a frame) in the rope-shell style is made for it.
+  - **Hook:** retarget the only call to the constructor, `call 0x422530` at 0x41CC7D (no FP DLL hooks it). The stub
+    builds the popup, adds the button with `0x401B10(id, name, x, y, popup, 0)` → 0x4015E0 → 0x40A9E0 (DS Store's
+    sequence for its Upgrades button), then grows the popup:
+    - re-centre with `0x401D90(270, 402)`, then move the Fullscreen header, radios 12/13 and OK/Cancel with each
+      control's SetPos (vt+4, as used at 0x422E37);
+    - or patch the size immediates in memory (0x15E at 0x422579 and 0x422626; 0xE6 at 0x422CE7; 0x100 at 0x422D3A,
+      0x422D96, 0x422E30 and 0x422E3F).
+
+    That nothing else reads the size is **likely**. The rope border's redraw at the new size needs a check in the game
+    on the main PC.
+- **Either way:** the id is **0x20**. OnCommand 0x422F10 acts only on (8,1) and (8,2), ids 1-13 are taken, and any
+  other id falls through to 0x42313E (`mov al,1; ret 8`). The click reaches the OnCommand wrap at slot 0x443AC4, which
+  already handles the "OK writes 8" fix. That it arrives as (8, 0x20) is **likely**, by analogy with the main menu's
+  buttons.
+- **Recommendation: option 2 with a text-only button.** It puts the button right under the game's own speed setting,
+  as the owner asked, and needs no new art. Option 1 is simpler and moves nothing, but sits above the "Game Speed"
+  heading, beside Difficulty.
+
+## Question for the owner (laptop 1 asks it)
+
+5. **Fish's Options popup is too full for a button beside the speed radios.** Which do you prefer?
+   - Option 2 (recommended): the popup grows 52 px taller, and a "Time Controls..." button sits right under the speed
+     choices (picture: `images/time-controls-fish-options-grown.png`).
+   - Option 1: nothing moves, and a small "Time Controls" text link sits just above the "Game Speed" heading
+     (picture: `images/time-controls-fish-options-stock.png`, the red box).
