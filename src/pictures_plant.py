@@ -1024,11 +1024,18 @@ class Renderer:
 
     def saved_items(self, save_folder, slot: int) -> list:
         saved = self._read(save_folder, slot)
-        items, for_sale = [], []
+        items, for_sale, empty = [], [], []
         for g, pots in enumerate(saved.greenhouses):
             for k, record in enumerate(pots):
                 plant = Plant.from_record(record)
                 if plant.foliage <= 0 or not plant.branches:
+                    # an empty pot (the owner, 2026-12-12: "empty pots (all pot types)"): drawn as the
+                    # greenhouse draws it, its own pot style, soil and water
+                    soil = "no soil" if not plant.soil else "wet soil" if plant.water > 500 else "dry soil"
+                    empty.append(SavedItem(f"e{g}p{k}", f"Empty pot (Pot {plant.pot + 1}, {soil})",
+                                           f"Greenhouse {g + 1}", "pot",
+                                           f"Greenhouse {g + 1}, pot {k + 1} (row {k // 5 + 1}, column {k % 5 + 1}): "
+                                           f"empty, Pot {plant.pot + 1}, {soil}."))
                     continue
                 label = f"{plant_label(plant)} ({plant_state(plant)})"
                 detail = (f"Greenhouse {g + 1}, pot {k + 1} (row {k // 5 + 1}, column {k % 5 + 1}). "
@@ -1038,7 +1045,19 @@ class Renderer:
                     for_sale.append(SavedItem(f"n{g}p{k}", label, "Nursery", "plant", detail + " For sale."))
         decorations = [SavedItem(f"d{k}", ORNAMENT_NAMES[k], "Nursery decorations", "decoration",
                                  "Owned: the nursery shows it.") for k in saved.ornaments]
-        return items + for_sale + decorations
+        return items + empty + for_sale + decorations
+
+    def _empty_pot(self, save_folder, slot: int, item_id: str) -> list:
+        key = (str(save_folder), int(slot))
+        saved = self._saved.get(key) or self._read(save_folder, slot)
+        try:
+            g, k = (int(v) for v in item_id[1:].split("p"))
+            plant = Plant.from_record(saved.greenhouses[g][k])
+        except (ValueError, IndexError):
+            raise PictureError("That pot is no longer in the save.") from None
+        if plant.foliage > 0 and plant.branches:
+            raise PictureError("That pot has a plant now.")
+        return self.planner.plan(plant, 0, 0, soil_level=saved.soil_level)
 
     def _plant(self, save_folder, slot: int, item_id: str) -> tuple:
         key = (str(save_folder), int(slot))
@@ -1064,6 +1083,8 @@ class Renderer:
             if k not in saved.ornaments:
                 raise PictureError("The save no longer owns that decoration.")
             return self.scenery.decoration(k)
+        if item_id.startswith("e"):
+            return self._empty_pot(save_folder, slot, item_id)
         plant, level = self._plant(save_folder, slot, item_id)
         return self.planner.plan(plant, 0, 0, soil_level=level)
 

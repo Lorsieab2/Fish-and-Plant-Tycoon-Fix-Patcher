@@ -814,8 +814,22 @@ class FishRenderer:
             for k, rec in enumerate(tank.ornaments):
                 sprite = _i32(rec, 0x24)
                 name = dict(ORNAMENTS).get(sprite)
-                if name is None and sprite in (SPR_ROCK, SPR_ROCK_HOME):
-                    name = ROCK_NAME + (" (the eel is home)" if sprite == SPR_ROCK_HOME else "")
+                if sprite in (SPR_ROCK, SPR_ROCK_HOME):
+                    # the eel in its rock, out of it, and the rock alone, wherever the eel is now
+                    # (the owner, 2026-12-12)
+                    h, falling = _i32(rec, 0x1C), _i32(rec, 0x10) != 0
+                    now = "the eel is home now" if sprite == SPR_ROCK_HOME else "the eel is out now"
+                    add(f"t{t}o{k}", "Moray Eel in its rock", tank.name, "creature",
+                        f"The Moray Eel in its rock, in {tank.name} ({now}).",
+                        ("ornament", SPR_ROCK_HOME, h, falling))
+                    add(f"t{t}o{k}r", ROCK_NAME + " (empty)", tank.name, "decoration",
+                        f"{ROCK_NAME} with the eel out of it, in {tank.name} ({now}).",
+                        ("ornament", SPR_ROCK, h, falling))
+                    if not any(_record_fish(r).fin == FIN_EEL for _s, r in tank.animals):
+                        add(f"t{t}o{k}e", "Moray Eel, out of its rock", tank.name, "creature",
+                            f"The Moray Eel swimming, out of its rock, in {tank.name} ({now}).",
+                            ("fish", Fish(SEAHORSE, FIN_EEL, 21)))
+                    continue
                 if name is None:
                     continue
                 add(f"t{t}o{k}", name, tank.name, "decoration", f"{name} in {tank.name}.",
