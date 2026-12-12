@@ -11,6 +11,8 @@ does it". The reference is VF's Time Controls: VF2 `runtime/native/b200time/b200
 2. **The button** goes in each game's own **Options** screen, next to the game's speed setting: in Fish's Options popup
    near the speed radios, and in Plant's Options dialog beside the speed row. The exact spots are in "Button placement"
    below.
+5. **Fish's button: option 2**, the taller Options popup with a "Time Controls..." button under the speed choices.
+   Plant's second button on the Done row is fine as planned.
 3. **A save at 5x/10x always holds Normal**, as VF does.
 4. **Time Warp at 5x/10x plays the warped hours at the stock speed.**
 
@@ -307,7 +309,7 @@ Red outlines are the stock elements, cyan the free areas, yellow the proposed bu
   The stock press hit-tests only its own rectangles and falls through otherwise, so nothing collides. No FP DLL uses
   either slot.
 
-### Fish: no room near the speed radios as the popup is; two ways (one more owner choice)
+### Fish: the popup grows 52 px, with the button under the speed radios (owner's answer 5: option 2)
 
 ![Fish Options as stock: free areas in green, option 1 in red](images/time-controls-fish-options-stock.png)
 
@@ -345,14 +347,5 @@ Red outlines are the stock elements, cyan the free areas, yellow the proposed bu
   other id falls through to 0x42313E (`mov al,1; ret 8`). The click reaches the OnCommand wrap at slot 0x443AC4, which
   already handles the "OK writes 8" fix. That it arrives as (8, 0x20) is **likely**, by analogy with the main menu's
   buttons.
-- **Recommendation: option 2 with a text-only button.** It puts the button right under the game's own speed setting,
-  as the owner asked, and needs no new art. Option 1 is simpler and moves nothing, but sits above the "Game Speed"
-  heading, beside Difficulty.
-
-## Question for the owner (laptop 1 asks it)
-
-5. **Fish's Options popup is too full for a button beside the speed radios.** Which do you prefer?
-   - Option 2 (recommended): the popup grows 52 px taller, and a "Time Controls..." button sits right under the speed
-     choices (picture: `images/time-controls-fish-options-grown.png`).
-   - Option 1: nothing moves, and a small "Time Controls" text link sits just above the "Game Speed" heading
-     (picture: `images/time-controls-fish-options-stock.png`, the red box).
+- **Chosen: option 2** (owner's answer 5), with a text-only button, so no new art is needed. Option 1 is kept above
+  for the record only. The rope border's redraw at the new size gets a live check on the main PC.
