@@ -105,12 +105,13 @@ def directml_safe_model(path: Path) -> bytes:
 class Upscaler:
     """The onnx sessions, made once per scale."""
 
-    def __init__(self, model_dir: Path, threads: int = 0, gpu: int | None = None):
+    def __init__(self, model_dir: Path, threads: int = 0, gpu: int | None = None, batch: int = BATCH):
         """gpu: a DirectML adapter number (needs the onnxruntime-directml package); None: the CPU.  The same
         model gives the same art either way, within float rounding (checked: see docs/wip/hd-art-pipeline.md)."""
         self.model_dir = Path(model_dir)
         self.threads = threads
         self.gpu = gpu
+        self.batch = max(1, batch)   # planes per model call; smaller uses less memory (same pictures within float rounding)
         self._sessions = {}
 
     def session(self, k: int):
@@ -166,8 +167,8 @@ class Upscaler:
             _, h, w = shape
             if max(h, w) <= 2 * TILE_CORE:
                 th, tw = self._tile_size(h), self._tile_size(w)
-                for s in range(0, len(idx), BATCH):
-                    group = idx[s:s + BATCH]
+                for s in range(0, len(idx), self.batch):
+                    group = idx[s:s + self.batch]
                     x = np.stack([np.pad(planes[i], ((0, 0), (MODEL_OFFSET, th - h - MODEL_OFFSET),
                                                      (MODEL_OFFSET, tw - w - MODEL_OFFSET)), mode="edge")
                                   for i in group]).astype(np.float32)
@@ -188,8 +189,8 @@ class Upscaler:
         t = TILE_CORE + 2 * MODEL_OFFSET
         res = np.zeros((3, ny * step * k, nx * step * k), np.float32)
         tiles = [(j, i) for j in range(ny) for i in range(nx)]
-        for s in range(0, len(tiles), BATCH):
-            group = tiles[s:s + BATCH]
+        for s in range(0, len(tiles), self.batch):
+            group = tiles[s:s + self.batch]
             x = np.stack([padded[:, j * step:j * step + t, i * step:i * step + t] for j, i in group])
             y = self._infer(k, x.astype(np.float32))
             m = TILE_MARGIN * k
@@ -570,6 +571,7 @@ def main(argv=None):
     ap.add_argument("--scales", type=int, nargs="+", default=[2, 4])
     ap.add_argument("--only", nargs="*", help="picture keys to build (default: all)")
     ap.add_argument("--threads", type=int, default=0)
+    ap.add_argument("--batch", type=int, default=BATCH, help="planes per model call (lower it if memory runs out)")
     ap.add_argument("--gpu", type=int, help="DirectML adapter number (onnxruntime-directml); default: the CPU")
     a = ap.parse_args(argv)
     if not a.models:
@@ -579,7 +581,7 @@ def main(argv=None):
     pics = config.pictures(a.source)
     if a.only:
         pics = [p for p in pics if p.key in a.only or Path(p.key).name in a.only]
-    up = Upscaler(a.models, a.threads, a.gpu)
+    up = Upscaler(a.models, a.threads, a.gpu, a.batch)
     build_game(a.game, pics, a.scales, up, a.out, a.cache or a.out / "cache")
     if not a.only:
         print(json.dumps(summarize(a.out, a.game, a.scales), indent=1))
