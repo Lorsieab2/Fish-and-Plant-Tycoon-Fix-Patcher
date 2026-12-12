@@ -28,3 +28,6 @@ assets/plant_tycoon_sharp_picture/** -text
 
 # the picture kit is copied byte for byte into every patcher (SHA256SUMS): never convert its line endings
 src/picture_kit/** -text
+
+# HD art (src/hd_art_pipeline), pinned by SHA-256 in each listing.json: byte for byte
+assets/hd_art/** -text
