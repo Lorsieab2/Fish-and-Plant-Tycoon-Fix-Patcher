@@ -10940,6 +10940,27 @@
           }
         ]
       }
+    },
+    {
+      "id": "custom_save_folder",
+      "name": "Custom save folder",
+      "summary": "Lets this copy keep its saves in a folder you choose on the Tools tab (Save Folder...). Documents until you choose one.",
+      "description": "Lets this copy of Plant Tycoon save somewhere other than Documents: choose the folder on the Tools tab, Save Folder..., with the game closed; it applies from the next game start, with no patching again. The game still makes its own LDW save folder inside the one you choose. Everything in the save folder in use is copied there first and checked; your saves in Documents are never moved or deleted. If the chosen folder can't be used when the game starts, the game saves in Documents as usual and tells you once. Runs as a companion DLL the game loads at start, before the others; with no folder chosen it changes nothing.",
+      "category": "main",
+      "default": true,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/save_folder",
+        "loader_tail": "FTFP Save Folder.dll",
+        "files": [
+          {
+            "path": "FTFP Save Folder.dll",
+            "destination": "Plant Tycoon Fix Patcher DLLs/FTFP Save Folder.dll",
+            "size": 95232,
+            "sha256": "41F8832327D39D17C9681B560350922126971096133CB6E13088B6FD10025551"
+          }
+        ]
+      }
     }
   ],
   "patches": [

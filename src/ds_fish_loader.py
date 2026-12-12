@@ -162,7 +162,8 @@ def chain(profiles: list[LoaderProfile]) -> LoaderProfile:
     text = first.what_it_installs
     for p in rest:
         text += f" Then it loads '{p.dll_name}' the same way. " + p.what_it_installs
-    return replace(first, then_dlls=first.then_dlls + tuple(p.dll_name for p in rest), what_it_installs=text)
+    return replace(first, then_dlls=first.then_dlls + tuple(name for p in rest for name in p.dll_names),
+                   what_it_installs=text)
 
 
 def with_optimize_prices(base: LoaderProfile | None, alone: LoaderProfile) -> LoaderProfile:
@@ -300,7 +301,19 @@ UNICODE_DLL = "Unicode Text.dll"
 # patcher DLL it translates is loaded) and after Unicode Text.dll.
 TRANSLATIONS_SETTING = "translations"
 TRANSLATIONS_DLL = "Translations.dll"
+# "Custom save folder": the one tail that goes FIRST. Its DLL (native/vvfp_save_folder/, the Virtual
+# Villagers Fun Patcher's source byte for byte) must install before every other companion and before
+# WinMain, so every Documents lookup -- the game's and every companion's -- sees the chosen folder. Like
+# a tail it is left out of the pins (the executable without it must match its pin); it is only loaded
+# first. Its export is VvfpStartup(int game, unsigned shipped), __stdcall: the loader pushes two zeros.
+SAVE_FOLDER_SETTING = "custom_save_folder"
+SAVE_FOLDER_DLL = "FTFP Save Folder.dll"
+HEAD_EXPORTS = {SAVE_FOLDER_DLL: (b"VvfpStartup\0", 2)}       # DLL: (its startup export, its int arguments)
 TAIL_INSTALLS = {
+    SAVE_FOLDER_DLL: ("That reads the save folder chosen on the Tools tab (\"FTFP Save Folder.txt\" beside it); "
+                      "with one chosen, it checks shell32's eight Documents lookups and redirects all of them "
+                      "to that folder or none; with none chosen it changes nothing. "
+                      "native/vvfp_save_folder/vvfp_save_folder.c describes it."),
     UNICODE_DLL: ("That checks the places it changes in the running game (where a typed character is "
                   "turned into a key event, and where the game sets up its fonts) and writes all of them "
                   "or none; {source} describes them."),
@@ -324,18 +337,20 @@ def tail_profile(game: str, dll_name: str) -> LoaderProfile:
 def with_tails(game: str, base: LoaderProfile | None, dll_names) -> LoaderProfile:
     """The loader for these settings: the one the other settings make (None: none), then each tail
     DLL in order, each once."""
+    heads: list[LoaderProfile] = []
     tails: list[LoaderProfile] = []
     # Unicode Text first: Translations.dll asks it (FtfpUnicodeTextActive) whether to write UTF-8,
     # so it must be loaded before any other tail.
     dll_names = sorted(dll_names, key=lambda name: name != UNICODE_DLL)
     for name in dll_names:
-        if all(p.dll_name != name for p in tails) and (base is None or name not in base.dll_names):
-            tails.append(tail_profile(game, name))
-    if not tails:
+        if all(p.dll_name != name for p in heads + tails) and (base is None or name not in base.dll_names):
+            # the save folder's DLL goes before every other companion (HEAD_EXPORTS)
+            (heads if name in HEAD_EXPORTS else tails).append(tail_profile(game, name))
+    if not heads and not tails:
         if base is None:
             raise LoaderError("no DLL to load")
         return base
-    return chain(([base] if base is not None else []) + tails)
+    return chain(heads + ([base] if base is not None else []) + tails)
 
 
 PATH_WCHARS = 0x208
@@ -359,6 +374,11 @@ def _layout(profile: LoaderProfile = FISH) -> tuple[dict[str, int], int]:
                       ("load_library", LOAD_LIBRARY), ("export", EXPORT)):
         offsets[key] = at
         at += len(text)
+    # a head DLL's own export name, only when one is loaded (every other loader keeps its bytes)
+    for name in profile.dll_names:
+        if name in HEAD_EXPORTS and f"export:{name}" not in offsets:
+            offsets[f"export:{name}"] = at
+            at += len(HEAD_EXPORTS[name][0])
     at = (at + 1) & ~1
     for index, name in enumerate(profile.dll_names):
         offsets["tail" if index == 0 else f"tail{index}"] = at
@@ -414,7 +434,9 @@ def _block(block_va: int, profile: LoaderProfile = FISH) -> bytes:
     several = len(tails) > 1
     if several:
         code += b"\x8B\xEF"                               # mov ebp, edi: where each DLL's name goes
-    for index, tail in enumerate(tails):
+    for index, (tail, name) in enumerate(zip(tails, profile.dll_names)):
+        arguments = HEAD_EXPORTS[name][1] if name in HEAD_EXPORTS else 0
+        export_at = offsets[f"export:{name}"] if name in HEAD_EXPORTS else offsets["export"]
         # one DLL after the other; a DLL that is missing or refuses goes on to the next
         after = "done" if index == len(tails) - 1 else f"next{index + 1}"
         if index:
@@ -441,11 +463,12 @@ def _block(block_va: int, profile: LoaderProfile = FISH) -> bytes:
         code += b"\xFF\xD0"                               # LoadLibraryExW
         code += b"\x85\xC0"
         jump(jz, after)
-        code += b"\x68" + u32(block_va + offsets["export"])
+        code += b"\x68" + u32(block_va + export_at)
         code += b"\x50"
         code += b"\xFF\x15" + u32(profile.get_proc_address_iat)
         code += b"\x85\xC0"
         jump(jz, after)
+        code += b"\x6A\x00" * arguments                   # VvfpStartup(0, 0): stdcall, it pops them
         code += b"\xFF\xD0"                               # FtfpStartup() (stdcall, no arguments)
     labels["done"] = len(code)
     code += b"\x81\xC4" + u32(PATH_BYTES)                 # add esp, 0x410
@@ -457,6 +480,10 @@ def _block(block_va: int, profile: LoaderProfile = FISH) -> bytes:
     for key, text in (("kernel32", KERNEL32), ("module_file_name", MODULE_FILE_NAME),
                       ("load_library", LOAD_LIBRARY), ("export", EXPORT)):
         head[offsets[key]: offsets[key] + len(text)] = text
+    for name, (text, _) in HEAD_EXPORTS.items():
+        if f"export:{name}" in offsets:
+            at = offsets[f"export:{name}"]
+            head[at: at + len(text)] = text
     for index, tail in enumerate(tails):
         at = offsets["tail" if index == 0 else f"tail{index}"]
         head[at: at + len(tail)] = tail
