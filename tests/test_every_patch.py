@@ -1524,6 +1524,10 @@ CHAINS = {
 
 # How each companion shows it installed: the line its log starts with, its own "installed" export;
 # a DLL with neither (the counts, the Maximizable window) returns 1 from its FtfpStartup.
+# DLLs that never write the game: the save folder DLL (VV's, byte for byte) hot-patches shell32's
+# Documents lookups, so it declares no game sites; its startup is VvfpStartup(0, 0), which returns nothing.
+NO_GAME_SITES = {"FTFP Save Folder.dll": "VvfpStartup"}
+
 EVIDENCE = {
     "fish": {
         "DS Exclusive Fish.dll": ("DS Fish: installed (all sites)", "FtfpDsFishInstalled"),
@@ -1598,6 +1602,8 @@ def declared_bytes(game: str, dlls: list[str]) -> dict[str, set[int]]:
     out = {}
     for dll in dlls:
         out[dll] = set()
+        if dll in NO_GAME_SITES:
+            continue
         for va, (length, _name) in declared_sites(PROJECTS[game][dll]).items():
             if dll == "Translations.dll" and va not in TRANSLATIONS_SITES[game]:
                 continue
@@ -1622,7 +1628,7 @@ class DeclaredSitesTests(unittest.TestCase):
 
     def test_every_dll_has_its_sites_and_evidence(self) -> None:
         for game in ("fish", "plant"):
-            dlls = set(shipped_dlls(game, {s["id"] for s in manifest(game)["settings"]}))
+            dlls = set(shipped_dlls(game, {s["id"] for s in manifest(game)["settings"]})) - set(NO_GAME_SITES)
             self.assertEqual(dlls, set(PROJECTS[game]), game)
             self.assertEqual(dlls, set(EVIDENCE[game]), game)
             for dll in dlls:
@@ -1690,6 +1696,11 @@ class EveryPatch:
         # Installed: every DLL says so; none refuses.
         installed = []
         for dll in started:
+            if dll in NO_GAME_SITES:
+                self.assertTrue([r for d, x, _r in w.startups if d == dll and x == NO_GAME_SITES[dll]],
+                                f"{dll}: its {NO_GAME_SITES[dll]} ran")
+                installed.append(dll)
+                continue
             line, export = EVIDENCE[game][dll]
             if line is not None:
                 log = w.log(dll)

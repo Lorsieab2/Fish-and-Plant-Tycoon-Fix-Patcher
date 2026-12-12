@@ -1,4 +1,4 @@
-﻿"""Where a game copy saves (ported from the Virtual Villagers Fun Patcher's src/vv_save_folder.py at 5f102974e;
+"""Where a game copy saves (ported from the Virtual Villagers Fun Patcher's src/vv_save_folder.py at 5f102974e;
 only the names and the patcher files folder differ): the player's save root, the LDW folder and the executable's stem.
 
 The owner, 2026-12-11: "Custom Save Folder Location for each of the games or all of them.  The default location =

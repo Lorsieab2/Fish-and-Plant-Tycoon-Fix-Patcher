@@ -104,6 +104,8 @@ FILES = [
     "src/long_paths.py",
     "src/save_backup.py",
     "src/save_tools.py",
+    "src/save_folder.py",
+    "src/save_folder_window.py",
     "src/tools_tab.py",
     "src/breeding_guide.py",
     "src/breeding_fish.py",
