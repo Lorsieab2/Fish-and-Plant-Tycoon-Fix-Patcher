@@ -65,6 +65,9 @@ the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; th
 - The laptop's shared heavy-job lock (the owner OK'd it): the folder `C:\LDW-heavy-job\` (made once, never
   deleted; shared with the VF and VV sessions) and the lock file `heavy-job.lock` inside it while a job runs.
   My helper is `C:\FP Laptop 2 Work\heavy_lock.py`.
+  Before my next heavy job, all laptop sessions switch together to VF's FIFO ticket queue
+  (`heavy-job.ps1`, LDW-Dev-Tools afc1a75), which keeps tickets in `heavy-job.lock.queue\`. No other FP heavy
+  job until VF's samples, VV Job B's re-check and VV's VV4 art have run.
 - Nothing else was written outside: the git identity is set in this clone only (`repo\.git\config`). The vanilla
   Fish and Plant Tycoon folders were only read, and copied to `game-copies\Vanilla Games\` for the tests
   (`FTFP_VANILLA_GAMES` points there).
@@ -72,7 +75,8 @@ the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; th
 
 ## Other laptop-2 jobs (from laptop 1)
 - Plant Tycoon HD art, on branch laptop2/hd-art-pt (from feat/hd-art-swin edf8a5a): 2x pushed (bfdbfab: 251
-  pictures, 93 MB, 57 min on the Iris Xe GPU); 4x running. Laptop 1 merges it into feat/hd-art-swin.
+  pictures, 93 MB, 57 min on the Iris Xe GPU) and 4x pushed (5c898aa: 251 pictures, 283 MB, 74 min). Done;
+  laptop 1 checks it and merges it into feat/hd-art-swin.
 - Time Controls plan (no code), on branch laptop2/time-controls-plan: docs/wip/time-controls-plan.md, final with the
   owner's answers. It is implemented after laptop 1's save-folder work, which edits the same files.
 
