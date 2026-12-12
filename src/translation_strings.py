@@ -197,6 +197,9 @@ _F, _P = "fish", "plant"
 _COUNTS_F, _COUNTS_P = "Tank Counts.dll", "Greenhouse Counts.dll"
 _DS, _PRICES = "DS Store Items.dll", "Optimize Prices.dll"
 _UP = "Store Upgrades and Items.dll"
+_TC = "Time Controls.dll"
+_TC_COMMON = ("Time Controls", "Pause", "Resume", "Speed:", "Close", "Normal", "Normal speed", "a speed of its own")
+_TC_STATUS = ("Time runs at %s.", "Time is paused. Resume goes on at %s.")
 
 
 def _m(game, dll, english, limit=None, wide=False, note="", patch=""):
@@ -221,6 +224,8 @@ DLL_PATCH = {
     ("plant", "Store Upgrades and Items.dll"): "plant_upgrades",
     ("plant", "Unused Flowers.dll"): "new_flowers",
     ("plant", "Prune Zoom.dll"): "prune_zoom",
+    ("fish", "Time Controls.dll"): "time_controls",
+    ("plant", "Time Controls.dll"): "time_controls",
     ("plant", "Plant Tycoon.exe"): "",
 }
 
@@ -487,6 +492,11 @@ MOD_STRINGS: tuple[ModString, ...] = (
     _m(_F, _PRICES, "Set every discovered species\nto its best price per day?"),
     _m(_F, _PRICES, "Set every discovered species\nto its highest selling price?\nFish at this price sell\n"
                     "much more slowly."),
+    # Time Controls: the button's label in Options (drawn), its dialog (a Windows dialog)
+    _m(_F, _TC, "Time Controls...", note="a button's label in the Options popup"),
+    *(_m(_F, _TC, t, wide=True) for t in _TC_COMMON + ("1/2 speed", "2x speed", "5x speed (new)",
+                                                     "10x speed (new)", "5x speed", "10x speed")),
+    *(_m(_F, _TC, t, 100, True, "the dialog's status line; %1 = a speed's name") for t in _TC_STATUS),
 
     # ---------------------------------------------------------------- Plant Tycoon
     *(_m(_P, _COUNTS_P, t) for t in (
@@ -504,6 +514,11 @@ MOD_STRINGS: tuple[ModString, ...] = (
     *(_m(_P, "Extra Seed Boxes.dll", t) for t in ("Boxes 1-3", "Boxes 4-6", "Boxes 7-9")),
     # Prune Zoom: the names of the zoom's buttons, drawn under the hovered one
     *(_m(_P, "Prune Zoom.dll", t, note="a button's name in the pruning zoom") for t in ("Undo", "Redo", "Close")),
+    # Time Controls: the button's label in Options (drawn), its dialog (a Windows dialog)
+    _m(_P, _TC, "Time Controls...", note="a button's label on the Options screen"),
+    *(_m(_P, _TC, t, wide=True) for t in _TC_COMMON + ("Slow", "Fast (5x)", "10x (new)", "Slow speed",
+                                                     "Fast speed (5x)", "10x speed")),
+    *(_m(_P, _TC, t, 100, True, "the dialog's status line; %1 = a speed's name") for t in _TC_STATUS),
     # Store Upgrades and Items: titles (into 64-letter tooltips), names (the game's chemical
     # names), descriptions (drawn), the tooltips' formats
     *(_m(_P, _UP, t, 40, note="the store's title line") for t in (

@@ -162,6 +162,7 @@ class CombinedPatcherTests(unittest.TestCase):
                 "blue_dead",
                 "red_dead",
                 "custom_save_folder",
+                "time_controls",
             ],
         )
         self.assertEqual(
@@ -172,7 +173,7 @@ class CombinedPatcherTests(unittest.TestCase):
              "unicode_ingame_fonts", "translations", "unicode_system_font", "copy_paste_text_boxes",
              "greenhouse_click_deselect", "prune_zoom", "big_window", "sharp_picture", "slider_plant_sale_prices",
              "slider_plant_growth_speed", "slider_plant_infestation", "slider_plant_thirst", "slider_plant_store_prices",
-             "blue_dead", "red_dead", "custom_save_folder"],
+             "blue_dead", "red_dead", "custom_save_folder", "time_controls"],
         )
 
     def test_unknown_chemical_text_is_corrected_in_both_languages(self) -> None:

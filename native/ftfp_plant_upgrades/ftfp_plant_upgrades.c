@@ -934,7 +934,7 @@ static void time_warp(char *scene) {
     wchar_t text[256];
     unsigned int now, dt;
     int numbers[3];
-    int hours, k, cost = price(WARP_PRICE);
+    int hours, k, live, speed, cost = price(WARP_PRICE);
     if (state == NULL) return;
     if (AT(state, S_SPEED, int) > 100) {
         tw_tell(L"Time is stopped. Turn time back on in Options, then warp.");
@@ -965,6 +965,14 @@ static void time_warp(char *scene) {
     if (AT(state, S_CASH, unsigned int) < (unsigned int)cost) return;
     add_cash(state, 0, -cost);
     play_sound(SCENE_SOUND(scene), 0, SOUND_BUTTON);
+    /* Time Controls' 10x (1) is no stock speed: the time so far is played at it (as Options does before
+       a speed change), then the hours at Normal, as time away does after a load; 10x goes on after. */
+    live = AT(state, S_SPEED, int);
+    speed = live == 2 || live == 10 || live == 15 ? live : 10;
+    if (speed != live) {
+        if (AT(state, S_STARTED, int) != 0) update_plants(state, 0);
+        AT(state, S_SPEED, int) = speed;
+    }
     now = mono_clock();
     dt = (unsigned int)hours * 3600u;
     for (k = 0; k < POTS; ++k) {
@@ -983,8 +991,9 @@ static void time_warp(char *scene) {
     AT(state, S_RESTOCK, unsigned int) -= dt;          /* the greenhouse's next 3-s check restocks if due */
     if (AT(state, S_STARTED, unsigned int) > dt) AT(state, S_STARTED, unsigned int) -= dt;
     update_plants(state, 0);
+    AT(state, S_SPEED, int) = live;
     /* One age unit per 60 x speed seconds, and the catch-up has no cap: every unit of dt was played. */
-    tw_done(hours, AT(state, S_SPEED, int) > 0 ? dt / (60u * (unsigned int)AT(state, S_SPEED, int)) : 0,
+    tw_done(hours, dt / (60u * (unsigned int)speed),
             L"age unit", cost,
             L"Time Warp done: %d {%1: one=hour | other=hours} played (%d {%2: one=age unit | other=age units}). "
             L"$%d paid.");

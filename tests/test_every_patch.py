@@ -251,6 +251,7 @@ PROJECTS = {
         "Blue Dead Fish.dll": "ftfp_blue_dead_fish",
         "Big Window.dll": "ftfp_fish_big_window",
         "Upscaled Art.dll": "ftfp_fish_upscaled_art",
+        "Time Controls.dll": "ftfp_fish_time_controls",
     },
     "plant": {
         "Unused Flowers.dll": "ftfp_new_flowers", "Store Upgrades and Items.dll": "ftfp_plant_upgrades",
@@ -264,6 +265,7 @@ PROJECTS = {
         "Blue Dead Plants.dll": "ftfp_blue_dead_plant",
         "Big Window.dll": "ftfp_plant_big_window",
         "Upscaled Art.dll": "ftfp_plant_upscaled_art",
+        "Time Controls.dll": "ftfp_plant_time_controls",
     },
 }
 
@@ -287,6 +289,14 @@ SOURCE_SITES = {
     "ftfp_greenhouse_counts": (("HELD_SITE_VA", 9), ("MOUSE_SLOT_VA", 4)),
     "ftfp_greenhouse_deselect": (("PRESS_SITE_VA", 10), ("SELECT_SITE_VA", 5)),
     "ftfp_prune_zoom": (("DRAW_SITE_VA", 5), ("MOUSE_SLOT_VA", 4), ("ACTIVATE_SLOT_VA", 4), ("SAVE_SLOT_VA", 4)),
+    # Time Controls: the table slots it chains, the quit save's call and the Options popup's seven sizes
+    "ftfp_fish_time_controls": (("TICK_SLOT_VA", 4), ("SAVE_SLOT_VA", 4), ("LOAD_SLOT_VA", 4), ("COMMAND_SLOT_VA", 4),
+                                ("MOUSE_SLOT_VA", 4), ("OVERLAY_SLOT_VA", 4), ("SAVE_CALL_SITE_VA", 5),
+                                ("HEIGHT_SITE_VA", 5), ("BOTTOM_SITE_VA", 5), ("FULLSCREEN_SITE_VA", 5),
+                                ("WINDOWED_SITE_VA", 5), ("FULL_SITE_VA", 5), ("WINDOWED_POS_SITE_VA", 5),
+                                ("FULL_POS_SITE_VA", 5)),
+    "ftfp_plant_time_controls": (("TICK_SLOT_VA", 4), ("SAVE_SLOT_VA", 4), ("LOAD_SLOT_VA", 4), ("DRAW_SLOT_VA", 4),
+                                 ("CLICK_SLOT_VA", 4)),
     "ftfp_fish_window": (("SET_VIDEO_MODE_SLOT", 4), ("FLIP_SLOT", 4),
                          ("SCREENSAVER_FULLSCREEN_SITE", 5), ("SCREENSAVER_END_SITE", 5)),
     "ftfp_fish_sharp_picture": (("FLIP_SLOT", 4),),
@@ -1457,14 +1467,16 @@ class Chain(tuple):
 UNIVERSAL_SLOTS_PAYLOAD = "manifest:install_universal_slots_payload"   # either Unknown Chemical variant
 CHAINS = {
     "fish": (
-        Chain(0x41A663, 5, ("DS Store Items.dll", "Extra Tanks.dll", "Extra Supply Slots.dll"),
+        Chain(0x41A663, 5, ("DS Store Items.dll", "Extra Tanks.dll", "Extra Supply Slots.dll", "Time Controls.dll"),
               "the save on quitting (call 0x419100): DS Store saves its state there; Extra Tanks puts the "
               "stock tanks back and writes its sidecar, then Extra Supply Slots writes its own, each calling "
-              "what was there before (tank_sites.h / slot_sites.h SAVE_QUIT, store_sites.h SAVE_CALL_GAME)"),
-        Chain(0x4424D0, 4, ("DS Store Items.dll", "Extra Tanks.dll", "Extra Supply Slots.dll"),
+              "what was there before (tank_sites.h / slot_sites.h SAVE_QUIT, store_sites.h SAVE_CALL_GAME); "
+              "Time Controls (a loader tail, last) saves 5x / 10x as Normal around all of them"),
+        Chain(0x4424D0, 4, ("DS Store Items.dll", "Extra Tanks.dll", "Extra Supply Slots.dll", "Time Controls.dll"),
               "the game state's Load slot (the shared save/load table): each wraps the slot after checking "
-              "it holds the stock Load or another companion's wrapper (SITE_SLOT_LOAD, SITE_STATE_LOAD)"),
-        Chain(0x4424D4, 4, ("DS Store Items.dll", "Extra Tanks.dll", "Extra Supply Slots.dll"),
+              "it holds the stock Load or another companion's wrapper (SITE_SLOT_LOAD, SITE_STATE_LOAD); "
+              "Time Controls makes a loaded speed one of the game's own"),
+        Chain(0x4424D4, 4, ("DS Store Items.dll", "Extra Tanks.dll", "Extra Supply Slots.dll", "Time Controls.dll"),
               "the game state's Save slot, as the Load slot (SITE_SLOT_SAVE, SITE_STATE_SAVE)"),
         Chain(0x421AAA, 5, ("DS Store Items.dll", "Extra Tanks.dll"),
               "the tank screen's activation update (call 0x41FE70): DS Store remembers the tank screen, "
@@ -1502,6 +1514,12 @@ CHAINS = {
         Chain(0x469244, 4, ("Extra Greenhouses.dll", "Extra Chemical Slots.dll", "Prune Zoom.dll"),
               "the greenhouse screen's activation slot: Extra Greenhouses, then Extra Chemical Slots, then the "
               "prune zoom (leaving saves its prunes)"),
+        Chain(0x469240, 4, ("Extra Greenhouses.dll", "Time Controls.dll"),
+              "the greenhouse screen's tick slot: Extra Greenhouses' extra greenhouses, then Time Controls "
+              "(a loader tail), which keeps the speed one the age tick can use"),
+        Chain(0x467D6C, 4, ("Prune Zoom.dll", "Time Controls.dll"),
+              "the game state's Save slot: the prune zoom saves its prunes, then Time Controls saves 10x as "
+              "Normal around everything before it (both loader tails, each wrapping what was there)"),
         Chain(0x46973C, 4, ("Optimize Prices.dll", "Extra Greenhouses.dll"),
               "the Nursery's command slot: the Optimize Prices button, then the extra nurseries"),
         Chain(0x469754, 4, ("Optimize Prices.dll", "Extra Greenhouses.dll"),
@@ -1548,6 +1566,7 @@ EVIDENCE = {
         "Blue Dead Fish.dll": ("Blue Dead: installed", "FtfpBlueDeadInstalled"),
         "Big Window.dll": ("Big Window: installed", "FtfpBigWindowInstalled"),
         "Upscaled Art.dll": (None, None),
+        "Time Controls.dll": ("Time Controls: installed", "FtfpTimeControlsInstalled"),
     },
     "plant": {
         "Unused Flowers.dll": ("New Flowers: installed (all sites)", "FtfpNewFlowersInstalled"),
@@ -1567,6 +1586,7 @@ EVIDENCE = {
         "Blue Dead Plants.dll": ("Blue Dead: installed", "FtfpBlueDeadInstalled"),
         "Big Window.dll": ("Big Window: installed", "FtfpBigWindowInstalled"),
         "Upscaled Art.dll": (None, None),
+        "Time Controls.dll": ("Time Controls: installed", "FtfpTimeControlsInstalled"),
     },
 }
 

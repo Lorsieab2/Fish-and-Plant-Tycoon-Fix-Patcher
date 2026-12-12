@@ -325,6 +325,17 @@ never needs the internet.
   steps/units; at 2x (Fish) 12 and Fast (Plant) 30; at 1/2 speed / Slow 4.
   Refused while time is stopped. Once the hours have been played, an OK box says
   so: "Time Warp done: 12 hours played (72 age steps). $500 paid." ($0 paid with Free upgrades).
+  At Time Controls' 5x or 10x the hours play at Normal, and your speed goes on after.
+- Time Controls (on by default). The Main Menu's Options popup is 52 px taller,
+  with a Time Controls... button under the Game Speed choices. It opens a small
+  Windows dialog: a status line, Pause and Resume, and the speeds 1/2, Normal and
+  2x (the game's own) plus new 5x and 10x (10x is the fastest the game can run).
+  Research speeds up with the fish, as at 2x. A save made at 5x or 10x holds
+  Normal and the chosen speed goes on after it; a load starts at Normal or the
+  game's own speed, so time away is never played at 5x or 10x (a paused save
+  stays paused). Runs as the loader-tail companion `Time Controls.dll` (six
+  chained table slots, the quit save's call and seven sizes in the Options popup,
+  all or nothing, a one-line log), so no executable pin changes.
 - Free upgrades (off by default; **needs DS Store Items, which it turns on**).
   Every item on the Supplies store's Upgrades screen costs $0: the Puffer Fish,
   Sting Ray and Moray Eel ($1250 each), Exotic Fish Eggs ($2300), the
@@ -658,6 +669,15 @@ never needs the internet.
   steps/units; at 2x (Fish) 12 and Fast (Plant) 30; at 1/2 speed / Slow 4.
   Refused while time is stopped. Once the hours have been played, an OK box says
   so: "Time Warp done: 12 hours played (72 age units). $500 paid." ($0 paid with Free upgrades).
+  At Time Controls' 10x the hours play at Normal, and 10x goes on after.
+- Time Controls (on by default). A Time Controls... button beside Done on the
+  Main Menu's Options screen opens a small Windows dialog: a status line, Pause
+  and Resume, and the speeds Slow, Normal and Fast (5x) (the game's own) plus a
+  new 10x (the fastest the game can run). The Space key still pauses in the
+  greenhouse. A save made at 10x holds Normal and 10x goes on after it; a load
+  starts at the game's own speed, so time away is never played at 10x. Runs as
+  the loader-tail companion `Time Controls.dll` (five chained table slots, all
+  or nothing, a one-line log), so no executable pin changes.
 - Free upgrades (off by default; **needs Add new store upgrades and items,
   which it turns on**). Every item on the Supplies store's Upgrades view costs
   $0: Legendary Seeds ($5000), the Radioactive Plant Formula ($10,000), the
