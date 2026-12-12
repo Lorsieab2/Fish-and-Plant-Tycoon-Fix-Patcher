@@ -39,7 +39,7 @@ UPSCALED_NOTE = ("Upscaled Art is shown here as Pixel-Sharp: the preview does no
 SLOW_NOTE = "A smaller preview: this Python has no numpy (pip install numpy for a bigger one)."
 ERROR_NOTE = "The preview could not be drawn: {error}"
 # Every string the pane shows, by key: a patcher passes text(key, default) to PreviewPane to translate them.
-TEXTS = {"label": LABEL, "zoom_1x": "1x", "zoom_2x": "2x", "note_fallback": FALLBACK_NOTE,
+TEXTS = {"label": LABEL, "zoom_label": "Preview size:", "zoom_1x": "1x", "zoom_2x": "2x", "note_fallback": FALLBACK_NOTE,
          "note_upscaled": UPSCALED_NOTE, "note_slow": SLOW_NOTE, "error": ERROR_NOTE}
 
 
@@ -440,6 +440,8 @@ class PreviewPane:
         row.pack(anchor="w")
         self.zoom = tk.IntVar(master=self.frame, value=1)
         self._zoom_picked = False            # until the player picks, the zoom that fills the preview (best_zoom)
+        # kit 7.3 (the owner, 2026-12-11): say it's only the preview's size, not HD art's 2x / 4x
+        ttk.Label(row, text=self._t("zoom_label")).pack(side="left", padx=(0, 6))
         for value in (1, 2):
             ttk.Radiobutton(row, text=self._t(f"zoom_{value}x"), value=value, variable=self.zoom,
                             command=self._zoom_chosen).pack(side="left", padx=(0, 8))
