@@ -70,16 +70,21 @@ the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; th
   (`FTFP_VANILLA_GAMES` points there).
 - Not cloned: the HD art models (tools/hd-art-models). This laptop's tasks don't run the art pipeline.
 
+## Other laptop-2 jobs (from laptop 1)
+- Plant Tycoon HD art, on branch laptop2/hd-art-pt (from feat/hd-art-swin edf8a5a): 2x pushed (bfdbfab: 251
+  pictures, 93 MB, 57 min on the Iris Xe GPU); 4x running. Laptop 1 merges it into feat/hd-art-swin.
+- Time Controls plan (no code), on branch laptop2/time-controls-plan: docs/wip/time-controls-plan.md, final with the
+  owner's answers. It is implemented after laptop 1's save-folder work, which edits the same files.
+
 ## Queued (not started)
 - Owner request (2026-12-11, via VV and laptop 1): move everything about the picture to the Upscaling tab only: the
-  fit (widescreen or black bars), HD art, and the AI 4K Filter with its own on/off switch, which leaves the patches
-  list. Add a "Size game to fit screen" control that always works, even with the filter and HD art off. Big Window,
-  Maximizable Window and the mouse fix stay where they are. Old settings files are still read. Waiting for VV's plan
-  (docs/wip/upscaling-tab-plan.md on VV's feat/upscaling-tab); laptop 1 does the kit part (a plain no-filter style).
-- Also from the owner (FYI via VV, laptop 1 assigns): the fit has three choices, off / black bars / stretch. Patching
-  again to change settings must be fast and redo only what changed. A custom save folder: the player picks a folder,
-  the game makes LDW\<game> inside it, one per copy; a missing folder is made again, as the stock game does.
-  Custom save folder plan: docs/wip/custom-save-folder-plan.md on VV's laptop/custom-save-folder. Main points: a
-  companion DLL replaces only the Documents part (no exe edits); one choice per patched copy; resolvers cut the exe
-  name at the first dot; OneDrive allowed, with a note about sync locks; changing the folder rewrites only a small
-  settings file.
+  fit, HD art, and the AI 4K Filter with its own on/off switch, which leaves the patches list. The fit has exactly two
+  choices, Off and Stretch to Screen (no black bars; owner, via VV and laptop 1, 2026-12-12), and works even with the
+  filter and HD art off. Big Window, Maximizable Window and the mouse fix stay where they are. Old settings files are
+  still read. Waiting for VV's plan (docs/wip/upscaling-tab-plan.md on VV's feat/upscaling-tab); laptop 1 does the kit
+  part (a plain no-filter style).
+- Patching again to change settings must be fast and redo only what changed (owner, FYI via VV).
+- Time Controls for Fish and Plant (owner, via VV): see the plan above; laptop 1 assigns the implementation.
+- The custom save folder is laptop 1's (it needs DLL builds on the main PC). Laptop 2 leaves its files alone meanwhile:
+  ds_fish_loader, fish_patcher, plant_patcher, save_tools, save_backup, the Breeding Guide's save reading, native/
+  and tycoon_fix_patcher_gui.
