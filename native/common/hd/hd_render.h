@@ -1594,6 +1594,11 @@ static int hd_present(void) {
     HRESULT hr;
     __try {
         if (hd_device()) {
+            /* FP: a frame that drew nothing into the screen still shows it (its target from the CPU's pixels) */
+#ifdef HD_FISH
+            if (hd_img.video != NULL) hd_screen_now(hd_img.video());
+#endif
+            if (hd_screen != NULL && !hd_screen->is_target) hd_target(hd_screen->surface, NULL);
             ok = hd_replay();
             if (ok && !IsIconic(HD_WINDOW) && hd_client(&cw, &ch)) {
                 ok = hd_resize(cw, ch) && hd_show(cw, ch);
