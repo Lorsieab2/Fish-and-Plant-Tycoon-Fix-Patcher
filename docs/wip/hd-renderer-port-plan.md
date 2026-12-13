@@ -172,10 +172,14 @@ Answering the mouse:
   - Plant's loader has the same memory path (`SDL_RWFromMem` 0x40A61C). The vanilla Plant copy ships no archive,
     so in practice it opens `Images\` (**likely**).
 - **The run-time check** (contract §a.3, the FNV of "the file the game opened"):
-  - It works for any picture loaded from `Images\`.
-  - Every listed game picture has an `Images/` source (ft 237, pt 242). **likely**: none of them comes from ft.dat.
-  - A Fish picture read from ft.dat has no file to hash. The DLL must treat it as "keep the original art", never as
-    a match.
+  - It works for any picture loaded from `Images\`: all 242 of Plant's listed game pictures are loose files there.
+  - **Fish is different. All 237 of its listed game pictures are members of `Assets\ft.dat`**, a plain (unencrypted)
+    zip of 516 entries. The vanilla `Images\` holds none of them. Each member's SHA-256 equals the listing's
+    `source_sha256`. **proved**, from the vanilla copy.
+  - So in Fish there is no file to hash for those pictures. The DLL must hash the member bytes the loader hands to
+    `SDL_RWFromMem` (0x409BF1), or whichever loose `Images\` file the loader opened instead (a loose file wins).
+  - The packager writes index.txt's `fnv` from those same member bytes (laptop2/hd-packager does this). A Fish
+    picture whose bytes the DLL cannot see must keep its original art, never count as a match.
 - **Patcher pictures**:
   - The listings key them as `ftfp/Images/...` (91) and `ptfp/Images/...` (9), not VV's `vvfp/<name>`.
   - `install` maps them to the patcher's repo files through `extra_sources`. The packager port handles the prefix.
@@ -192,7 +196,7 @@ Answering the mouse:
 | **Maximizable Window (Fish)** | Needed for HD to show at all in Fish (§3). HD draws in its rectangle; its mouse mapping is untouched. Its GDI drawing doesn't run while Sharp Picture draws. | **proved** for the filter, the same path for HD |
 | **Big Window** | Fish: only the window's size (`SDL_SetVideoMode` slot), no conflict. Plant: the mouse through `FtfpSharpPictureRect`, which HD must answer while it draws (§4). | **proved** |
 | **Upscaled Art** (Style=upscaled-art) | **The same sites**: loader, Ex blitter, the font-copy call, `SDL_UpperBlit`, `SDL_FreeSurface` and the frame. Both check stock bytes, so whichever installs second refuses (all or none). Nothing breaks, but only one works. HD replaces it. | **proved** |
-| **Blue Dead (Fish, Plant)** | It tints the dead sheets' **pixels at load** (Fish: the `SDL_DisplayFormatAlpha` call 0x409CB6; Plant: the `SDL_ConvertSurface` call 0x40A6E0). The file on disk is unchanged, so the FNV check passes and HD would draw the HD art in the **stock** colors: dead fish and plants lose their blue or red. Listed dead sheets: ft `fish_adult_dead_grid.png`, `fish_teen_dead_grid.png`, `ftfp/Images/FISH_DS_adult_dead_Grid.png`; pt every `*_dead.png`. **Must be handled.** Simplest: with Blue Dead on, the patcher leaves those sheets out of index.txt, so they draw from their own (tinted) 1x pixels at k. Better, later: tinted HD copies made at patch time, the way the contract §e makes skin tones. | **proved** conflict |
+| **Blue Dead (Fish, Plant)** | It tints the dead sheets' **pixels at load** (Fish: the `SDL_DisplayFormatAlpha` call 0x409CB6; Plant: the `SDL_ConvertSurface` call 0x40A6E0). The file on disk is unchanged, so the FNV check passes and HD would draw the HD art in the **stock** colors: dead fish and plants lose their blue or red. Listed dead sheets: ft `fish_adult_dead_grid.png`, `fish_teen_dead_grid.png`, `ftfp/Images/FISH_DS_adult_dead_Grid.png`; pt every `*_dead.png`. **Must be handled.** Agreed by the main PC (2026-12-12): with Blue Dead on, the patcher leaves those sheets out of index.txt (a per-build choice, not two art sets), so they draw from their own (tinted) 1x pixels at k. Better, later: tinted HD copies made at patch time, the way the contract §e makes skin tones. | **proved** conflict |
 | **Unicode Text** | Draws through the game's thunks (`GAME_SDL_CREATE` 0x42A5DC / 0x44E666 and the blit/free thunks), so the import-slot hooks record its glyph surfaces as TEMP pictures drawn from their 1x pixels at k. Its `*_unicode.png` sheets are in the listings (ft 3, pt 1); whether it loads them through the game's loader (so HD art applies) is **unknown**. | **likely** safe |
 | **Plant's screenshot** (0x403F30: a temp surface, the screen blitted into it, `SDL_SaveBMP_RW`, freed) | Recorded as an offscreen draw from the screen and freed: wasted work, and screenshots stay 800x600 from the CPU picture. | **likely** harmless |
 | Translations, Time Controls, the store and tank DLLs | They draw through the game's routines or not at all. | **likely** no conflict |
@@ -238,10 +242,11 @@ The filter (`common/sharp_picture.h`, the picture kit's) stays: it is HD's fallb
 3. `hd_ex_scaled` against FP's arithmetic (upscaled_art.h, emulator).
 4. Fish blend flags: any colorkey or per-surface alpha in use.
 5. Fish screen via `SDL_GetVideoSurface()` across the Fullscreen option and the screensaver (live).
-6. Whether any listed Fish picture is read from ft.dat (the FNV check then keeps its original art).
+6. Fish's run-time FNV of ft.dat members, the buffer passed to `SDL_RWFromMem` at 0x409BF1 (§5; the packager
+   side is done on laptop2/hd-packager).
 7. Unicode Text's sheets: loaded through the game's loader or not.
-8. Blue Dead: the patcher leaves the dead sheets out of index.txt when Blue Dead is on (the packager can do it; the
-   rule needs the main PC's yes).
+8. Blue Dead: agreed. The packager leaves the dead sheets out of index.txt when Blue Dead is on
+   (laptop2/hd-packager).
 9. Live, main PC:
    - Fish at 2x/4x in a maximized window;
    - Plant at 2x/4x, windowed and full screen;
