@@ -937,7 +937,7 @@ static void time_warp(char *scene) {
     int hours, k, live, speed, cost = price(WARP_PRICE);
     if (state == NULL) return;
     if (AT(state, S_SPEED, int) > 100) {
-        tw_tell(L"Time is stopped. Turn time back on in Options, then warp.");
+        tw_tell(L"Time is stopped. Resume it in Time Controls or Options, then warp.");
         return;
     }
     if (AT(state, S_CASH, unsigned int) < (unsigned int)cost) {        /* the game's cash is unsigned (0x430D13) */

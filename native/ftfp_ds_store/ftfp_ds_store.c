@@ -2208,7 +2208,7 @@ static void time_warp(char *impl, char *state) {
     int numbers[3];
     int hours, live, speed, price = price_of(&ITEM[ITEM_WARP]);
     if (*I(state, S_SPEED_FISH) > 100) {
-        tw_tell(L"Time is stopped. Turn time back on in Options, then warp.");
+        tw_tell(L"Time is stopped. Resume it in Time Controls or Options, then warp.");
         return;
     }
     if (*I(state, S_MONEY) < price) {

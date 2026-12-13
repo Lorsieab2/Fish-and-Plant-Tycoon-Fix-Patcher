@@ -5,7 +5,7 @@
 Run after rebuilding the two "Time Controls.dll" (scripts/build_ftfp_time_controls.ps1). It records
 assets/<game>_tycoon_time_controls/Time Controls.dll by size and SHA-256, copied to each game's
 "<Game> Tycoon Fix Patcher DLLs" folder, as a loader tail ("loader_tail": src/ds_fish_loader.py,
-with_tails): the startup loader loads it after every other companion, and the setting is left out of the
+with_tails): the startup loader loads it after every companion that is not a loader tail, and the setting is left out of the
 executable pins, so no combination needs a new pin.
 """
 
@@ -35,7 +35,7 @@ DESCRIPTIONS = {
         "as at 2x; customers and sales stay on real time. A save made at 5x or 10x holds Normal, and the speed "
         "you chose goes on after the save; loading a game always starts at Normal or the game's own speed, so "
         "time away from the game is never played at 5x or 10x. Time Warp plays its hours at Normal. Runs as a "
-        "companion DLL the game loads at start, after the others."
+        "companion DLL the game loads at start."
     ),
     "plant": (
         "The Main Menu's Options screen gets a Time Controls... button beside Done. It opens a small window with "
@@ -43,7 +43,7 @@ DESCRIPTIONS = {
         "the game can run). The Space key still pauses and unpauses in the greenhouse, at any speed. A save made "
         "at 10x holds Normal, and 10x goes on after the save; loading a game always starts at the game's own "
         "speed, so time away from the game is never played at 10x. Time Warp plays its hours at Normal. Runs as "
-        "a companion DLL the game loads at start, after the others."
+        "a companion DLL the game loads at start."
     ),
 }
 

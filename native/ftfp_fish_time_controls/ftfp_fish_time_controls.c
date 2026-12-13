@@ -45,7 +45,9 @@
    is open its radios are set to match, so its OK keeps the dialog's choice.
 
    INSTALL.  "Time Controls.dll" is a loader tail (src/ds_fish_loader.py): the startup loader loads it
-   after every other companion.  "Time Controls.log" beside the DLL says whether it was installed. */
+   after every companion that is not a loader tail (other tails, such as Translations.dll, may load
+   after it; no other tail changes a place it chains).  "Time Controls.log" beside the DLL says whether it was
+   installed. */
 #include <windows.h>
 #include "../ftfp_ds_fish/install_sites.h"
 #include "../common/time_controls_dialog.h"
@@ -164,15 +166,33 @@ static void adopt(char *state) {
 }
 
 /* From stopped to running, as Options' OK does it (0x423041-0x4230CF): every fish record of the four
-   tanks (21 a tank) loses its banked time, so the paused time is never aged. */
+   tanks loses its banked time (+4; its stamp +8 = its last time +0xC), so the paused time is never
+   aged.  Also every record of the tanks Extra Tanks.dll holds out of a stock place (its
+   FtfpExtraTanksHeld(e), e = 0-2: a tank's block of records, the layout DS Store Items' Time Warp
+   reads), whose own update would otherwise age them by the paused time.  As many records a tank as
+   the game uses (0x4206B3: 21, or 30 with Bigger tanks), as DS Store Items counts them. */
+#define TANK_SLOTS (*(const unsigned char *)(UINT_PTR)0x004206B3u)
+#define RECORD_STRIDE 0x288
+#define HELD_TANKS 3
+typedef unsigned char *(__stdcall *held_fn)(int e);
+
+static void clear_record(char *rec) {
+    AT(rec, 0x04, int) = 0;
+    AT(rec, 0x08, int) = AT(rec, 0x0C, int);
+}
+
 static void clear_banks(char *state) {
-    int tank, k;
+    HMODULE tanks = GetModuleHandleW(L"Extra Tanks.dll");
+    held_fn held = tanks != NULL ? (held_fn)GetProcAddress(tanks, "FtfpExtraTanksHeld") : NULL;
+    int tank, k, e, slots = TANK_SLOTS;
+    if (slots < 21 || slots > 30) slots = 21;
     for (tank = 0; tank < 4; ++tank) {
-        for (k = 0; k < 21; ++k) {
-            char *rec = state + tank * 0x51EC + k * 0x288;
-            AT(rec, 0x394, int) = 0;
-            AT(rec, 0x398, int) = AT(rec, 0x39C, int);
-        }
+        for (k = 0; k < slots; ++k) clear_record(state + 0x390 + tank * 0x51EC + k * RECORD_STRIDE);
+    }
+    for (e = 0; held != NULL && e < HELD_TANKS; ++e) {
+        unsigned char *b = held(e);
+        if (b == NULL) break;
+        for (k = 0; k < slots; ++k) clear_record((char *)b + k * RECORD_STRIDE);
     }
 }
 
@@ -515,7 +535,7 @@ static void write_install_log(void) {
 
 #define CODE(f) ((const void *)(UINT_PTR)(f))
 
-/* Called once by the executable's startup stub, before WinMain, after every other companion. */
+/* Called once by the executable's startup stub, before WinMain, after every companion that is not a tail. */
 int __stdcall FtfpStartup(void) {
     if (installed) return 1;
     __try {

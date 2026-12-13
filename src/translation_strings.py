@@ -240,7 +240,7 @@ def _texts_of(setting: str, game: str, dll: str, *texts: str) -> None:
 _texts_of("time_warp", "fish", "DS Store Items.dll", "Time Warp", "Skip ahead in time! Choose how many\nhours (1-72) "
           "pass, as if you had been\naway that long. Your fish age, eat and\nresearch goes on.",
           "Please type a whole number of hours from 1 to 72.", "How many hours should pass? (1-72)", "OK", "Cancel",
-          "Time is stopped. Turn time back on in Options, then warp.",
+          "Time is stopped. Resume it in Time Controls or Options, then warp.",
           "Open a tank first, then come back to the store to warp.")
 _texts_of("add_money", "fish", "DS Store Items.dll", "Add $1,000",
           "A pile of gold coins! Each one you buy\nadds $1,000 to your money.\nBuy as many as you like.")
@@ -251,7 +251,7 @@ _texts_of("extra_supply_slots", "fish", "DS Store Items.dll", "Extra Supply Slot
           "turn the\npage. One purchase opens all seven.")
 _texts_of("time_warp", "plant", "Store Upgrades and Items.dll", "Time Warp\nPrice: $ %i", "Time Warp",
           "Please type a whole number of hours from 1 to 72.", "How many hours should pass? (1-72)", "OK", "Cancel",
-          "Time is stopped. Turn time back on in Options, then warp.",
+          "Time is stopped. Resume it in Time Controls or Options, then warp.",
           "You can't afford to buy this yet! A Time Warp costs $500.")
 _texts_of("add_money", "plant", "Store Upgrades and Items.dll", "Add $1,000\nPrice: $ %i", "Add $1,000",
           "You can't afford to buy this yet! +$1,000 costs $950.", "Buy +$1,000 for $%d?")
@@ -481,7 +481,7 @@ MOD_STRINGS: tuple[ModString, ...] = (
     _m(_F, _DS, "Treated: $", 36, note="'Treated: $475' under a price, in a 48-letter space"),
     *(_m(_F, _DS, t, wide=True) for t in (
         "Time Warp", "Please type a whole number of hours from 1 to 72.", "How many hours should pass? (1-72)",
-        "OK", "Cancel", "Time is stopped. Turn time back on in Options, then warp.",
+        "OK", "Cancel", "Time is stopped. Resume it in Time Controls or Options, then warp.",
         "Open a tank first, then come back to the store to warp.")),
     _m(_F, _DS, "Unpurchase ", 60, True, "followed by the machine's name and the next line"),
     _m(_F, _DS, "? It switches off. There is no refund, and buying it again costs the full price.", 170, True),
@@ -543,7 +543,7 @@ MOD_STRINGS: tuple[ModString, ...] = (
     _m(_P, _UP, "Treated: $%d", 20),
     *(_m(_P, _UP, t, wide=True) for t in (
         "Time Warp", "Please type a whole number of hours from 1 to 72.", "How many hours should pass? (1-72)",
-        "OK", "Cancel", "Time is stopped. Turn time back on in Options, then warp.",
+        "OK", "Cancel", "Time is stopped. Resume it in Time Controls or Options, then warp.",
         "You can't afford to buy this yet! A Time Warp costs $500.",
         "You already have all five extra greenhouses!",
         "You can't afford to buy this yet! An extra greenhouse costs $10,000.",

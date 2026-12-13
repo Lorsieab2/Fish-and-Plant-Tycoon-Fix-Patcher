@@ -38,7 +38,9 @@
    each after the same settling, so paused time is thrown away by the update and never aged.
 
    INSTALL.  "Time Controls.dll" is a loader tail (src/ds_fish_loader.py): the startup loader loads it
-   after every other companion.  "Time Controls.log" beside the DLL says whether it was installed. */
+   after every companion that is not a loader tail (other tails, such as Translations.dll, may load
+   after it; no other tail changes a place it chains).  "Time Controls.log" beside the DLL says whether it was
+   installed. */
 #include <windows.h>
 #include "../ftfp_ds_fish/install_sites.h"
 #include "../common/time_controls_dialog.h"
@@ -389,7 +391,7 @@ static void write_install_log(void) {
 
 #define CODE(f) ((const void *)(UINT_PTR)(f))
 
-/* Called once by the executable's startup stub, before WinMain, after every other companion. */
+/* Called once by the executable's startup stub, before WinMain, after every companion that is not a tail. */
 int __stdcall FtfpStartup(void) {
     if (installed) return 1;
     __try {

@@ -1471,7 +1471,7 @@ CHAINS = {
               "the save on quitting (call 0x419100): DS Store saves its state there; Extra Tanks puts the "
               "stock tanks back and writes its sidecar, then Extra Supply Slots writes its own, each calling "
               "what was there before (tank_sites.h / slot_sites.h SAVE_QUIT, store_sites.h SAVE_CALL_GAME); "
-              "Time Controls (a loader tail, last) saves 5x / 10x as Normal around all of them"),
+              "Time Controls (a loader tail, after them) saves 5x / 10x as Normal around all of them"),
         Chain(0x4424D0, 4, ("DS Store Items.dll", "Extra Tanks.dll", "Extra Supply Slots.dll", "Time Controls.dll"),
               "the game state's Load slot (the shared save/load table): each wraps the slot after checking "
               "it holds the stock Load or another companion's wrapper (SITE_SLOT_LOAD, SITE_STATE_LOAD); "

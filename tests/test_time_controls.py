@@ -124,7 +124,8 @@ class Game:
         if others is None:
             others = [d for d in self.build.dlls if d != DLL and d in w.companions and d in CHAINED_DLLS]
         case.assertTrue(others)
-        case.assertEqual(w.load_order[-1], DLL, "Time Controls is a tail: it installs last")
+        for dll in others:                       # a loader tail: after every companion that is not one
+            case.assertLess(w.load_order.index(dll), w.load_order.index(DLL), f"{dll} installs first")
         for dll in others:
             case.assertGreater(w.instructions_run(dll), 0, f"{dll}'s wrapper ran in the chain")
 
@@ -442,6 +443,144 @@ class PlantTests(unittest.TestCase):
         w.call(g.slot(PLANT_CLICK), 3, 400, 510, ecx=dialog)
         self.assertEqual(len(opened), 1, "Done's own clicks open nothing")
         self.assertEqual([n for n, _ in g.seen if n == "click"], ["click"] * 4)
+
+
+
+# ------------------------------------------------------------------ Time Warp at a new speed
+
+# The committed store DLLs' own code, run in Unicorn without MSVC: the addresses of the few functions
+# and variables the store tests drive, read from the map of a byte-identical rebuild (they hold only
+# for these exact DLLs; WarpSymbolTests checks them against a fresh map when the toolset is installed).
+WARP_DLLS = {
+    "fish": ("ftfp_ds_store", ROOT / "assets" / "fish_tycoon_ds_store" / "DS Store Items.dll",
+             "7E1694B1DEF698C4235EE781017EE847C415557D78418E0DD3F975955E8EE1C5",
+             {"@on_mouse@20": 0x10001380, "_buy": 0x10002250, "_tank_scene": 0x1002E678, "_free_on": 0x1002E66C,
+              "_money_on": 0x1002E668, "_warp_on": 0x100297EC, "_page_upgrades": 0x1002E670,
+              "___stdio_common_vswprintf_s": 0x1000EFA2}),
+    "plant": ("ftfp_plant_upgrades", ROOT / "assets" / "plant_tycoon_upgrades" / "Store Upgrades and Items.dll",
+              "6BD9DFF5B3AF6680D980B814C7798A35CED6E2D0B459CB76BDE52C7DCF69ED3A",
+              {"_on_click": 0x10004720, "_upgrades_view": 0x1002A254, "_boxes": 0x1002A24C,
+               "_free_upgrades": 0x10029944, "_money_on": 0x1002A4C8, "_warp_on": 0x1002A480,
+               "___stdio_common_vsprintf_s": 0x1000F6E1, "___stdio_common_vswprintf_s": 0x1000F722}),
+}
+WARP_STALE = ("the committed {name} changed: put its new SHA-256 and the symbols tests/store_emulator.py's "
+              "build_with_map gives into WARP_DLLS")
+
+try:
+    import test_store_extras as SX
+except ImportError:                       # Unicorn is not installed
+    SX = None
+
+
+def _warp_ready(game: str) -> bool:
+    exe = None if SX is None else (SX.FISH_EXE if game == "fish" else SX.PLANT_EXE)
+    return exe is not None and exe.is_file()
+
+
+def _store(cls, game: str):
+    """test_store_extras' store helper on the committed DLL (its own tests rebuild it with MSVC)."""
+    _project, dll, sha, symbols = WARP_DLLS[game]
+    if hashlib.sha256(dll.read_bytes()).hexdigest().upper() != sha:
+        raise AssertionError(WARP_STALE.format(name=dll.name))
+    helper = cls.__new__(cls)
+    helper.dll, helper.symbols = dll, symbols
+    return helper
+
+
+@unittest.skipUnless(_warp_ready("fish"), "needs Unicorn and the vanilla Fish Tycoon")
+class FishWarpTests(unittest.TestCase):
+    def warp(self, speed: int, hours: int = 2):
+        h = _store(SX.FishStoreTests, "fish")
+        emu = h.store(5000, free=False)
+        emu.write32(emu.state + FISH_SPEED, speed)
+        emu.write32(emu.sym("_tank_scene"), emu.alloc(0x40))
+        updates, messages = [], []
+
+        def message(e):
+            messages.append(e.wstring(e.arg(1)))
+            return 6                                                              # IDYES
+
+        def ask_hours(e):
+            e.write32(e.arg(4) + 4, hours)
+            return 1
+        emu.hook_import("MessageBoxW", message, 16)
+        emu.hook_import("DialogBoxIndirectParamW", ask_hours, 20)
+        emu.hook(0x0041FE70, lambda e: updates.append(e.read32(emu.state + FISH_SPEED, signed=True)) or 0, 0)
+        h.buy(emu, "warp")
+        return emu, updates, messages
+
+    def test_a_warp_at_10x_plays_at_normal_and_keeps_10x(self) -> None:
+        for speed in (1, 2):
+            emu, updates, messages = self.warp(speed)
+            self.assertEqual(updates, [speed, 10], f"the time so far at {speed}, the 2 hours (one chunk) at Normal")
+            self.assertEqual(emu.read32(emu.state + FISH_SPEED, signed=True), speed, "the chosen speed goes on")
+            self.assertEqual(messages[-1], "Time Warp done: 2 hours played (12 age steps). $500 paid.")
+
+    def test_a_warp_at_a_stock_speed_is_unchanged(self) -> None:
+        for speed, steps in ((5, 24), (10, 12), (15, 8)):
+            emu, updates, messages = self.warp(speed)
+            self.assertEqual(updates, [speed, speed])
+            self.assertEqual(emu.read32(emu.state + FISH_SPEED, signed=True), speed)
+            self.assertEqual(messages[-1], f"Time Warp done: 2 hours played ({steps} age steps). $500 paid.")
+
+    def test_paused_is_refused_naming_resume(self) -> None:
+        emu, updates, messages = self.warp(9999)
+        self.assertEqual(updates, [])
+        self.assertEqual(messages, ["Time is stopped. Resume it in Time Controls or Options, then warp."])
+
+
+@unittest.skipUnless(_warp_ready("plant"), "needs Unicorn and the vanilla Plant Tycoon")
+class PlantWarpTests(unittest.TestCase):
+    def warp(self, speed: int, hours: int = 2):
+        h = _store(SX.PlantStoreTests, "plant")
+        emu = h.store(5000, free=False)
+        emu.write32(emu.state + PLANT_SPEED, speed)
+        emu.write32(emu.state + 0x30, 100)                                          # a game is running
+        updates, messages = [], []
+
+        def message(e):
+            messages.append(e.wstring(e.arg(1)))
+            return 6
+
+        def ask_hours(e):
+            e.write32(e.arg(4) + 4, hours)
+            return 1
+        emu.hook_import("MessageBoxW", message, 16)
+        emu.hook_import("DialogBoxIndirectParamW", ask_hours, 20)
+        emu.hook(0x00403430, lambda e: 1_000_000, 0)                               # the game's clock
+        emu.hook(UPDATE_PLANTS, lambda e: updates.append(e.read32(emu.state + PLANT_SPEED, signed=True)) or 0, 0)
+        h.click(emu, 310, 310)
+        return emu, updates, messages
+
+    def test_a_warp_at_10x_plays_at_normal_and_keeps_10x(self) -> None:
+        emu, updates, messages = self.warp(1)
+        self.assertEqual(updates, [1, 10], "the time so far settled at 10x, then the 2 hours at Normal")
+        self.assertEqual(emu.read32(emu.state + PLANT_SPEED, signed=True), 1, "10x goes on")
+        self.assertEqual(messages[-1], "Time Warp done: 2 hours played (12 age units). $500 paid.")
+
+    def test_a_warp_at_a_stock_speed_is_unchanged(self) -> None:
+        for speed, units in ((2, 60), (10, 12), (15, 8)):
+            emu, updates, messages = self.warp(speed)
+            self.assertEqual(updates, [speed], "no extra settling")
+            self.assertEqual(emu.read32(emu.state + PLANT_SPEED, signed=True), speed)
+            self.assertEqual(messages[-1], f"Time Warp done: 2 hours played ({units} age units). $500 paid.")
+
+    def test_paused_is_refused_naming_resume(self) -> None:
+        emu, updates, messages = self.warp(10009)
+        self.assertEqual(updates, [])
+        self.assertEqual(messages, ["Time is stopped. Resume it in Time Controls or Options, then warp."])
+
+
+class WarpSymbolTests(unittest.TestCase):
+    def test_the_symbols_are_the_maps(self) -> None:
+        """With the DLLs' toolset installed: a fresh map gives exactly WARP_DLLS' addresses."""
+        if SX is None:
+            self.skipTest("needs Unicorn")
+        import tempfile
+        for game, (project, dll, _sha, symbols) in WARP_DLLS.items():
+            with tempfile.TemporaryDirectory() as tmp:
+                _built, found = SX.E.build_with_map(project, dll, Path(tmp))      # skips without the toolset
+            self.assertEqual({n: found[n] for n in symbols}, symbols, game)
 
 
 if __name__ == "__main__":
