@@ -43,7 +43,7 @@ SETTING = "sharp_picture"
 DLL_NAME = "Sharp Picture.dll"
 NATIVE = ROOT / "native"
 COMMON = NATIVE / "common"
-VS_TOOLS = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231")
+VS_TOOLS = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025")
 if not (VS_TOOLS / "bin" / "Hostx64" / "x86" / "cl.exe").is_file() and VS_TOOLS.parent.is_dir():
     # a newer MSVC replaced it (as scripts/build_ftfp_sharp_picture.ps1): the newest with the x86 compiler
     _found = sorted((p for p in VS_TOOLS.parent.iterdir() if (p / "bin" / "Hostx64" / "x86" / "cl.exe").is_file()),
@@ -86,10 +86,10 @@ class TheRows(unittest.TestCase):
                 "source": f"assets/{game}_tycoon_sharp_picture", "loader_tail": DLL_NAME,
                 "files": [{"path": name, "destination": f"{folder}/{name}", "size": len(blob),
                            "sha256": hashlib.sha256(blob).hexdigest().upper()}
-                          for name, blob in ((DLL_NAME, data), ("Upscaled Art.dll",
-                                             (dll(game).parent / "Upscaled Art.dll").read_bytes()))]})
-            # Upscaled Art.dll is started by Sharp Picture.dll, only for Style=upscaled-art
-            self.assertIn("sp_start_upscaled_art(ini)", source(game))
+                          for name, blob in ((DLL_NAME, data),)]})
+            # the old Upscaled Art is retired (the owner, 2026-12-12): no "Upscaled Art.dll" ships or starts
+            self.assertFalse((dll(game).parent / "Upscaled Art.dll").exists())
+            self.assertNotIn("sp_start_upscaled_art(", source(game))
             # a loader tail: no executable pin names it
             self.assertFalse(any(SETTING in key.split(",") for key in manifest(game)["patched_sha256_by_settings"]))
         self.assertEqual(setting("fish")["requires_settings"], ["maximizable_window"])
@@ -109,8 +109,8 @@ class TheRows(unittest.TestCase):
             self.assertIn(b"Stretch=1", (Path(tmp) / done[0]["path"]).read_bytes())
         # the Picture tab's style, for either game (an unknown one is the AI 4K Filter)
         for game in ("fish", "plant"):
-            hidden = "ai-4k" if fish_patcher.UPSCALED_ART_HIDDEN else "upscaled-art"   # hidden: the AI 4K Filter
-            for style, written in (("pixel-sharp", "pixel-sharp"), ("upscaled-art", hidden),
+            # a saved "upscaled-art" (the retired Upscaled Art) loads and is the AI 4K Filter
+            for style, written in (("pixel-sharp", "pixel-sharp"), ("upscaled-art", "ai-4k"),
                                    (None, "ai-4k"), ("odd", "ai-4k")):
                 _, data = fish_patcher.sharp_picture_ini(manifest(game), {SETTING}, "bars", style)
                 self.assertIn(f"Style={written}\r\n".encode(), data)

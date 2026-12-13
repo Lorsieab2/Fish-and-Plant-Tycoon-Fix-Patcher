@@ -572,9 +572,10 @@ SHARP_PICTURE_DLL = "Sharp Picture.dll"
 SHARP_PICTURE_INI = "Sharp Picture.ini"
 SHARP_PICTURE_FITS = ("bars", "stretch")
 # The Picture tab's styles ("Style=" in the ini; the owner, 2026-12-08): AI 4K Filter (the edge-directed filter, the
-# default), Pixel-Sharp (whole-number blocks, seams blended), Upscaled Art (waifu2x 4x art, its own companion).
-# Upscaled Art is hidden in this release (the owner, 2026-12-11: "Hide it until HD plan done"): not offered, never
-# written to the ini (a saved choice becomes the AI 4K Filter) and its art is neither shipped nor installed.
+# default), Pixel-Sharp (whole-number blocks, seams blended). The old Upscaled Art style and its "Upscaled Art.dll"
+# are retired (the owner, 2026-12-12: "if you mean the old upscaled art, sure retire it"); the HD renderer inside
+# Sharp Picture.dll draws the HD art instead. A saved "upscaled-art" choice still loads: it is never offered, never
+# written to the ini, and reads as the AI 4K Filter.
 UPSCALED_ART_HIDDEN = True
 SHARP_PICTURE_STYLES = tuple(k for k in picture_styles.KEYS
                              if not (UPSCALED_ART_HIDDEN and k == picture_styles.UPSCALED_ART))
@@ -636,19 +637,6 @@ def install_sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], stagi
     replaced = target.exists()
     target.write_bytes(data)
     return [{"setting": SHARP_PICTURE_SETTING, "path": destination, "action": "replaced" if replaced else "added"}]
-
-
-def install_upscaled_art(manifest: dict[str, Any], enabled: set[str], staging: Path, style: str | None,
-                         game_dir: str | Path, which: str) -> list[dict[str, Any]]:
-    """The Picture tab's Upscaled Art: the bundled 4x art (src/upscaled_art.py) copied into
-    "<companion folder>/Upscaled Art", when Sharp Full Screen Picture is on with that style."""
-    if shown_style(style) != "upscaled-art":
-        return []
-    found = sharp_picture_ini(manifest, enabled, None, style)
-    if found is None:
-        return []
-    import upscaled_art
-    return upscaled_art.install(which, staging, Path(found[0]).parent.as_posix())
 
 
 def install_hd_art(manifest: dict[str, Any], enabled: set[str], staging: Path, hd, which: str,
@@ -956,8 +944,6 @@ def apply_manifest(args: argparse.Namespace) -> int:
                                                                getattr(args, "sharp_picture_style", None),
                                                                getattr(args, "sharp_picture_strength", None),
                                                                getattr(args, "sharp_picture_hd", None))
-        report["companion_files"] += install_upscaled_art(manifest, enabled, staging,
-                                                          getattr(args, "sharp_picture_style", None), game_dir, "fish")
         report["companion_files"] += install_hd_art(manifest, enabled, staging, getattr(args, "sharp_picture_hd", None),
                                                     "fish")
         report["companion_files"] += install_dead_colour_ini(manifest, enabled, staging)

@@ -627,8 +627,6 @@ def apply_manifest(args: argparse.Namespace) -> int:
             manifest, enabled, staging, getattr(args, "sharp_picture_fit", None),
             getattr(args, "sharp_picture_style", None), getattr(args, "sharp_picture_strength", None),
             getattr(args, "sharp_picture_hd", None))
-        report["companion_files"] += fish_patcher.install_upscaled_art(
-            manifest, enabled, staging, getattr(args, "sharp_picture_style", None), game_dir, "plant")
         report["companion_files"] += fish_patcher.install_hd_art(
             manifest, enabled, staging, getattr(args, "sharp_picture_hd", None), "plant")
         report["companion_files"] += fish_patcher.install_dead_colour_ini(manifest, enabled, staging)
