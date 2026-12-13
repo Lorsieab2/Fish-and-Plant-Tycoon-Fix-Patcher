@@ -33,6 +33,8 @@ DLLS = {
     ("plant", "Optimize Prices.dll"): ("plant_tycoon_optimize_prices", "ftfp_plant_prices"),
     ("plant", "Sort Seeds.dll"): ("plant_tycoon_sort_seeds", "ftfp_sort_seeds"),
     ("plant", "Prune Zoom.dll"): ("plant_tycoon_prune_zoom", "ftfp_prune_zoom"),
+    ("fish", "Time Controls.dll"): ("fish_tycoon_time_controls", "ftfp_fish_time_controls"),
+    ("plant", "Time Controls.dll"): ("plant_tycoon_time_controls", "ftfp_plant_time_controls"),
     ("plant", "Unicode Text.dll"): ("plant_tycoon_unicode", "ftfp_plant_unicode"),
     ("plant", "Extra Seed Boxes.dll"): ("plant_tycoon_upgrades", "ftfp_seed_boxes"),
     ("plant", "Store Upgrades and Items.dll"): ("plant_tycoon_upgrades", "ftfp_plant_upgrades"),

@@ -15,6 +15,7 @@ import gc
 import struct
 import subprocess
 import tempfile
+import unittest
 from pathlib import Path
 from typing import Callable
 
@@ -23,7 +24,14 @@ from unicorn import x86_const as X
 from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-MSVC = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231")
+# Each DLL is pinned as its own build script builds it (scripts/build_*.ps1, its $vsTools): most with
+# MSVC 14.51, the ones rebuilt since 14.51 left this PC with 14.52. build_with_map compiles a project
+# with its own script's toolset (a rebuild must be byte-identical); MSVC is the first one installed, for
+# the tests' own helper builds, which are not compared.
+MSVC_ROOT = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC")
+TOOLSETS = ("14.51.36231", "14.52.37025")
+MSVC = next((MSVC_ROOT / v for v in TOOLSETS if (MSVC_ROOT / v / "bin" / "Hostx64" / "x86" / "cl.exe").is_file()),
+            MSVC_ROOT / TOOLSETS[0])
 SDK = Path(r"C:\Program Files (x86)\Windows Kits\10")
 SDK_VERSION = "10.0.26100.0"
 VANILLA = VANILLA_GAMES
@@ -38,11 +46,26 @@ def toolchain_ready() -> bool:
     return (MSVC / "bin" / "Hostx64" / "x86" / "cl.exe").is_file()
 
 
+def project_msvc(project: str) -> Path:
+    """The toolset the build script of native/<project> pins (the script that names its folder)."""
+    for script in sorted((ROOT / "scripts").glob("build_*.ps1")):
+        text = script.read_text(encoding="utf-8", errors="replace")
+        if re.search(rf"native\\{re.escape(project)}\b", text) or (
+                "time_controls" in project and script.name == "build_ftfp_time_controls.ps1"):
+            match = re.search(r"MSVC\\(\d+\.\d+\.\d+)", text)
+            if match:
+                return MSVC_ROOT / match.group(1)
+    return MSVC_ROOT / TOOLSETS[0]
+
+
 def build_with_map(project: str, committed: Path, out: Path,
                    link: tuple[str, ...] = ()) -> tuple[Path, dict[str, int]]:
     """Rebuild native/<project>/<project>.c; return the DLL and its map's symbols. `link`: the
     build script's own extra linker flags (Extra Supply Slots' /BASE, so it maps beside another)."""
     native = ROOT / "native" / project
+    MSVC = project_msvc(project)
+    if not (MSVC / "bin" / "Hostx64" / "x86" / "cl.exe").is_file():
+        raise unittest.SkipTest(f"{project} is pinned as MSVC {MSVC.name} builds it, which is not installed")
     command = [
         str(MSVC / "bin" / "Hostx64" / "x86" / "cl.exe"), "/nologo", "/LD", "/O2", "/MT", "/W4", "/WX",
         "/GS-", "/Brepro", f"/Fo{out}\\",

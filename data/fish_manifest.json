@@ -70015,8 +70015,8 @@
           {
             "path": "DS Store Items.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/DS Store Items.dll",
-            "size": 161280,
-            "sha256": "5A133E89E6F8E69E7523F288360C25FA33A09DCC8A5FA5CE2E32980B72A0943C"
+            "size": 160768,
+            "sha256": "7E1694B1DEF698C4235EE781017EE847C415557D78418E0DD3F975955E8EE1C5"
           },
           {
             "path": "Images/DS_EEL_Grid.png",
@@ -70671,8 +70671,8 @@
           {
             "path": "Translations.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Translations.dll",
-            "size": 156160,
-            "sha256": "A286B71A5DDA057B61CF9E29D0D92642297CC06A9E95A1DFE8547D51799424C0"
+            "size": 158208,
+            "sha256": "8B6E9E86D8CF9212F610BCBF1718BB751F2C967AE8928108F48E107AE9FEF35E"
           },
           {
             "path": "word-lists/burmesedict.txt",
@@ -71095,6 +71095,27 @@
             "destination": "Fish Tycoon Fix Patcher DLLs/FTFP Save Folder.dll",
             "size": 95232,
             "sha256": "30D1AAEB3EBAC1CCBBAEC1F8FAE4A99BE5EB3EB6A8A70E05C799806EFE4B9617"
+          }
+        ]
+      }
+    },
+    {
+      "id": "time_controls",
+      "name": "Time Controls",
+      "summary": "A Time Controls... button in Options opens a small window to pause, resume and pick a speed: 1/2, Normal and 2x, plus new 5x and 10x. Saves always hold Normal.",
+      "description": "The Main Menu's Options popup is a little taller, with a Time Controls... button under the Game Speed choices. It opens a small window with Pause and Resume and the speeds: the game's own 1/2, Normal and 2x, and two new ones, 5x and 10x (10x is the fastest the game can run). Research speeds up with the fish, as at 2x; customers and sales stay on real time. A save made at 5x or 10x holds Normal, and the speed you chose goes on after the save; loading a game always starts at Normal or the game's own speed, so time away from the game is never played at 5x or 10x. Time Warp plays its hours at Normal. Runs as a companion DLL the game loads at start.",
+      "category": "main",
+      "default": true,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/fish_tycoon_time_controls",
+        "loader_tail": "Time Controls.dll",
+        "files": [
+          {
+            "path": "Time Controls.dll",
+            "destination": "Fish Tycoon Fix Patcher DLLs/Time Controls.dll",
+            "size": 123904,
+            "sha256": "F3DA2324001E2222D880D1E807D002B6B7129A1366940C21CB3DECF12BA95BA0"
           }
         ]
       }

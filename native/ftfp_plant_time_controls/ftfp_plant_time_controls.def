@@ -1,0 +1,5 @@
+LIBRARY "Time Controls"
+EXPORTS
+    FtfpStartup = _FtfpStartup@0
+    FtfpTimeControlsInstalled = _FtfpTimeControlsInstalled@0
+    FtfpTimeControlsSet = _FtfpTimeControlsSet@4

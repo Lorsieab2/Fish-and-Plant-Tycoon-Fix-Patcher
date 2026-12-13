@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **New setting: Time Controls, in both games (on by default and in Owner's Defaults).** A Time Controls... button in the Main Menu's Options (Fish Tycoon: under the Game Speed choices, the popup 52 px taller; Plant Tycoon: beside Done) opens a small Windows dialog with Pause, Resume and the speeds: Fish Tycoon's 1/2, Normal and 2x plus new 5x and 10x; Plant Tycoon's Slow, Normal and Fast (5x) plus a new 10x. A save made at a new speed holds Normal and the chosen speed goes on after it; a load always starts at the game's own speed, so time away is never played at 5x or 10x. Time Warp plays its hours at Normal at a new speed. It runs as the loader-tail companion `Time Controls.dll` in each game (chained table slots, all or nothing, a one-line log), so no executable pin changes. Its texts are translatable (mod/time_controls.*); `DS Store Items.dll`, `Store Upgrades and Items.dll` (Time Warp) and `Translations.dll` are rebuilt.
+
 ## v1.0.33
 
 - **The "Picture" tab is now called "Upscaling"** (the owner, 2026-12-11). Nothing else on it changed; the ini file and its settings keep their names.

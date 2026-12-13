@@ -131,12 +131,10 @@ def main() -> int:
         for entry in manifest["settings"]:
             if entry["id"] == game["screen_setting"]:
                 entry["companion"]["files"] = game["screen_files"]()
-        kept = [s for s in manifest["settings"] if s["id"] not in new_ids]
         for setting_id in SETTINGS:
             entry = setting(setting_id, game)
             entry["companion"] = companion(setting_id, game)
-            kept.append(entry)
-        manifest["settings"] = kept
+            pin_keys.put_setting(manifest, entry)
         source = {k: v for k, v in manifest["patched_sha256_by_settings"].items() if not new_ids & set(k.split(","))}
         pins = dict(manifest["patched_sha256_by_settings"])   # keep every pin (scripts/pin_keys.py)
         added = 0

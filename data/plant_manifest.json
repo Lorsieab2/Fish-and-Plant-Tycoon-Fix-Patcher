@@ -10165,8 +10165,8 @@
           {
             "path": "Store Upgrades and Items.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Store Upgrades and Items.dll",
-            "size": 172032,
-            "sha256": "0013684F7B1159DC80B49BD36979E0533359E933D19B10FB480D16729E14C989"
+            "size": 171520,
+            "sha256": "6BD9DFF5B3AF6680D980B814C7798A35CED6E2D0B459CB76BDE52C7DCF69ED3A"
           },
           {
             "path": "Extra Seed Boxes.dll",
@@ -10540,8 +10540,8 @@
           {
             "path": "Translations.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Translations.dll",
-            "size": 156160,
-            "sha256": "A286B71A5DDA057B61CF9E29D0D92642297CC06A9E95A1DFE8547D51799424C0"
+            "size": 158208,
+            "sha256": "8B6E9E86D8CF9212F610BCBF1718BB751F2C967AE8928108F48E107AE9FEF35E"
           },
           {
             "path": "word-lists/burmesedict.txt",
@@ -10958,6 +10958,27 @@
             "destination": "Plant Tycoon Fix Patcher DLLs/FTFP Save Folder.dll",
             "size": 95232,
             "sha256": "30D1AAEB3EBAC1CCBBAEC1F8FAE4A99BE5EB3EB6A8A70E05C799806EFE4B9617"
+          }
+        ]
+      }
+    },
+    {
+      "id": "time_controls",
+      "name": "Time Controls",
+      "summary": "A Time Controls... button in Options opens a small window to pause, resume and pick a speed: Slow, Normal and Fast (5x), plus a new 10x. Saves always hold Normal.",
+      "description": "The Main Menu's Options screen gets a Time Controls... button beside Done. It opens a small window with Pause and Resume and the speeds: the game's own Slow, Normal and Fast (5x), and a new 10x (the fastest the game can run). The Space key still pauses and unpauses in the greenhouse, at any speed. A save made at 10x holds Normal, and 10x goes on after the save; loading a game always starts at the game's own speed, so time away from the game is never played at 10x. Time Warp plays its hours at Normal. Runs as a companion DLL the game loads at start.",
+      "category": "main",
+      "default": true,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/plant_tycoon_time_controls",
+        "loader_tail": "Time Controls.dll",
+        "files": [
+          {
+            "path": "Time Controls.dll",
+            "destination": "Plant Tycoon Fix Patcher DLLs/Time Controls.dll",
+            "size": 121344,
+            "sha256": "376C2C1E60158F4E823B3F01427D36CC624B12EFCF446EF7D976745272654A5D"
           }
         ]
       }

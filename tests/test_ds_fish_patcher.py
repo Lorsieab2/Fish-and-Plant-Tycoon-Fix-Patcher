@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 import ds_fish_loader  # noqa: E402
+import msvc_toolset  # noqa: E402  (tests/, beside this one)
 import fish_patcher  # noqa: E402
 import tycoon_fix_patcher as combined  # noqa: E402
 
@@ -246,27 +247,27 @@ SDK = Path(r"C:\Program Files (x86)\Windows Kits\10")
 SDK_VERSION = "10.0.26100.0"
 
 
-@unittest.skipUnless((MSVC / "bin" / "Hostx64" / "x86" / "cl.exe").is_file(), "the pinned MSVC toolset is not installed")
 class CommittedDllTests(unittest.TestCase):
     """The committed DLL is exactly what its committed source builds to
     (the flags of scripts/build_ftfp_ds_fish.ps1; /Brepro makes it repeatable)."""
 
     def test_rebuild_matches_the_committed_dll(self) -> None:
+        msvc = msvc_toolset.required("ftfp_ds_fish")     # its build script's toolset
         import subprocess
 
         native = ROOT / "native" / "ftfp_ds_fish"
         with tempfile.TemporaryDirectory() as raw:
             out = Path(raw)
             command = [
-                str(MSVC / "bin" / "Hostx64" / "x86" / "cl.exe"), "/nologo", "/LD", "/O2", "/MT", "/W4", "/WX",
+                str(msvc / "bin" / "Hostx64" / "x86" / "cl.exe"), "/nologo", "/LD", "/O2", "/MT", "/W4", "/WX",
                 "/GS-", "/Brepro", f"/Fo{out}\\",
-                "/I", str(MSVC / "include"),
+                "/I", str(msvc / "include"),
                 "/I", str(SDK / "Include" / SDK_VERSION / "um"),
                 "/I", str(SDK / "Include" / SDK_VERSION / "shared"),
                 "/I", str(SDK / "Include" / SDK_VERSION / "ucrt"),
                 str(native / "ftfp_ds_fish.c"),
                 "/link", "/Brepro", f"/DEF:{native / 'ftfp_ds_fish.def'}",
-                f"/LIBPATH:{MSVC / 'lib' / 'x86'}",
+                f"/LIBPATH:{msvc / 'lib' / 'x86'}",
                 f"/LIBPATH:{SDK / 'Lib' / SDK_VERSION / 'um' / 'x86'}",
                 f"/LIBPATH:{SDK / 'Lib' / SDK_VERSION / 'ucrt' / 'x86'}",
                 f"/IMPLIB:{out / 'ftfp_ds_fish.lib'}", f"/OUT:{out / 'rebuilt.dll'}",

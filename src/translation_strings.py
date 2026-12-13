@@ -197,6 +197,9 @@ _F, _P = "fish", "plant"
 _COUNTS_F, _COUNTS_P = "Tank Counts.dll", "Greenhouse Counts.dll"
 _DS, _PRICES = "DS Store Items.dll", "Optimize Prices.dll"
 _UP = "Store Upgrades and Items.dll"
+_TC = "Time Controls.dll"
+_TC_COMMON = ("Time Controls", "Pause", "Resume", "Speed:", "Close", "Normal", "Normal speed", "a speed of its own")
+_TC_STATUS = ("Time runs at %s.", "Time is paused. Resume goes on at %s.")
 
 
 def _m(game, dll, english, limit=None, wide=False, note="", patch=""):
@@ -221,6 +224,8 @@ DLL_PATCH = {
     ("plant", "Store Upgrades and Items.dll"): "plant_upgrades",
     ("plant", "Unused Flowers.dll"): "new_flowers",
     ("plant", "Prune Zoom.dll"): "prune_zoom",
+    ("fish", "Time Controls.dll"): "time_controls",
+    ("plant", "Time Controls.dll"): "time_controls",
     ("plant", "Plant Tycoon.exe"): "",
 }
 
@@ -235,7 +240,7 @@ def _texts_of(setting: str, game: str, dll: str, *texts: str) -> None:
 _texts_of("time_warp", "fish", "DS Store Items.dll", "Time Warp", "Skip ahead in time! Choose how many\nhours (1-72) "
           "pass, as if you had been\naway that long. Your fish age, eat and\nresearch goes on.",
           "Please type a whole number of hours from 1 to 72.", "How many hours should pass? (1-72)", "OK", "Cancel",
-          "Time is stopped. Turn time back on in Options, then warp.",
+          "Time is stopped. Resume it in Time Controls or Options, then warp.",
           "Open a tank first, then come back to the store to warp.")
 _texts_of("add_money", "fish", "DS Store Items.dll", "Add $1,000",
           "A pile of gold coins! Each one you buy\nadds $1,000 to your money.\nBuy as many as you like.")
@@ -246,7 +251,7 @@ _texts_of("extra_supply_slots", "fish", "DS Store Items.dll", "Extra Supply Slot
           "turn the\npage. One purchase opens all seven.")
 _texts_of("time_warp", "plant", "Store Upgrades and Items.dll", "Time Warp\nPrice: $ %i", "Time Warp",
           "Please type a whole number of hours from 1 to 72.", "How many hours should pass? (1-72)", "OK", "Cancel",
-          "Time is stopped. Turn time back on in Options, then warp.",
+          "Time is stopped. Resume it in Time Controls or Options, then warp.",
           "You can't afford to buy this yet! A Time Warp costs $500.")
 _texts_of("add_money", "plant", "Store Upgrades and Items.dll", "Add $1,000\nPrice: $ %i", "Add $1,000",
           "You can't afford to buy this yet! +$1,000 costs $950.", "Buy +$1,000 for $%d?")
@@ -476,7 +481,7 @@ MOD_STRINGS: tuple[ModString, ...] = (
     _m(_F, _DS, "Treated: $", 36, note="'Treated: $475' under a price, in a 48-letter space"),
     *(_m(_F, _DS, t, wide=True) for t in (
         "Time Warp", "Please type a whole number of hours from 1 to 72.", "How many hours should pass? (1-72)",
-        "OK", "Cancel", "Time is stopped. Turn time back on in Options, then warp.",
+        "OK", "Cancel", "Time is stopped. Resume it in Time Controls or Options, then warp.",
         "Open a tank first, then come back to the store to warp.")),
     _m(_F, _DS, "Unpurchase ", 60, True, "followed by the machine's name and the next line"),
     _m(_F, _DS, "? It switches off. There is no refund, and buying it again costs the full price.", 170, True),
@@ -487,6 +492,11 @@ MOD_STRINGS: tuple[ModString, ...] = (
     _m(_F, _PRICES, "Set every discovered species\nto its best price per day?"),
     _m(_F, _PRICES, "Set every discovered species\nto its highest selling price?\nFish at this price sell\n"
                     "much more slowly."),
+    # Time Controls: the button's label in Options (drawn), its dialog (a Windows dialog)
+    _m(_F, _TC, "Time Controls...", note="a button's label in the Options popup"),
+    *(_m(_F, _TC, t, wide=True) for t in _TC_COMMON + ("1/2 speed", "2x speed", "5x speed (new)",
+                                                     "10x speed (new)", "5x speed", "10x speed")),
+    *(_m(_F, _TC, t, 100, True, "the dialog's status line; %1 = a speed's name") for t in _TC_STATUS),
 
     # ---------------------------------------------------------------- Plant Tycoon
     *(_m(_P, _COUNTS_P, t) for t in (
@@ -504,6 +514,11 @@ MOD_STRINGS: tuple[ModString, ...] = (
     *(_m(_P, "Extra Seed Boxes.dll", t) for t in ("Boxes 1-3", "Boxes 4-6", "Boxes 7-9")),
     # Prune Zoom: the names of the zoom's buttons, drawn under the hovered one
     *(_m(_P, "Prune Zoom.dll", t, note="a button's name in the pruning zoom") for t in ("Undo", "Redo", "Close")),
+    # Time Controls: the button's label in Options (drawn), its dialog (a Windows dialog)
+    _m(_P, _TC, "Time Controls...", note="a button's label on the Options screen"),
+    *(_m(_P, _TC, t, wide=True) for t in _TC_COMMON + ("Slow", "Fast (5x)", "10x (new)", "Slow speed",
+                                                     "Fast speed (5x)", "10x speed")),
+    *(_m(_P, _TC, t, 100, True, "the dialog's status line; %1 = a speed's name") for t in _TC_STATUS),
     # Store Upgrades and Items: titles (into 64-letter tooltips), names (the game's chemical
     # names), descriptions (drawn), the tooltips' formats
     *(_m(_P, _UP, t, 40, note="the store's title line") for t in (
@@ -528,7 +543,7 @@ MOD_STRINGS: tuple[ModString, ...] = (
     _m(_P, _UP, "Treated: $%d", 20),
     *(_m(_P, _UP, t, wide=True) for t in (
         "Time Warp", "Please type a whole number of hours from 1 to 72.", "How many hours should pass? (1-72)",
-        "OK", "Cancel", "Time is stopped. Turn time back on in Options, then warp.",
+        "OK", "Cancel", "Time is stopped. Resume it in Time Controls or Options, then warp.",
         "You can't afford to buy this yet! A Time Warp costs $500.",
         "You already have all five extra greenhouses!",
         "You can't afford to buy this yet! An extra greenhouse costs $10,000.",
