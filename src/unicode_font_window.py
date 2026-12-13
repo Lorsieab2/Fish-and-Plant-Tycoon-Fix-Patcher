@@ -130,11 +130,8 @@ class UnicodeFontWindow:
         win = self.window = tk.Toplevel(app)
         win.title(TITLE)
         win.geometry("1000x720")
-        # Resizable with a smallest size; the font list and the preview scroll both ways with both
-        # bars always shown (scroll_both).
-        scroll_both.always_resizable(win)
-        frame = ttk.Frame(win, padding=10)
-        frame.pack(fill="both", expand=True)
+        # Both bars on the whole window too (fill: the page grows with the window until the window is smaller).
+        frame = scroll_both.scroll_window(win, padding=10, fill=True)
 
         left = ttk.Frame(frame)
         left.pack(side="left", fill="y")

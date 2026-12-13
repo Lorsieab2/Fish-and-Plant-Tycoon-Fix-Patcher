@@ -78,12 +78,8 @@ class TextMakerWindow:
         win = self.window = tk.Toplevel(master)
         win.title("Game Text")
         win.geometry("1000x800")
-        win.resizable(True, True)
-        # The rows of controls stay on screen; the text, the preview and the table scroll both ways
-        # with both bars always shown (scroll_both).
-        win.minsize(760, 560)
-        frame = ttk.Frame(win, padding=10)
-        frame.pack(fill="both", expand=True)
+        # Both bars on the whole window too (fill: the page grows with the window until the window is smaller).
+        frame = scroll_both.scroll_window(win, padding=10, fill=True)
 
         # ---- game and font
         row = ttk.Frame(frame)

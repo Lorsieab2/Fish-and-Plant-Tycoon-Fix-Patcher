@@ -31,12 +31,15 @@ def open_window(parent: tk.Misc, game_id: str = "fish") -> tk.Toplevel:
     window = tk.Toplevel(parent)
     window.title("Game Mechanics")
     window.geometry("980x760")
-    window.resizable(True, True)
-    window.minsize(640, 420)                 # the tabs and Close stay on screen; each page scrolls both ways
     _open_window = window
 
-    notebook = ttk.Notebook(window)
-    notebook.pack(fill="both", expand=True, padx=10, pady=(10, 0))
+    # Close stays in view under the page; both bars on the whole window too (fill: the tabs grow
+    # with the window until the window is smaller than them).
+    bottom = ttk.Frame(window, padding=(10, 8))
+    bottom.pack(side="bottom", fill="x")
+    body = scroll_both.scroll_window(window, padding=(10, 10, 10, 0), fill=True, before=bottom)
+    notebook = ttk.Notebook(body)
+    notebook.pack(fill="both", expand=True)
     tabs = {}
     for gid in gm.GAMES:
         frame = ttk.Frame(notebook, padding=8)
@@ -46,8 +49,6 @@ def open_window(parent: tk.Misc, game_id: str = "fish") -> tk.Toplevel:
     if game_id in tabs:
         notebook.select(tabs[game_id])
 
-    bottom = ttk.Frame(window, padding=(10, 8))
-    bottom.pack(fill="x")
     ttk.Button(bottom, text="Close", command=window.destroy).pack(side="right")
     window.bind("<Escape>", lambda _e: window.destroy())
     window.focus_set()

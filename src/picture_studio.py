@@ -269,10 +269,6 @@ class PictureStudio:
         screen_w, screen_h = self.window.winfo_screenwidth(), self.window.winfo_screenheight()
         width, height = min(1180, screen_w - 60), min(800, screen_h - 110)
         self.window.geometry(f"{width}x{height}+{max(0, (screen_w - width) // 2)}+{max(0, (screen_h - height) // 3)}")
-        self.window.resizable(True, True)
-        # The tabs and buttons stay on screen; the tree, the previews and each Make Your Own page
-        # scroll both ways with both bars always shown (scroll_both).
-        self.window.minsize(min(760, width), min(500, height))
         self.window.bind("<Escape>", lambda _e: self.close())
         self.window.protocol("WM_DELETE_WINDOW", self.close)
 
@@ -307,8 +303,8 @@ class PictureStudio:
 
     # ---- layout
     def _build(self) -> None:
-        outer = ttk.Frame(self.window, padding=12)
-        outer.pack(fill="both", expand=True)
+        # Both bars on the whole window too (fill: the page grows with the window until the window is smaller).
+        outer = scroll_both.scroll_window(self.window, padding=12, fill=True)
         top = ttk.Frame(outer)
         top.pack(fill="x")
         ttk.Label(top, text="Game:").pack(side="left")

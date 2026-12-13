@@ -30,14 +30,12 @@ EXEMPT = {
         "a borderless hover tooltip of one label (tooltips are excluded from the rule)",
 }
 
-# file::function: a large resizable window whose page is lists, tables, texts and canvases that each
-# have both bars (scroll_both.bars / scrolled, in the methods that build its tabs), with a smallest
-# size that keeps its rows of controls on screen. Wrapping the whole window in one scrolling area
-# would fight the areas inside it.
-BARS_INSIDE = {
-    "breeding_guide.py::BreedingGuide.__init__": "every table, details pane, picture grid and list",
-    "game_mechanics_window.py::open_window": "each game's page (a Text) in _build_tab",
-    "picture_studio.py::PictureStudio.__init__": "the save tree, both previews and each Make Your Own page",
+# file::function: a window built in __init__ whose controls are laid out by another method of its
+# class, which calls scroll_both.scroll_window(..., fill=True) (a big window: both bars on the whole
+# window, the page growing with it, and both bars again on every list, table, text and canvas).
+BUILT_BY = {
+    "breeding_guide.py::BreedingGuide.__init__": "_build",
+    "picture_studio.py::PictureStudio.__init__": "_build",
 }
 
 
@@ -77,13 +75,15 @@ class StaticRules(unittest.TestCase):
             for name, function in _toplevels(path):
                 key = f"{path.name}::{name}"
                 seen.add(key)
-                if key in BARS_INSIDE:
-                    self.assertIn("scroll_both.bars(", path.read_text(encoding="utf-8"), key)
-                    self.assertIn("resizable(True, True)", ast.unparse(function), key)
+                if key in BUILT_BY:
+                    self.assertIn("self." + BUILT_BY[key] + "()", ast.unparse(function), key)
+                    builder = next(node for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+                                   if isinstance(node, ast.FunctionDef) and node.name == BUILT_BY[key])
+                    self.assertIn("scroll_both.scroll_window(", ast.unparse(builder), key)
                 elif key not in EXEMPT and not _uses_helper(function):
                     missing.append(key)
         self.assertEqual(missing, [], "windows without both scroll bars (use scroll_both, or list in EXEMPT)")
-        self.assertEqual(sorted((set(EXEMPT) | set(BARS_INSIDE)) - seen), [], "a listed window is gone")
+        self.assertEqual(sorted((set(EXEMPT) | set(BUILT_BY)) - seen), [], "a listed window is gone")
 
     def test_no_plain_scrollbar_outside_the_helper(self) -> None:
         for path in self.sources():

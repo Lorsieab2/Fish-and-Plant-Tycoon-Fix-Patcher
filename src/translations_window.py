@@ -801,10 +801,8 @@ class TranslationEditor:
         win = self.window = tk.Toplevel(master)
         win.title(f"Translation editor - {self.path.name}")
         win.geometry("1100x780")
-        win.resizable(True, True)
-        win.minsize(820, 560)                    # the table and the editing pane each scroll both ways
-        frame = ttk.Frame(win, padding=8)
-        frame.pack(fill="both", expand=True)
+        # Both bars on the whole window too (fill: the page grows with the window until the window is smaller).
+        frame = scroll_both.scroll_window(win, padding=8, fill=True)
         if self.file.fatal:
             ttk.Label(frame, text="This file cannot be edited here: " + self.file.fatal, foreground="#c00",
                       wraplength=900).pack(anchor="w")
