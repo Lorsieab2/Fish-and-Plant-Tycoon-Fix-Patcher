@@ -98,6 +98,10 @@ the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; th
   Release waits for HD (the owner); the main PC releases. Standing by.
 - Scroll-bars inventory (owner rule: both scroll bars on every window): laptop2/scroll-bars-inventory 862d892,
   docs/wip/scroll-bars-inventory.md (2 Win32 dialogs, 24 Tk windows, message boxes listed apart). Standing by.
+- Scroll bars, Tk side: laptop2/scroll-bars-tk 027ccbf (VV's scroll_both.py d56c4ab19; every patcher window; 2 test
+  failures pre-exist on feat/time-controls bafedec). Inventory updated to the final scope: 42bc6f7.
+- Save folder copy inventory: laptop2/save-folder-copy-inventory ab8423f.
+- Heavy jobs on this laptop: the VF laptop chat's slot script (3 at once), copied to tools\heavy-job.ps1.
 
 ## Queued (not started)
 - Owner request (2026-12-11, via VV and laptop 1): move everything about the picture to the Upscaling tab only: the
