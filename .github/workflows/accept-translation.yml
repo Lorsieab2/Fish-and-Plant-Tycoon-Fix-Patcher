@@ -48,6 +48,7 @@ jobs:
     if: >-
       github.event.label.name == 'accept-translation'
       && contains(github.event.issue.labels.*.name, 'translation')
+      && github.event.issue.pull_request == null
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -138,7 +139,13 @@ jobs:
           python -I scripts/accept_translation.py --recheck "$GITHUB_EVENT_PATH" "$work/current.json"
           mkdir -p -- "$work/checked/$(dirname -- "$target")"
           cp -- "$target" "$work/checked/$target"
+          # What the owner needs for the pull request: its title, body ("Closes #<N>"), the commit message
+          # and the scan report of the kept bytes.
           cp -- "$work/pr_body.md" "$work/checked/pr_body.md"
+          printf 'Translation from issue #%s\n' "$ISSUE_NUMBER" > "$work/checked/pr_title.txt"
+          printf 'Translations: add the translation shared in issue #%s\n' "$ISSUE_NUMBER" \
+            > "$work/checked/commit_message.txt"
+          cp -- "$RUNNER_TEMP/final/comment.md" "$work/checked/scan.md"
 
       - name: Keep the checked file as a download of this run
         if: steps.prepare.outputs.verdict == 'accepted'
@@ -156,10 +163,10 @@ jobs:
           work="$RUNNER_TEMP/translation"
           target="$(cat "$work/target.txt")"
           {
-            printf 'This translation passed the checks (VirusTotal, then the patcher'"'"'s own validator).\n\n'
+            printf 'Thank you! This translation passed the checks (VirusTotal, then the patcher'"'"'s own validator).\n\n'
             printf 'The checked file, `%s`, and the pull request text are kept for 30 days as the download\n' "$target"
             printf '`translation-issue-%s` of this run: %s\n\n' "$ISSUE_NUMBER" "$RUN_URL"
-            printf 'The owner will open the pull request that adds it.\n'
+            printf 'The owner will open the pull request that adds it; it ships in the next release.\n'
           } > "$work/accepted.md"
           gh issue comment "$ISSUE_NUMBER" --body-file "$work/accepted.md"
 
@@ -178,3 +185,7 @@ jobs:
           fi
           gh issue comment "$ISSUE_NUMBER" --body-file "$work/report.md"
           gh issue edit "$ISSUE_NUMBER" --remove-label accept-translation
+
+      - name: Mark the run as refused
+        if: steps.prepare.outputs.verdict == 'refused'
+        run: exit 1

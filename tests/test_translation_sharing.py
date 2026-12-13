@@ -54,6 +54,9 @@ class Workflow(unittest.TestCase):
             self.assertNotIn("permissions", job)                 # no job widens them
         self.assertEqual(set(__import__("re").findall(r"secrets\.(\w+)", self.text)), {"VT_API_KEY", "GITHUB_TOKEN"})
 
+    def test_never_runs_for_a_pull_request(self) -> None:
+        self.assertIn("github.event.issue.pull_request == null", self.flow["jobs"]["scan"]["if"])
+
     def test_runs_only_on_the_owners_label(self) -> None:
         on = self.flow[True] if True in self.flow else self.flow["on"]          # YAML 1.1 reads "on" as True
         self.assertEqual(on, {"issues": {"types": ["labeled"]}})
@@ -110,6 +113,8 @@ class Workflow(unittest.TestCase):
         keep = next(s for s in steps if s.get("id") == "keep")["run"]
         self.assertIn('cp -- "$target" "$work/checked/$target"', keep)
         self.assertIn('cp -- "$work/pr_body.md" "$work/checked/pr_body.md"', keep)
+        for kept in ('"$work/checked/pr_title.txt"', '"$work/checked/commit_message.txt"', '"$work/checked/scan.md"'):
+            self.assertIn(kept, keep)                       # everything the owner needs for the pull request
         self.assertIn("grep -qE '^translations/(fish|plant)/[a-z0-9-]+\\.tsv$'", keep)
         env = self.flow["jobs"]["accept"]["env"]
         self.assertEqual(env["RUN_URL"],
@@ -121,8 +126,12 @@ class Workflow(unittest.TestCase):
 
     def test_a_refusal_or_a_failure_comments_and_takes_the_label_off(self) -> None:
         steps = self.flow["jobs"]["accept"]["steps"]
-        report = steps[-1]
+        report = next(s for s in steps if "report.md" in s.get("run", ""))
         self.assertEqual(report["if"], "failure() || steps.prepare.outputs.verdict == 'refused'")
+        # A refusal still ends the run red, after the comment (as in the Virtual Villagers patcher).
+        self.assertEqual(steps[-1], {"name": "Mark the run as refused",
+                                     "if": "steps.prepare.outputs.verdict == 'refused'", "run": "exit 1"})
+        self.assertLess(steps.index(report), len(steps) - 1)
         self.assertIn('gh issue comment "$ISSUE_NUMBER" --body-file "$work/report.md"', report["run"])
         self.assertIn('gh issue edit "$ISSUE_NUMBER" --remove-label accept-translation', report["run"])
         self.assertIn('"$RUN_URL"', report["run"])
