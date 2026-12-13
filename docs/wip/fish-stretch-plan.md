@@ -109,7 +109,7 @@ y_picture = min(floor(y_client * 600 / ch), 599)     (y_client < 0 -> 0)
    behaviour, byte for byte in what it draws. Wrap it in the existing `__try` style.
    - Why `Sharp Picture.ini` and not a new `Maximizable Window.ini`: the patcher already writes `Stretch=` there,
      and the Upscaling tab ships Sharp Picture.dll whenever Stretch to Screen is chosen
-     (`upscaling_companion_needed`, gui :266-269). With one key, Maximizable Window, Sharp Picture and Upscaled Art
+     (`upscaling_companion_needed`, gui :267-270). With one key, Maximizable Window, Sharp Picture and Upscaled Art
      can't disagree. Both files are in `Fish Tycoon Fix Patcher DLLs\` (manifest destinations). **proved**
    - DS Exclusive Fish.dll loads this DLL by its path in the same folder (`test_ds_fish_dll_loads_the_window_dll`),
      so `__ImageBase` finds the same folder either way. **likely**
@@ -134,7 +134,7 @@ y_picture = min(floor(y_client * 600 / ch), 599)     (y_client < 0 -> 0)
 
 ### 3c. `native/ftfp_fish_upscaled_art/ftfp_fish_upscaled_art.c` (Upscaled Art.dll): same rectangle
 
-Upscaled Art is hidden in this release (`UPSCALED_ART_HIDDEN = True`, fish_patcher.py:577), so it never runs. It is
+Upscaled Art is hidden in this release (`UPSCALED_ART_HIDDEN = True`, fish_patcher.py:578), so it never runs. It is
 still shipped in the same companion, and it hard-codes bars at two places. Change it in the same pass so the
 mismatch can't turn up when it is un-hidden:
 1. **Header comment, lines 25-27.** Say bars or stretched, the same as 3b.
@@ -156,13 +156,13 @@ is. The recommended plan is to include it.
 
 ### 3e. Patcher side (on top of `feat/upscaling-fit`; Python, not DLLs)
 
-- `src/fish_patcher.py:975-977`: the Fish build passes the literal `"bars"`. Pass
+- `src/fish_patcher.py:976-977`: the Fish build passes the literal `"bars"`. Pass
   `getattr(args, "sharp_picture_fit", None)` as plant_patcher does, and drop the "always keeps its shape" comment.
 - `src/tycoon_fix_patcher_gui.py:176-179`: set `UPSCALING_STRETCH_GAMES = {"fish", "plant"}`, and remove
   `UPSCALING_FISH_STRETCH_NOTE` and its use at 1213-1217.
 - **Maximizable Window off** (owner question, below). Fish's `sharp_picture` setting requires `maximizable_window`
   (manifest `requires_settings`). The GUI adds `sharp_picture` for a stretch without the filter (gui :1478-1483),
-  and then `check_setting_requirements` (fish_patcher.py:288-300) raises "needs Maximizable window" when that
+  and then `check_setting_requirements` (fish_patcher.py:289-305) raises "needs Maximizable window" when that
   setting is off. **proved** The same thing happens already with HD art and the filter off, and Maximizable Window
   off.
   - **Recommended:** Fish's Stretch to Screen is greyed out and counts as Off while Maximizable Window is off,
