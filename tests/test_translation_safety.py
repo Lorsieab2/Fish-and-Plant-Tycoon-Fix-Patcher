@@ -91,23 +91,25 @@ class StaleRunWorkflows(unittest.TestCase):
         self.assertIn("github.event.label.name == 'accept-translation'", group)
         self.assertIn("github.run_id", group)
 
-    def test_accept_commits_exactly_the_scanned_bytes_and_rechecks_before_pushing(self) -> None:
+    def test_accept_keeps_exactly_the_scanned_bytes_and_rechecks_before_keeping(self) -> None:
         flow, text = load("accept-translation.yml")
         steps = flow["jobs"]["accept"]["steps"]
         names = [s.get("id") or s.get("name") for s in steps]
         final = next(s for s in steps if s.get("id") == "final")
         self.assertIn("scripts/virustotal_scan.py --file", final["run"])
         self.assertEqual(final["env"]["VT_API_KEY"], "${{ secrets.VT_API_KEY }}")
-        opening = steps[-1]
-        self.assertLess(names.index("final"), len(steps) - 1)
-        self.assertEqual(opening["env"]["FINAL_SHA256"], "${{ steps.final.outputs.sha256 }}")
-        run = opening["run"]
-        order = [run.index(part) for part in ('git add -- "$target"', 'git show ":$target" | sha256sum',
-                                              '"$staged" != "$FINAL_SHA256"', "git commit",
+        keep = next(s for s in steps if s.get("id") == "keep")
+        upload = next(i for i, s in enumerate(steps) if str(s.get("uses", "")).startswith("actions/upload-artifact"))
+        self.assertLess(names.index("final"), names.index("keep"))
+        self.assertLess(names.index("keep"), upload)             # nothing is uploaded before the checks below
+        self.assertEqual(keep["env"]["FINAL_SHA256"], "${{ steps.final.outputs.sha256 }}")
+        run = keep["run"]
+        order = [run.index(part) for part in ('sha256sum -- "$target"', '"$written" != "$FINAL_SHA256"',
                                               'gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER"',
-                                              "accept_translation.py --recheck", "git push")]
+                                              "accept_translation.py --recheck",
+                                              'cp -- "$target" "$work/checked/$target"')]
         self.assertEqual(order, sorted(order))
-        self.assertIn("set -euo pipefail", run)            # a failed recheck stops before the push
+        self.assertIn("set -euo pipefail", run)            # a failed recheck stops before anything is kept
         self.assertEqual(flow["jobs"]["accept"]["env"]["EXPECTED_SHA256"], "${{ needs.scan.outputs.sha256 }}")
         for step in steps:
             self.assertNotIn("${{", step.get("run", ""))

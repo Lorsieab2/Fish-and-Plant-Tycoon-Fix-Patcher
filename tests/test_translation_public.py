@@ -280,7 +280,8 @@ class Workflows(unittest.TestCase):
     def test_accept_flow_scans_first(self) -> None:
         flow, text = self.load("accept-translation.yml")
         self.assertEqual(flow["jobs"]["accept"]["needs"], "scan")
-        self.assertEqual(flow["jobs"]["scan"]["permissions"], {"contents": "read", "issues": "write"})
+        self.assertEqual(flow["permissions"], {"contents": "read", "issues": "write"})
+        self.assertNotIn("permissions", flow["jobs"]["scan"])
         self.assertEqual(flow["jobs"]["accept"]["env"]["EXPECTED_SHA256"], "${{ needs.scan.outputs.sha256 }}")
         self.assertIn("scripts/virustotal_scan.py --issue", text)
         self.assert_no_shell_interpolation(flow)
