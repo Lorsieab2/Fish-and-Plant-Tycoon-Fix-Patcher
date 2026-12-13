@@ -10541,7 +10541,7 @@
             "path": "Translations.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Translations.dll",
             "size": 158208,
-            "sha256": "8DA71D90A0860BAA1E1CDE23783C6A35C353F5EDF52830E93D799DA3644744C4"
+            "sha256": "8B6E9E86D8CF9212F610BCBF1718BB751F2C967AE8928108F48E107AE9FEF35E"
           },
           {
             "path": "word-lists/burmesedict.txt",
