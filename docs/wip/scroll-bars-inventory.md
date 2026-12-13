@@ -2,6 +2,16 @@
 
 Status: inventory only, 2026-12-12, FP laptop 2. Read only; no code changed.
 
+> **Final scope (2026-12-12, the owner, via VV): "nah, just mainly windows dialogues, long in-game popups get
+> scroll bars."**
+> - Windows (Win32) dialogs (Time Warp's hours dialog, Time Controls) and every patcher Tk window always show both
+>   scroll bars, grayed when nothing overflows, and are resizable with a minimum size.
+> - Game-drawn boxes get a scroll bar only when they are long. **Prune Zoom gets none** (§a2 P1 is withdrawn).
+> - Not covered: plain message boxes, tooltips, the game's stock popups, full-screen pages and developer scripts.
+>
+> The rest of this file is the first, wider inventory, kept for the record. The Tk conversion is on
+> laptop2/scroll-bars-tk; the main PC does the Win32 dialogs.
+
 **The rule** (the owner, via VV): every in-game Windows dialog, every event popup and every patcher or tool window
 shows **both** scroll bars, always visible (disabled when nothing overflows), and its content scrolls both ways.
 Small Yes/No/OK MessageBoxes are excluded. VV is building the approach; this list is what it will be applied to.
@@ -52,7 +62,7 @@ All sizes are in the game's 800x600 pixels, read from the DLL sources on main (9
 
 | # | where | what, and its size | how it's drawn | scrolls now | what both bars would take |
 |---|---|---|---|---|---|
-| P1 | `native/ftfp_prune_zoom/ftfp_prune_zoom.c` (Plant: the pruning zoom, "Zoom in when pruning") | A modal box, **279 x 432** (`BOX_W`, `BOX_H`: three pots wide, three rows tall). It is centred on the clicked pot's cell and kept inside x 240-800, y 0-506 (`AREA_*`), so it sits in the greenhouse. Inside, the pot and plant are drawn again at **200 %** (`ZOOM_PERCENT`). Three 20 x 20 buttons sit in the top-right corner (inset 5, gap 4): Undo, Redo, X. The hover labels under the buttons are tooltips. | Drawn each frame from the greenhouse overlay with the game's own code: the half-transparent grey box (the game's FillRect 0x407B80, alpha 0.5); the pot, soil, tag and plant through the game's drawing at 2x; all clipped to the box (graphics clip +0x60..+0x6C). Every press and release is taken while it is open (modal). | No. A zoomed plant taller or wider than the box is just clipped. | The biggest of these jobs, because there are no Windows controls in it. The bars are drawn with the game's routines (rect fill and art) inside the box's right and bottom edges, about 12 px each, which shrinks the view to about 267 x 420. A scroll offset is added to the 2x drawing's origin and to the click-to-part mapping. The click hook handles the bars: arrows, track and thumb drag. The bars are drawn greyed when the 2x plant fits. The buttons stay fixed in the corner. All of it lives in this one DLL. |
+| P1 (**withdrawn by the final scope: no bars**) | `native/ftfp_prune_zoom/ftfp_prune_zoom.c` (Plant: the pruning zoom, "Zoom in when pruning") | A modal box, **279 x 432** (`BOX_W`, `BOX_H`: three pots wide, three rows tall). It is centred on the clicked pot's cell and kept inside x 240-800, y 0-506 (`AREA_*`), so it sits in the greenhouse. Inside, the pot and plant are drawn again at **200 %** (`ZOOM_PERCENT`). Three 20 x 20 buttons sit in the top-right corner (inset 5, gap 4): Undo, Redo, X. The hover labels under the buttons are tooltips. | Drawn each frame from the greenhouse overlay with the game's own code: the half-transparent grey box (the game's FillRect 0x407B80, alpha 0.5); the pot, soil, tag and plant through the game's drawing at 2x; all clipped to the box (graphics clip +0x60..+0x6C). Every press and release is taken while it is open (modal). | No. A zoomed plant taller or wider than the box is just clipped. | The biggest of these jobs, because there are no Windows controls in it. The bars are drawn with the game's routines (rect fill and art) inside the box's right and bottom edges, about 12 px each, which shrinks the view to about 267 x 420. A scroll offset is added to the 2x drawing's origin and to the click-to-part mapping. The click hook handles the bars: arrows, track and thumb drag. The bars are drawn greyed when the 2x plant fits. The buttons stay fixed in the corner. All of it lives in this one DLL. |
 
 **Excluded as tooltips (VV's ruling), listed so they're known:**
 - DS Store's supply-slot tooltips (`ftfp_ds_store.c` ~1484-1500):
