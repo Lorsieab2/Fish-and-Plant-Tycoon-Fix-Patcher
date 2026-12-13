@@ -71,5 +71,38 @@ class PinKeys(unittest.TestCase):
         self.assertEqual(pin_keys.finish(m, pins), m["patched_sha256_by_settings"])
 
 
+
+class SettingsOrderTests(unittest.TestCase):
+    """Re-pinning never moves a setting: the manifest's order is the order of the patcher's checkboxes
+    (pin_ds_store.py used to drop and append its entry, which put DS Store Items after Time Controls)."""
+
+    def test_put_setting_replaces_in_place(self) -> None:
+        m = {"settings": [{"id": "a"}, {"id": "b", "v": 0}, {"id": "c"}]}
+        pin_keys.put_setting(m, {"id": "b", "v": 1})
+        self.assertEqual(m["settings"], [{"id": "a"}, {"id": "b", "v": 1}, {"id": "c"}])
+
+    def test_a_new_setting_goes_at_the_end_or_where_the_one_it_replaces_was(self) -> None:
+        m = {"settings": [{"id": "a"}, {"id": "seed_boxes"}, {"id": "c"}]}
+        pin_keys.put_setting(m, {"id": "plant_upgrades"}, replaces=("seed_boxes",))
+        self.assertEqual([s["id"] for s in m["settings"]], ["a", "plant_upgrades", "c"])
+        pin_keys.put_setting(m, {"id": "new"})
+        self.assertEqual([s["id"] for s in m["settings"]], ["a", "plant_upgrades", "c", "new"])
+
+    def test_no_pin_script_drops_and_appends_a_setting(self) -> None:
+        import re
+        # [s for s in settings if s["id"] != X] + [entry], or a kept / settings list that drops and appends
+        drop_and_append = re.compile(r"""(?:!=|not in)[^\]]*\]\s*\+\s*\[|kept\.append\(|settings\.append\(setting\)""")
+        found = [f"{path.name}:{n}" for path in sorted((ROOT / "scripts").glob("pin_*.py"))
+                 for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+                 if drop_and_append.search(line)]
+        self.assertEqual(found, [])
+
+    def test_the_settings_moved_by_drop_and_append_are_back_in_place(self) -> None:
+        for game, before, setting in (("fish", "ds_fish", "ds_store"), ("plant", "new_flowers", "plant_upgrades")):
+            manifest = json.loads((ROOT / "data" / f"{game}_manifest.json").read_text(encoding="utf-8"))
+            ids = [s["id"] for s in manifest["settings"]]
+            self.assertEqual(ids[ids.index(before) + 1], setting, game)
+
+
 if __name__ == "__main__":
     unittest.main()

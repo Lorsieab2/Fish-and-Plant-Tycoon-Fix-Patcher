@@ -118,7 +118,7 @@ def main() -> int:
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     setting = dict(SETTING)
     setting["companion"] = {"source": SOURCE, "files": companion_files()}
-    manifest["settings"] = [s for s in manifest["settings"] if s["id"] != SETTING_ID] + [setting]
+    pin_keys.put_setting(manifest, setting)
 
     pins = dict(manifest["patched_sha256_by_settings"])   # keep every pin (scripts/pin_keys.py)
     added = 0

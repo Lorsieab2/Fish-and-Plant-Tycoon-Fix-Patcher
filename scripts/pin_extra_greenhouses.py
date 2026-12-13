@@ -131,12 +131,10 @@ def main() -> int:
         raise SystemExit(__doc__)
     vanilla = (Path(sys.argv[1]) / "Plant Tycoon.exe").read_bytes()
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    settings = [s for s in manifest["settings"] if s["id"] not in IDS]
     for spec in SETTINGS:
         setting = {k: v for k, v in spec.items() if k != "ini"}
         setting["companion"] = {"source": SOURCE, "startup_loader": True, "files": companion_files(spec["ini"])}
-        settings.append(setting)
-    manifest["settings"] = settings
+        pin_keys.put_setting(manifest, setting)
 
     pins = dict(manifest["patched_sha256_by_settings"])   # keep every pin (scripts/pin_keys.py)
     added = 0

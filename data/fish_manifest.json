@@ -69998,6 +69998,222 @@
       }
     },
     {
+      "id": "ds_store",
+      "name": "DS Store Items",
+      "summary": "Adds an Upgrades page to the Supplies store with the DS version's store items: the Magic Pufferfish, Blue-Spotted Stingray and Moray Eel (with its rock), tank animals that help your fish without taking a fish's place, Exotic Fish Eggs that hatch only DS fish, the Radioactive Growth Hormone, which gives every fish in the tank full health and no sickness, makes young ones adults and pregnant ones give birth, the Revival Potion, which revives dead fish, ClonaFish, which clones every fish in the tank, Muta-Fin and Muta-Body, which mutate only the fins or only the bodies of fish, and the Auto-Feeder and Auto-Healer, which keep every fish in every tank fed and healthy. Needs DS Exclusive Fish.",
+      "description": "Adds an Upgrades button to the Supplies store with the Nintendo DS version's store items. The Magic Pufferfish, Blue-Spotted Stingray and Moray Eel are tank companions like the Golden Seahorse: they swim in your tank, can be dragged between tanks, never age, breed or get sold, and magically enhance the life and environment of your fish (the exact effects are in the Tools tab's Game Mechanics). The Moray Eel comes with its rock, a decoration you can move: drop the eel on its rock to send it home, and drag it out by its head. Trashing the eel trashes its rock, and the other way round. The animals never take a fish's place: each tank has 5 animal places of its own, the Golden Seahorse's included, kept beside the save in \"Tank Animals <slot>.dat\" (a save from an earlier build has its animals moved there the first time it loads); with 3 extra tanks, the animals in Tanks 4-6 move with their tank and are kept with it in \"Extra Tanks <slot>.dat\". Exotic Fish Eggs ($2300) hatch only the DS-exclusive bodies and fins. The Radioactive Growth Hormone ($10,000, 3 doses) is a green Growth Hormone used the same way, on every live fish in the tank you use it on, any age: each pregnant one gives birth at once, as at the end of a pregnancy (the babies stay babies, as born), then each fish that was there before the births becomes an adult at once if younger, gets full health and is cured of any sickness. Treated fish sell for the highest possible price: when a fish the hormone healed is sold, from the Sale Tank or Tanks 4-6, you are paid its species' highest selling price (2B - 1, B its base price after both Advertising levels; the Breeding Guide's Highest selling with Max effects) instead of your asking price, while which fish sells and when still follow your asking price. The treated price is shown beside the price you set, for a treated fish only: \"Treated: $<price>\" in the Fish Store (the sold fish's panel) and on the Species Chart (where you set the price), nowhere else. The mark stays with the fish through moves, saves and ClonaFish clones, and ends when it is sold, dies or is thrown away. The Revival Potion ($10,000, 3 doses) revives every dead fish in the tank you use it on, at full health. ClonaFish ($2,500, 3 doses) adds an exact copy of every live fish in the tank you use it on, doubling it, until the tank is full. Muta-Fin ($2,500, 3 doses) and Muta-Body ($2,500, 3 doses) are the stock Unknown Chemical for one part only: each dose reaches the same fish as the Unknown Chemical (every live fish in the tank you use it on, any age, not the Golden Seahorse or the store animals; never the isolation tank or another tank), changes each one on the same 26% chance, and steps its fin (Muta-Fin) or its body (Muta-Body) one gene up or down by the game's own step, leaving the other part as it was; with DS Exclusive Fish that step reaches the DS genes as the Unknown Chemical's does. A new species is discovered as usual, once the fish is an adult. The Auto-Feeder ($10,000) and the Auto-Healer ($10,000) are bought once and work on every live fish in every tank (Tanks 1-2, the Sale Tank, the isolation tank and Tanks 4-6, on screen or not, through time away and the Time Warp too): the Auto-Feeder keeps each fish's food full at 100, so it never starves, and while it is owned feeding by hand never costs health; the Auto-Healer cures fungus and ick (each cure counts under Fish Cured) and keeps health at 100. Neither touches a dead fish. Unpurchase: click an owned one again and answer Yes; it switches off at once, with no refund (buying it again costs the full price). Ownership is kept beside the save in \"Auto Upgrades <slot>.dat\"; a new game starts without them. The Golden Seahorse keeps its PC effects and gains its DS one. Every supply slot (the stock four, and the extra ones with Extra supply slots) shows a tooltip while the mouse is over it, in the game's own hint box: the item's name and what is left of it, as the game will spend it (doses, the Unknown Chemical's uses, egg batches; the fish food: its name only). Needs DS Exclusive Fish.",
+      "warning": "Turning this off hides the store animals and the Golden Seahorse: they wait in \"Tank Animals <slot>.dat\" beside the save and come back when it is on again. The eel's rock stays in the tank as a sprite the game cannot draw; trash the eel (its rock goes with it) before switching it off if you mind.",
+      "category": "main",
+      "default": true,
+      "separate_output": true,
+      "requires_settings": [
+        "ds_fish"
+      ],
+      "companion": {
+        "source": "assets/fish_tycoon_ds_store",
+        "files": [
+          {
+            "path": "DS Store Items.dll",
+            "destination": "Fish Tycoon Fix Patcher DLLs/DS Store Items.dll",
+            "size": 160768,
+            "sha256": "7E1694B1DEF698C4235EE781017EE847C415557D78418E0DD3F975955E8EE1C5"
+          },
+          {
+            "path": "Images/DS_EEL_Grid.png",
+            "destination": "Images/DS_EEL_Grid.png",
+            "size": 214865,
+            "sha256": "EBB8F37FFDBB1781EA52F003D989B3CC305C3810281D092A61B394CA2080D759"
+          },
+          {
+            "path": "Images/DS_EEL_HOME_BACK_Grid.png",
+            "destination": "Images/DS_EEL_HOME_BACK_Grid.png",
+            "size": 73512,
+            "sha256": "AC5BE8C56052C687134306D34F8C1450C9DCD290FAA1A5B07BC0E702DDDC1F5F"
+          },
+          {
+            "path": "Images/DS_EEL_HOME_FRONT_Grid.png",
+            "destination": "Images/DS_EEL_HOME_FRONT_Grid.png",
+            "size": 106703,
+            "sha256": "323FFB37AA9FB199AE41F22D9AE5E67E32FBAF86174281A756B91E18EBB06A1B"
+          },
+          {
+            "path": "Images/DS_EEL_ROCK.png",
+            "destination": "Images/DS_EEL_ROCK.png",
+            "size": 28572,
+            "sha256": "E2AFF1C094CA746F61BEC1A7FEE1FDDA15522739EC694226A79E86C5A8DF1FC2"
+          },
+          {
+            "path": "Images/DS_PUFFER_Grid.png",
+            "destination": "Images/DS_PUFFER_Grid.png",
+            "size": 50498,
+            "sha256": "2ABC291E8A7FAD23B270784237D8E528A83399ED29ACE2A041BB17B4C5AD9080"
+          },
+          {
+            "path": "Images/DS_PUFFER_PUFF_Grid.png",
+            "destination": "Images/DS_PUFFER_PUFF_Grid.png",
+            "size": 67119,
+            "sha256": "179F14B380986D8CC38BEB807AD4668951FF7C202AC3E5207E5004B0F6E41018"
+          },
+          {
+            "path": "Images/DS_STINGRAY_Grid.png",
+            "destination": "Images/DS_STINGRAY_Grid.png",
+            "size": 126667,
+            "sha256": "275625BC4700D942C9D55C3508288CCFF7160CA48F9B98969647CF9FAE9C8E0C"
+          },
+          {
+            "path": "Images/ITEM_ADD_MONEY.png",
+            "destination": "Images/ITEM_ADD_MONEY.png",
+            "size": 9313,
+            "sha256": "EF46FDA4D0AAFD9CCED3805CF2E5FA18D5A9FF6BC12002287A4E42B3167BA9CF"
+          },
+          {
+            "path": "Images/ITEM_AUTO_FEEDER.png",
+            "destination": "Images/ITEM_AUTO_FEEDER.png",
+            "size": 8099,
+            "sha256": "B995487155A0C5A360709E772C2B9736BA992786E4F4A754B0E56FF74E7F9E24"
+          },
+          {
+            "path": "Images/ITEM_AUTO_HEALER.png",
+            "destination": "Images/ITEM_AUTO_HEALER.png",
+            "size": 8211,
+            "sha256": "5176539829637FD59DFB7BE0E03EE6A48D133CC9E4D0DA0ED7F621AAB469A539"
+          },
+          {
+            "path": "Images/ITEM_CLONAFISH.png",
+            "destination": "Images/ITEM_CLONAFISH.png",
+            "size": 2621,
+            "sha256": "3A1924804A63100BE4874C6D082D4B37D6C9B92F2AE1A93A10B042236D4E6742"
+          },
+          {
+            "path": "Images/ITEM_DS_EEL.png",
+            "destination": "Images/ITEM_DS_EEL.png",
+            "size": 7841,
+            "sha256": "9993D12F6D7030D9E70CC3E51D5B8A2126A8CAF574253DC26E88F42803612237"
+          },
+          {
+            "path": "Images/ITEM_DS_PUFFER.png",
+            "destination": "Images/ITEM_DS_PUFFER.png",
+            "size": 6194,
+            "sha256": "66D1A1B0CC1D91A8750B043C7FB53C6090390225F7C0A1881CC09A1AD9641865"
+          },
+          {
+            "path": "Images/ITEM_DS_STINGRAY.png",
+            "destination": "Images/ITEM_DS_STINGRAY.png",
+            "size": 4838,
+            "sha256": "C60F9B4460FC94B2C7C60992010A635529E5691FF6626D97E76047E156CE3FD3"
+          },
+          {
+            "path": "Images/ITEM_FISHEGGS_EXOTIC.png",
+            "destination": "Images/ITEM_FISHEGGS_EXOTIC.png",
+            "size": 3340,
+            "sha256": "19190AAECDCAF6A6AE0FE6FB9202869839D8E6E3293FFA87455F4C06E7888150"
+          },
+          {
+            "path": "Images/ITEM_MUTA_BODY.png",
+            "destination": "Images/ITEM_MUTA_BODY.png",
+            "size": 2696,
+            "sha256": "7C828AFEE94CA3018B76116A742709E8004284DB5718CEB4E3CC99CE727F48C5"
+          },
+          {
+            "path": "Images/ITEM_MUTA_FIN.png",
+            "destination": "Images/ITEM_MUTA_FIN.png",
+            "size": 2660,
+            "sha256": "81B3B4BC56F0098815564D9558CA4FC2C6552CF3E8B9C596A37EC11D42F19F6B"
+          },
+          {
+            "path": "Images/ITEM_RADIOACTIVE_GROWTHHORMONE.png",
+            "destination": "Images/ITEM_RADIOACTIVE_GROWTHHORMONE.png",
+            "size": 3218,
+            "sha256": "8B4A04E1511DC54A75DCA896C3581FE3505649594852386D0DCE20DBEB8DE46F"
+          },
+          {
+            "path": "Images/ITEM_REVIVAL_POTION.png",
+            "destination": "Images/ITEM_REVIVAL_POTION.png",
+            "size": 3581,
+            "sha256": "1E2B53D5CCBCD535FD15A2AFE3E17F77EA64420024F73AE2217C56A61241BCD3"
+          },
+          {
+            "path": "Images/ITEM_TIME_WARP.png",
+            "destination": "Images/ITEM_TIME_WARP.png",
+            "size": 6853,
+            "sha256": "09F8064750F38B24E374B8FF774F541400869E3C00525515E7454A3E91DF57B6"
+          },
+          {
+            "path": "Images/SuppliesUpgradesButton.png",
+            "destination": "Images/SuppliesUpgradesButton.png",
+            "size": 12806,
+            "sha256": "C952DF8292000D947EC28265FBB010941532B9D324B1AF6CC114EBA89480E8DA"
+          },
+          {
+            "path": "Images/TOOL_CLONAFISH.png",
+            "destination": "Images/TOOL_CLONAFISH.png",
+            "size": 1476,
+            "sha256": "154B7B71FCBF01723D0D708F9CB02AC1488EB4A9E3DFC65CE4B85EF695EDA8B0"
+          },
+          {
+            "path": "Images/TOOL_dropper_CLONAFISH.png",
+            "destination": "Images/TOOL_dropper_CLONAFISH.png",
+            "size": 284,
+            "sha256": "237B9AD3798F99A9AE26FA4F7D71A617DFCBED3C8D163A1A55BCD57F93EF7511"
+          },
+          {
+            "path": "Images/TOOL_dropper_MUTA_BODY.png",
+            "destination": "Images/TOOL_dropper_MUTA_BODY.png",
+            "size": 313,
+            "sha256": "0495E89591B371D938E3E4E65370311FA6889845D3AF6AEF90B229614AE89142"
+          },
+          {
+            "path": "Images/TOOL_dropper_MUTA_FIN.png",
+            "destination": "Images/TOOL_dropper_MUTA_FIN.png",
+            "size": 296,
+            "sha256": "C0E9F05131D2FC05222184A6210D1797F13284578C9522ECB245711C712A3AD4"
+          },
+          {
+            "path": "Images/TOOL_dropper_RADIOACTIVE.png",
+            "destination": "Images/TOOL_dropper_RADIOACTIVE.png",
+            "size": 298,
+            "sha256": "AD0748A72A74C2514ED0275DEE8F2CB3B5A045D4B68DDBC108FC1A635E50CC99"
+          },
+          {
+            "path": "Images/TOOL_dropper_REVIVAL.png",
+            "destination": "Images/TOOL_dropper_REVIVAL.png",
+            "size": 298,
+            "sha256": "A383235E61913A9E57BC1B2F2A53981CD6AE635FBC0FE68A68CE3BD7205D06AD"
+          },
+          {
+            "path": "Images/TOOL_FISHEGGS_EXOTIC.png",
+            "destination": "Images/TOOL_FISHEGGS_EXOTIC.png",
+            "size": 1573,
+            "sha256": "45416410EA80F2E55692C04C8DBA3883D5F0B0A700F9B0E1CB604A8A3FC42019"
+          },
+          {
+            "path": "Images/TOOL_MUTA_BODY.png",
+            "destination": "Images/TOOL_MUTA_BODY.png",
+            "size": 1582,
+            "sha256": "5421A814C48B5C2B084F28AD58E33CEA681416CBCBFDB0465F7D63B39C950E0C"
+          },
+          {
+            "path": "Images/TOOL_MUTA_FIN.png",
+            "destination": "Images/TOOL_MUTA_FIN.png",
+            "size": 1542,
+            "sha256": "062528A5E34AC9DE5F88B0ACFBD15A288657B73C250F13E382C7B0B3F0C7EC77"
+          },
+          {
+            "path": "Images/TOOL_RADIOACTIVE_GROWTHHORMONE.png",
+            "destination": "Images/TOOL_RADIOACTIVE_GROWTHHORMONE.png",
+            "size": 1438,
+            "sha256": "38A39B2989C3B0B929EE72EC0C85B2DA61BC6220257AA8D9AC99A9DED1844908"
+          },
+          {
+            "path": "Images/TOOL_REVIVAL_POTION.png",
+            "destination": "Images/TOOL_REVIVAL_POTION.png",
+            "size": 1440,
+            "sha256": "47D12EC7CEC4E3A1BEC9C67FCCC0424B088EEFD5CCCC4CAF6255DB72A6622A36"
+          }
+        ]
+      }
+    },
+    {
       "id": "time_warp",
       "name": "Time Warp",
       "summary": "Adds a Time Warp item to the store's Upgrades screen: $500 to skip 1-72 hours, as if you had been away.",
@@ -70900,222 +71116,6 @@
             "destination": "Fish Tycoon Fix Patcher DLLs/Time Controls.dll",
             "size": 123904,
             "sha256": "F3DA2324001E2222D880D1E807D002B6B7129A1366940C21CB3DECF12BA95BA0"
-          }
-        ]
-      }
-    },
-    {
-      "id": "ds_store",
-      "name": "DS Store Items",
-      "summary": "Adds an Upgrades page to the Supplies store with the DS version's store items: the Magic Pufferfish, Blue-Spotted Stingray and Moray Eel (with its rock), tank animals that help your fish without taking a fish's place, Exotic Fish Eggs that hatch only DS fish, the Radioactive Growth Hormone, which gives every fish in the tank full health and no sickness, makes young ones adults and pregnant ones give birth, the Revival Potion, which revives dead fish, ClonaFish, which clones every fish in the tank, Muta-Fin and Muta-Body, which mutate only the fins or only the bodies of fish, and the Auto-Feeder and Auto-Healer, which keep every fish in every tank fed and healthy. Needs DS Exclusive Fish.",
-      "description": "Adds an Upgrades button to the Supplies store with the Nintendo DS version's store items. The Magic Pufferfish, Blue-Spotted Stingray and Moray Eel are tank companions like the Golden Seahorse: they swim in your tank, can be dragged between tanks, never age, breed or get sold, and magically enhance the life and environment of your fish (the exact effects are in the Tools tab's Game Mechanics). The Moray Eel comes with its rock, a decoration you can move: drop the eel on its rock to send it home, and drag it out by its head. Trashing the eel trashes its rock, and the other way round. The animals never take a fish's place: each tank has 5 animal places of its own, the Golden Seahorse's included, kept beside the save in \"Tank Animals <slot>.dat\" (a save from an earlier build has its animals moved there the first time it loads); with 3 extra tanks, the animals in Tanks 4-6 move with their tank and are kept with it in \"Extra Tanks <slot>.dat\". Exotic Fish Eggs ($2300) hatch only the DS-exclusive bodies and fins. The Radioactive Growth Hormone ($10,000, 3 doses) is a green Growth Hormone used the same way, on every live fish in the tank you use it on, any age: each pregnant one gives birth at once, as at the end of a pregnancy (the babies stay babies, as born), then each fish that was there before the births becomes an adult at once if younger, gets full health and is cured of any sickness. Treated fish sell for the highest possible price: when a fish the hormone healed is sold, from the Sale Tank or Tanks 4-6, you are paid its species' highest selling price (2B - 1, B its base price after both Advertising levels; the Breeding Guide's Highest selling with Max effects) instead of your asking price, while which fish sells and when still follow your asking price. The treated price is shown beside the price you set, for a treated fish only: \"Treated: $<price>\" in the Fish Store (the sold fish's panel) and on the Species Chart (where you set the price), nowhere else. The mark stays with the fish through moves, saves and ClonaFish clones, and ends when it is sold, dies or is thrown away. The Revival Potion ($10,000, 3 doses) revives every dead fish in the tank you use it on, at full health. ClonaFish ($2,500, 3 doses) adds an exact copy of every live fish in the tank you use it on, doubling it, until the tank is full. Muta-Fin ($2,500, 3 doses) and Muta-Body ($2,500, 3 doses) are the stock Unknown Chemical for one part only: each dose reaches the same fish as the Unknown Chemical (every live fish in the tank you use it on, any age, not the Golden Seahorse or the store animals; never the isolation tank or another tank), changes each one on the same 26% chance, and steps its fin (Muta-Fin) or its body (Muta-Body) one gene up or down by the game's own step, leaving the other part as it was; with DS Exclusive Fish that step reaches the DS genes as the Unknown Chemical's does. A new species is discovered as usual, once the fish is an adult. The Auto-Feeder ($10,000) and the Auto-Healer ($10,000) are bought once and work on every live fish in every tank (Tanks 1-2, the Sale Tank, the isolation tank and Tanks 4-6, on screen or not, through time away and the Time Warp too): the Auto-Feeder keeps each fish's food full at 100, so it never starves, and while it is owned feeding by hand never costs health; the Auto-Healer cures fungus and ick (each cure counts under Fish Cured) and keeps health at 100. Neither touches a dead fish. Unpurchase: click an owned one again and answer Yes; it switches off at once, with no refund (buying it again costs the full price). Ownership is kept beside the save in \"Auto Upgrades <slot>.dat\"; a new game starts without them. The Golden Seahorse keeps its PC effects and gains its DS one. Every supply slot (the stock four, and the extra ones with Extra supply slots) shows a tooltip while the mouse is over it, in the game's own hint box: the item's name and what is left of it, as the game will spend it (doses, the Unknown Chemical's uses, egg batches; the fish food: its name only). Needs DS Exclusive Fish.",
-      "warning": "Turning this off hides the store animals and the Golden Seahorse: they wait in \"Tank Animals <slot>.dat\" beside the save and come back when it is on again. The eel's rock stays in the tank as a sprite the game cannot draw; trash the eel (its rock goes with it) before switching it off if you mind.",
-      "category": "main",
-      "default": true,
-      "separate_output": true,
-      "requires_settings": [
-        "ds_fish"
-      ],
-      "companion": {
-        "source": "assets/fish_tycoon_ds_store",
-        "files": [
-          {
-            "path": "DS Store Items.dll",
-            "destination": "Fish Tycoon Fix Patcher DLLs/DS Store Items.dll",
-            "size": 160768,
-            "sha256": "7E1694B1DEF698C4235EE781017EE847C415557D78418E0DD3F975955E8EE1C5"
-          },
-          {
-            "path": "Images/DS_EEL_Grid.png",
-            "destination": "Images/DS_EEL_Grid.png",
-            "size": 214865,
-            "sha256": "EBB8F37FFDBB1781EA52F003D989B3CC305C3810281D092A61B394CA2080D759"
-          },
-          {
-            "path": "Images/DS_EEL_HOME_BACK_Grid.png",
-            "destination": "Images/DS_EEL_HOME_BACK_Grid.png",
-            "size": 73512,
-            "sha256": "AC5BE8C56052C687134306D34F8C1450C9DCD290FAA1A5B07BC0E702DDDC1F5F"
-          },
-          {
-            "path": "Images/DS_EEL_HOME_FRONT_Grid.png",
-            "destination": "Images/DS_EEL_HOME_FRONT_Grid.png",
-            "size": 106703,
-            "sha256": "323FFB37AA9FB199AE41F22D9AE5E67E32FBAF86174281A756B91E18EBB06A1B"
-          },
-          {
-            "path": "Images/DS_EEL_ROCK.png",
-            "destination": "Images/DS_EEL_ROCK.png",
-            "size": 28572,
-            "sha256": "E2AFF1C094CA746F61BEC1A7FEE1FDDA15522739EC694226A79E86C5A8DF1FC2"
-          },
-          {
-            "path": "Images/DS_PUFFER_Grid.png",
-            "destination": "Images/DS_PUFFER_Grid.png",
-            "size": 50498,
-            "sha256": "2ABC291E8A7FAD23B270784237D8E528A83399ED29ACE2A041BB17B4C5AD9080"
-          },
-          {
-            "path": "Images/DS_PUFFER_PUFF_Grid.png",
-            "destination": "Images/DS_PUFFER_PUFF_Grid.png",
-            "size": 67119,
-            "sha256": "179F14B380986D8CC38BEB807AD4668951FF7C202AC3E5207E5004B0F6E41018"
-          },
-          {
-            "path": "Images/DS_STINGRAY_Grid.png",
-            "destination": "Images/DS_STINGRAY_Grid.png",
-            "size": 126667,
-            "sha256": "275625BC4700D942C9D55C3508288CCFF7160CA48F9B98969647CF9FAE9C8E0C"
-          },
-          {
-            "path": "Images/ITEM_ADD_MONEY.png",
-            "destination": "Images/ITEM_ADD_MONEY.png",
-            "size": 9313,
-            "sha256": "EF46FDA4D0AAFD9CCED3805CF2E5FA18D5A9FF6BC12002287A4E42B3167BA9CF"
-          },
-          {
-            "path": "Images/ITEM_AUTO_FEEDER.png",
-            "destination": "Images/ITEM_AUTO_FEEDER.png",
-            "size": 8099,
-            "sha256": "B995487155A0C5A360709E772C2B9736BA992786E4F4A754B0E56FF74E7F9E24"
-          },
-          {
-            "path": "Images/ITEM_AUTO_HEALER.png",
-            "destination": "Images/ITEM_AUTO_HEALER.png",
-            "size": 8211,
-            "sha256": "5176539829637FD59DFB7BE0E03EE6A48D133CC9E4D0DA0ED7F621AAB469A539"
-          },
-          {
-            "path": "Images/ITEM_CLONAFISH.png",
-            "destination": "Images/ITEM_CLONAFISH.png",
-            "size": 2621,
-            "sha256": "3A1924804A63100BE4874C6D082D4B37D6C9B92F2AE1A93A10B042236D4E6742"
-          },
-          {
-            "path": "Images/ITEM_DS_EEL.png",
-            "destination": "Images/ITEM_DS_EEL.png",
-            "size": 7841,
-            "sha256": "9993D12F6D7030D9E70CC3E51D5B8A2126A8CAF574253DC26E88F42803612237"
-          },
-          {
-            "path": "Images/ITEM_DS_PUFFER.png",
-            "destination": "Images/ITEM_DS_PUFFER.png",
-            "size": 6194,
-            "sha256": "66D1A1B0CC1D91A8750B043C7FB53C6090390225F7C0A1881CC09A1AD9641865"
-          },
-          {
-            "path": "Images/ITEM_DS_STINGRAY.png",
-            "destination": "Images/ITEM_DS_STINGRAY.png",
-            "size": 4838,
-            "sha256": "C60F9B4460FC94B2C7C60992010A635529E5691FF6626D97E76047E156CE3FD3"
-          },
-          {
-            "path": "Images/ITEM_FISHEGGS_EXOTIC.png",
-            "destination": "Images/ITEM_FISHEGGS_EXOTIC.png",
-            "size": 3340,
-            "sha256": "19190AAECDCAF6A6AE0FE6FB9202869839D8E6E3293FFA87455F4C06E7888150"
-          },
-          {
-            "path": "Images/ITEM_MUTA_BODY.png",
-            "destination": "Images/ITEM_MUTA_BODY.png",
-            "size": 2696,
-            "sha256": "7C828AFEE94CA3018B76116A742709E8004284DB5718CEB4E3CC99CE727F48C5"
-          },
-          {
-            "path": "Images/ITEM_MUTA_FIN.png",
-            "destination": "Images/ITEM_MUTA_FIN.png",
-            "size": 2660,
-            "sha256": "81B3B4BC56F0098815564D9558CA4FC2C6552CF3E8B9C596A37EC11D42F19F6B"
-          },
-          {
-            "path": "Images/ITEM_RADIOACTIVE_GROWTHHORMONE.png",
-            "destination": "Images/ITEM_RADIOACTIVE_GROWTHHORMONE.png",
-            "size": 3218,
-            "sha256": "8B4A04E1511DC54A75DCA896C3581FE3505649594852386D0DCE20DBEB8DE46F"
-          },
-          {
-            "path": "Images/ITEM_REVIVAL_POTION.png",
-            "destination": "Images/ITEM_REVIVAL_POTION.png",
-            "size": 3581,
-            "sha256": "1E2B53D5CCBCD535FD15A2AFE3E17F77EA64420024F73AE2217C56A61241BCD3"
-          },
-          {
-            "path": "Images/ITEM_TIME_WARP.png",
-            "destination": "Images/ITEM_TIME_WARP.png",
-            "size": 6853,
-            "sha256": "09F8064750F38B24E374B8FF774F541400869E3C00525515E7454A3E91DF57B6"
-          },
-          {
-            "path": "Images/SuppliesUpgradesButton.png",
-            "destination": "Images/SuppliesUpgradesButton.png",
-            "size": 12806,
-            "sha256": "C952DF8292000D947EC28265FBB010941532B9D324B1AF6CC114EBA89480E8DA"
-          },
-          {
-            "path": "Images/TOOL_CLONAFISH.png",
-            "destination": "Images/TOOL_CLONAFISH.png",
-            "size": 1476,
-            "sha256": "154B7B71FCBF01723D0D708F9CB02AC1488EB4A9E3DFC65CE4B85EF695EDA8B0"
-          },
-          {
-            "path": "Images/TOOL_dropper_CLONAFISH.png",
-            "destination": "Images/TOOL_dropper_CLONAFISH.png",
-            "size": 284,
-            "sha256": "237B9AD3798F99A9AE26FA4F7D71A617DFCBED3C8D163A1A55BCD57F93EF7511"
-          },
-          {
-            "path": "Images/TOOL_dropper_MUTA_BODY.png",
-            "destination": "Images/TOOL_dropper_MUTA_BODY.png",
-            "size": 313,
-            "sha256": "0495E89591B371D938E3E4E65370311FA6889845D3AF6AEF90B229614AE89142"
-          },
-          {
-            "path": "Images/TOOL_dropper_MUTA_FIN.png",
-            "destination": "Images/TOOL_dropper_MUTA_FIN.png",
-            "size": 296,
-            "sha256": "C0E9F05131D2FC05222184A6210D1797F13284578C9522ECB245711C712A3AD4"
-          },
-          {
-            "path": "Images/TOOL_dropper_RADIOACTIVE.png",
-            "destination": "Images/TOOL_dropper_RADIOACTIVE.png",
-            "size": 298,
-            "sha256": "AD0748A72A74C2514ED0275DEE8F2CB3B5A045D4B68DDBC108FC1A635E50CC99"
-          },
-          {
-            "path": "Images/TOOL_dropper_REVIVAL.png",
-            "destination": "Images/TOOL_dropper_REVIVAL.png",
-            "size": 298,
-            "sha256": "A383235E61913A9E57BC1B2F2A53981CD6AE635FBC0FE68A68CE3BD7205D06AD"
-          },
-          {
-            "path": "Images/TOOL_FISHEGGS_EXOTIC.png",
-            "destination": "Images/TOOL_FISHEGGS_EXOTIC.png",
-            "size": 1573,
-            "sha256": "45416410EA80F2E55692C04C8DBA3883D5F0B0A700F9B0E1CB604A8A3FC42019"
-          },
-          {
-            "path": "Images/TOOL_MUTA_BODY.png",
-            "destination": "Images/TOOL_MUTA_BODY.png",
-            "size": 1582,
-            "sha256": "5421A814C48B5C2B084F28AD58E33CEA681416CBCBFDB0465F7D63B39C950E0C"
-          },
-          {
-            "path": "Images/TOOL_MUTA_FIN.png",
-            "destination": "Images/TOOL_MUTA_FIN.png",
-            "size": 1542,
-            "sha256": "062528A5E34AC9DE5F88B0ACFBD15A288657B73C250F13E382C7B0B3F0C7EC77"
-          },
-          {
-            "path": "Images/TOOL_RADIOACTIVE_GROWTHHORMONE.png",
-            "destination": "Images/TOOL_RADIOACTIVE_GROWTHHORMONE.png",
-            "size": 1438,
-            "sha256": "38A39B2989C3B0B929EE72EC0C85B2DA61BC6220257AA8D9AC99A9DED1844908"
-          },
-          {
-            "path": "Images/TOOL_REVIVAL_POTION.png",
-            "destination": "Images/TOOL_REVIVAL_POTION.png",
-            "size": 1440,
-            "sha256": "47D12EC7CEC4E3A1BEC9C67FCCC0424B088EEFD5CCCC4CAF6255DB72A6622A36"
           }
         ]
       }

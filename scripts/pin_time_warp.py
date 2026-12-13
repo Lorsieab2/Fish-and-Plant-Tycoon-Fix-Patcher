@@ -75,7 +75,7 @@ def main() -> int:
         manifest = json.loads(game["manifest"].read_text(encoding="utf-8"))
         entry = setting(game)
         entry["companion"] = companion(game)
-        manifest["settings"] = [s for s in manifest["settings"] if s["id"] != SETTING_ID] + [entry]
+        pin_keys.put_setting(manifest, entry)
         pins = dict(manifest["patched_sha256_by_settings"])   # keep every pin (scripts/pin_keys.py)
         added = 0
         for key, value in [(k, pins[k]) for k in pin_keys.sources(manifest, pins, {SETTING_ID})]:

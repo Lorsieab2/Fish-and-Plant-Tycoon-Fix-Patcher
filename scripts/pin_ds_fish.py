@@ -86,7 +86,7 @@ def main() -> int:
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     setting = dict(SETTING)
     setting["companion"] = {"source": SOURCE, "startup_loader": True, "files": companion_files()}
-    manifest["settings"] = [s for s in manifest["settings"] if s["id"] != SETTING_ID] + [setting]
+    pin_keys.put_setting(manifest, setting)
 
     # Settings that build on DS Fish (DS Store Items) are pinned by their own
     # script: run scripts/pin_ds_store.py after this one. Loader tails (Unicode
