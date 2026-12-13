@@ -91,6 +91,11 @@ the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; th
 - Time Controls code review (feat/time-controls da32d7b, read only): 1 medium (DS Store / Store Upgrades
   built with MSVC 14.52 while the rebuild tests pin 14.51, so Time Warp is untested), 2 low, 1 nit; sent to
   laptop 1, which passed them to the Time Controls helper. Standing by for the next job.
+- HD renderer port (the owner: all chats may do HD and filter work; the renderer and DLLs stay on the main PC):
+  - port plan: laptop2/hd-renderer-port-plan 4620ef4, docs/wip/hd-renderer-port-plan.md (VV's six hooks mapped
+    to both games with capstone; Fish's game art is in Assets/ft.dat; Blue Dead's dead sheets left out of HD);
+  - packager: laptop2/hd-packager 6408291 (VV's package_hd_art byte for byte + src/fp_hd_art.py, 22 tests pass).
+  Release waits for HD (the owner); the main PC releases. Standing by.
 
 ## Queued (not started)
 - Owner request (2026-12-11, via VV and laptop 1): move everything about the picture to the Upscaling tab only: the
