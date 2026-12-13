@@ -160,14 +160,13 @@ is. The recommended plan is to include it.
   `getattr(args, "sharp_picture_fit", None)` as plant_patcher does, and drop the "always keeps its shape" comment.
 - `src/tycoon_fix_patcher_gui.py:176-179`: set `UPSCALING_STRETCH_GAMES = {"fish", "plant"}`, and remove
   `UPSCALING_FISH_STRETCH_NOTE` and its use at 1213-1217.
-- **Maximizable Window off** (owner question, below). Fish's `sharp_picture` setting requires `maximizable_window`
+- **Maximizable Window off** (owner decided 2026-12-12, open question 1). Fish's `sharp_picture` setting requires `maximizable_window`
   (manifest `requires_settings`). The GUI adds `sharp_picture` for a stretch without the filter (gui :1478-1483),
   and then `check_setting_requirements` (fish_patcher.py:289-305) raises "needs Maximizable window" when that
   setting is off. **proved** The same thing happens already with HD art and the filter off, and Maximizable Window
   off.
-  - **Recommended:** Fish's Stretch to Screen is greyed out and counts as Off while Maximizable Window is off,
-    with a one-line note, the way Strength is greyed out while the filter is off.
-  - Or: choosing Stretch turns Maximizable Window on.
+  - **Decided:** Fish's Stretch to Screen is greyed out with a short note while Maximizable Window is off, and the
+    build treats Picture size as Off. It never fails, and never turns Maximizable Window on by itself.
 - `data/fish_manifest.json`: Maximizable window's summary and description ("keeping its shape") and Sharp Full
   Screen Picture's description ("the same black bars") each gain "or stretched to fill it, with Stretch to Screen on
   the Upscaling tab". New pins too (section 6).
@@ -179,7 +178,7 @@ is. The recommended plan is to include it.
 
 | Mode | What happens with Stretch to Screen | Label |
 |---|---|---|
-| Maximizable Window **off** | The window is fixed at 800x600 and no Fish DLL draws scaled. Sharp Picture can't be installed without it (requires_settings), so Stretch has nothing to stretch. Recommended: greyed out (3e). The screensaver is the stock 800x600 display-mode switch. | proved |
+| Maximizable Window **off** | The window is fixed at 800x600 and no Fish DLL draws scaled. Sharp Picture can't be installed without it (requires_settings), so Stretch has nothing to stretch. Decided: greyed out, and built as Off (3e). The screensaver is the stock 800x600 display-mode switch. | proved |
 | Maximizable Window **on**, window at 800x600 | Stock: every `scaled()` returns 0 at the picture's own size (MW :159, SP :86, UA :241), so SDL flips 1:1 and the mouse is untouched. | proved |
 | Resized or maximized window | The picture fills the client area, on any shape of client area, and the mouse is mapped per axis. Exactly 4:3 sizes look the same as bars. Any other size has no bars. A maximized window on a 16:9 screen is about 1.33x wider than it is tall. | proved (code), live look needed |
 | **Big Window** on | Big Window makes the client area `4k x 3k` (1024x768, or the largest 4:3 size that fits, `bw_client_size`, big_window.h). Stretch gives exactly the bars rectangle there, so it opens the same. It differs only after the player resizes or maximizes the window. No change to Big Window.dll. | proved |
@@ -279,9 +278,9 @@ Everything below runs without launching the game, in the style of `tests/`. The 
 
 ## Open questions and unknowns
 
-1. **Owner question:** with Maximizable window off, should Fish's Stretch to Screen be greyed out (recommended), or
-   should choosing it turn Maximizable window on? Today that combination would stop the build with "needs
-   Maximizable window".
+1. **Decided (owner, 2026-12-12: "whatever makes sense"):** with Maximizable window off, Fish's Stretch to Screen
+   is greyed out with a short note, and the build treats Picture size as Off. It never fails with "needs Maximizable
+   window", and never turns Maximizable window on by itself.
 2. **Unknown:** the Fullscreen option stays a real 800x600 mode, and Stretch to Screen doesn't apply there. What a
    widescreen monitor shows depends on the GPU or monitor scaling. If the owner wants Fullscreen stretched too,
    that is a separate change: Fullscreen as a borderless window, like the screensaver.
@@ -293,23 +292,46 @@ Everything below runs without launching the game, in the style of `tests/`. The 
    once at start, before any window, so it can't be affected by how the picture is fitted.
 6. Noticed on `feat/upscaling-fit`, outside this plan: HD art with the filter off and Maximizable window off hits
    the same requires_settings error as question 1.
-7. **Check before building: a leftover `Sharp Picture.ini`.** (Added by laptop 2 when merging its own draft.)
-   Maximizable Window is on by default and loads whether or not Sharp Picture does. With 3a it reads `Stretch=`
-   from any `Sharp Picture.ini` in its folder.
-   - The patcher builds its staging copy with `shutil.copytree(game_fs, staging, ...)` (fish_patcher.py:890) and
-     writes the ini only when `sharp_picture` is on (`sharp_picture_ini`, :594).
-   - So: patch a folder with Stretch to Screen, then patch that same folder again with Picture size Off and the
-     filter off. If the old `Fish Tycoon Fix Patcher DLLs\Sharp Picture.ini` is carried over, Maximizable Window
-     would still stretch (with GDI), while the tab says Off. **unknown:** I haven't traced whether a re-patch clears
-     or rewrites the companion folder.
-   - If it can survive, either fix it:
-     - (a) the patcher always writes the ini with `Stretch=0` when Fish's Picture size is Off, or deletes it; or
-     - (b) Maximizable Window doesn't read the ini. Sharp Picture reads `Stretch=` (3b), then calls a new
-       Maximizable Window export, `int __stdcall FtfpWindowStretch(int on)`. It sets the flag only when Maximizable
-       Window is installed and returns the value in force; Sharp Picture sets `sp_stretch` from that return value.
-       Stretch is then on only when Sharp Picture.dll is actually loaded. It is still one switch, so the filter, the
-       GDI fallback and the mouse can't disagree, and `fit_picture` keeps the fifth parameter from 3a.
-   - (a) is the smaller change. (b) is safe whatever the patcher does.
+7. **Answered: a leftover `Sharp Picture.ini` can't survive a re-patch.** (Laptop 2, traced on origin/main 930d8ce
+   and feat/upscaling-fit eceb2f0; the line numbers are feat/upscaling-fit's.) So 3a as written is safe, and no fix
+   is needed.
+
+   The worry was this: Maximizable Window is on by default and, with 3a, reads `Stretch=` from any
+   `Sharp Picture.ini` in its folder. A file left over from an earlier patch with Stretch on could keep it
+   stretching after Picture size was set back to Off.
+
+   Why it can't happen (**proved**, the same in both patchers and on both branches):
+   - **Every patch builds a whole new folder.** `apply_manifest` copies the *vanilla* game folder into a fresh
+     staging folder (fish_patcher.py:959-962; plant_patcher.py:610). It writes the exe and only the companions and
+     .ini files of the settings that are on, into staging.
+   - **Then it swaps the whole output folder.** It moves the old output folder away into the backup
+     (`previous_output`) and moves staging into its place (fish :1000-1004; plant :651-653). Nothing from the old
+     output folder is copied forward.
+   - **The source can't be an earlier output.**
+     - The source must hold the exact vanilla `Fish Tycoon.exe` / `Plant Tycoon.exe` (size and SHA-256,
+       `validate_original_executable`, :175-195).
+     - An output folder never does: the copied vanilla exe is deleted from staging (fish :964-966), and only
+       `... - Modded.exe` is written.
+     - The output folder also can't be the source folder or inside it (`resolve_paths`, :812-813).
+   - **Only two writers touch an existing copy outside a patch run, and neither is a risk.** Neither writes
+     `Sharp Picture.ini`.
+     - `translations.apply_choice` writes `Translation.ini` only into copies that already have `Translations.dll`
+       (`game_copies`, translations.py:353-373).
+     - `unicode_font_window.apply_to_copy` updates `Unicode Text.ini` only when it already exists
+       (unicode_font_window.py:88-102).
+   - No other companion .ini exists today (a grep of src/ for `.ini"`). There is no `Time Warp.ini` yet. When Time
+     Controls adds one, it goes through the same staging path and gets the same guarantee.
+   - **What's left is out of the patcher's hands.** A player copying an old modded folder's
+     `Fish Tycoon Fix Patcher DLLs\` over a new one by hand could still leave a stale file.
+
+   Only for that case, two cheap guards are kept here as options. Neither is needed for the patcher itself:
+   - (a) always write the ini with `Stretch=0` when Fish's Picture size is Off;
+   - (b) Maximizable Window takes the flag from Sharp Picture through an export, `FtfpWindowStretch(int on)`,
+     instead of reading the ini.
+
+   A light regression test could lock the guarantee in: patch with `sharp_picture` on, then patch again with it
+   off, and assert the companion folder has no `Sharp Picture.ini`. It needs the vanilla game copy (the
+   `test_every_patch` style), so it's for the main PC.
 8. **Build note:** `scripts/build_ftfp_sharp_picture.ps1` (lines 17-22) quietly **falls back to the newest MSVC**
    when 14.51.36231 is missing. That build would not match byte for byte. Install 14.51.36231 first (the owner
    approves the UAC prompt), and check each output's SHA-256 before running the pin scripts.
