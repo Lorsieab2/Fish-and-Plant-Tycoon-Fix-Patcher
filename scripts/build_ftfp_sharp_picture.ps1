@@ -32,7 +32,7 @@ foreach ($entry in @(@("vs_quad", "vs_3_0"), @("ed_step1", "ps_3_0"), @("ed_step
 # The HD renderer's own shaders (native\common\hd\hd_shaders.hlsl, the Virtual Villagers Fun Patcher's, byte for
 # byte): hd_<entry>.h, g_hd_<entry>.
 foreach ($entry in @(@("vs_draw", "vs_3_0"), @("ps_tex", "ps_3_0"), @("ps_color", "ps_3_0"), @("ps_box", "ps_3_0"),
-                     @("ps_tint", "ps_3_0"), @("ps_sdl", "ps_3_0"))) {
+                     @("ps_tint", "ps_3_0"), @("ps_sdl", "ps_3_0"), @("ps_ex", "ps_3_0"))) {
     & $fxc /nologo /T $entry[1] /E $entry[0] /O3 /Vn ("g_hd_" + $entry[0]) /Fh (Join-Path $buildRoot ("hd_" + $entry[0] + ".h")) `
         (Join-Path $commonRoot "hd\hd_shaders.hlsl") | Out-Null
     if ($LASTEXITCODE -ne 0) {

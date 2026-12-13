@@ -62,7 +62,7 @@ class TheSources(unittest.TestCase):
         for name, vv in VV_BLOB_IDS.items():
             data = (HD / name).read_bytes().replace(b"\r\n", b"\n")
             blob = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
-            self.assertEqual(blob, vv, f"{name} is not VV's (copy it again from VV's 94ebfaa, never edit it here)")
+            self.assertEqual(blob, vv, f"{name} is not VV's (copy it again from VV's 2705a5d1, never edit it here)")
 
     def test_no_debug_code(self) -> None:
         for name in ("hd_render.h", "hd_art.h"):
@@ -96,13 +96,13 @@ class TheSources(unittest.TestCase):
                 self.assertIn(name, imports, f"{game} {name}")
 
 
-# VV's files at feat/hd-shadow-renderer-vv1 94ebfaa: their git blob ids (git rev-parse 94ebfaa:native/vvfp_sharp_picture/
+# VV's files at 2705a5d1 (the fork's 94ebfaa brought up to date): their git blob ids (git rev-parse 2705a5d1:native/vvfp_sharp_picture/
 # <name>; install_sites.h is native/shared/'s)
 VV_BLOB_IDS = {
-    "hd_math.h": "8114569500fe69363f8cac91b63fc973a8a79e98",
-    "hd_registry.h": "6e7c69d89a55f971d1a426e02627882e924a32e0",
-    "hd_index.h": "4a33bd15f942da3bdb9a6c835f4ba8adf73ae80a",
-    "hd_shaders.hlsl": "d0f427efeded8f5d06ca8272f4d2d1ef50f5d455",
+    "hd_math.h": "22284dfa62e72689c83fc11d26c219f2f1f88d09",
+    "hd_registry.h": "ff1a9f67db6331cbb4e0b8898fe4662584b4960e",
+    "hd_index.h": "5148f2aa0d081b783fbf61445a14038b7e621cb6",
+    "hd_shaders.hlsl": "eb9155c7db6205cb6871022695fd4ff08fd4cbee",
     "install_sites.h": "cf98d39b17719c3d54d298a8e9ce2f122a93c8d3",
 }
 
@@ -184,6 +184,15 @@ def give_windows(w) -> None:
     def file_size(e) -> int:
         return len(w.handles[e.arg(0)]["data"])
 
+    def memory_status(e) -> int:   # GlobalMemoryStatusEx: 1.5 GB of the address space free (ullAvailVirtual)
+        e.uc.mem_write(e.arg(0) + 48, struct.pack("<Q", 1536 << 20))
+        return 1
+
+    def counter(e) -> int:         # QueryPerformanceCounter: 1 us a call (the upload's per-frame time stays tiny)
+        w.tick += 1
+        e.uc.mem_write(e.arg(0), struct.pack("<Q", w.tick))
+        return 1
+
     # SDL 1.2's C runtime (msvcrt): Fish's HD makes one 1x1 surface at its start (the format its art converts to)
     hook("msvcrt.dll", "malloc", lambda e: w._alloc(e.arg(0)), 0)
     hook("msvcrt.dll", "calloc", lambda e: w._alloc(e.arg(0) * e.arg(1)), 0)
@@ -201,6 +210,13 @@ def give_windows(w) -> None:
         hook(lib, "GetLocalTime", local_time, 4)
         hook(lib, "SetFilePointer", file_pointer, 16)
         hook(lib, "GetFileSize", file_size, 8)
+        # the art's loading thread: none here (CreateThread fails), so each load runs in the frame that asks
+        hook(lib, "InitializeCriticalSection", lambda e: 0, 4)
+        hook(lib, "CreateEventW", lambda e: 0x4E4E, 16)
+        hook(lib, "CreateThread", lambda e: 0, 24)
+        hook(lib, "SetEvent", lambda e: 1, 4)
+        hook(lib, "GlobalMemoryStatusEx", memory_status, 4)
+        hook(lib, "QueryPerformanceCounter", counter, 4)
         hook(lib, "lstrcpyW", lambda e: (e.uc.mem_write(e.arg(0), e.wstring(e.arg(1)).encode("utf-16-le") + b"\0\0"),
                                          e.arg(0))[1], 8)
         hook(lib, "lstrcpynW", lambda e: (e.uc.mem_write(e.arg(0), e.wstring(e.arg(1))[:e.arg(2) - 1]
@@ -443,12 +459,16 @@ class FakeD3D:
             e.write32(args[3], self.make("IDirect3DSurface9", back=True))
         elif name == "GetSurfaceLevel":
             e.write32(args[1], self.make("IDirect3DSurface9", texture=this))
+        elif name == "CreateOffscreenPlainSurface":
+            w_, h_, fmt, pool, out_at = args[:5]
+            e.write32(out_at, self.make("IDirect3DSurface9", w=w_, h=h_, fmt=fmt, pool=pool, device=this))
         elif name == "LockRect":
             info = self.objects[this]
+            locked = args[0] if iface == "IDirect3DSurface9" else args[1]   # a texture's has its level first
             if "bits" not in info:
                 info["bits"] = self.w._alloc(info["w"] * info["h"] * 4 + 64)
-            e.write32(args[1], info["w"] * 4)
-            e.write32(args[1] + 4, info["bits"])
+            e.write32(locked, info["w"] * 4)
+            e.write32(locked + 4, info["bits"])
         elif name == "DrawPrimitiveUP":
             kind, count, data, stride = args
             size = (count * 3 if kind == 4 else count + 2) * stride
@@ -590,10 +610,14 @@ class Drawing(unittest.TestCase):
         self.assertFalse(any(d == sp and n == "PresentEx" for d, n, _a in later), "frame 2 is not the filter's")
         self.assertTrue(any(d == hd and n == "PresentEx" for d, n, _a in later), "frame 2 is HD's")
         textures = {o: i for o, i in d3d.objects.items() if i["iface"] == "IDirect3DTexture9" and i["device"] == hd}
-        # the listed picture: its 4x art, a BC3 texture of 32x32, uploaded once through a staging texture
+        # the listed picture: its 4x art, a BC3 texture of 32x32, uploaded once (its rows in one band, the art is
+        # small) through a staging surface
         art = [o for o, i in textures.items() if (i["w"], i["h"], i["fmt"], i["pool"]) == (32, 32, DXT5, POOL_DEFAULT)]
         self.assertEqual(len(art), 1)
-        self.assertEqual(len([1 for i in textures.values() if (i["fmt"], i["pool"]) == (DXT5, POOL_SYSTEMMEM)]), 1)
+        staging = [o for o, i in d3d.objects.items() if i["iface"] == "IDirect3DSurface9" and i.get("device") == hd
+                   and (i.get("fmt"), i.get("pool")) == (DXT5, POOL_SYSTEMMEM)]
+        self.assertEqual(len(staging), 1)
+        self.assertEqual(len(d3d.on(hd, "UpdateSurface")), 1)
         # the unlisted one: its own 8x8 pixels (the stock picture), smoothed up
         own = [o for o, i in textures.items() if (i["w"], i["h"], i["usage"]) == (8, 8, USAGE_DYNAMIC)]
         self.assertEqual(len(own), 1)
