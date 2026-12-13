@@ -23,27 +23,30 @@
 #include "fish_fit.h"   /* typedef struct fit; fit_picture; to_picture (from native/ftfp_fish_window) */
 
 static int run_fit(void) {
-    int cw, ch, n = 0;
-    sp_stretch = 0;
+    int cw, ch, s, n = 0;
     sp_round = 0;
-    for (cw = 400; cw <= 3840; ++cw) {
-        for (ch = 300; ch <= 2160; ch += (cw % 7) + 1) {
-            int x, y, w, h;
-            fit f = fit_picture(cw, ch, SP_FRAME_W, SP_FRAME_H);
-            sp_fit(cw, ch, &x, &y, &w, &h);
-            if (x != f.x || y != f.y || w != f.w || h != f.h) {
-                printf("fit differs at %dx%d: filter %d,%d %dx%d, window %d,%d %dx%d\n", cw, ch, x, y, w, h, f.x, f.y,
-                       f.w, f.h);
-                return 1;
+    for (s = 0; s <= 1; ++s) {   /* black bars, then Stretch to Screen (both read Stretch= with the same rule) */
+        sp_stretch = s;
+        for (cw = 400; cw <= 3840; ++cw) {
+            for (ch = 300; ch <= 2160; ch += (cw % 7) + 1) {
+                int x, y, w, h;
+                fit f = fit_picture(cw, ch, SP_FRAME_W, SP_FRAME_H, s);
+                sp_fit(cw, ch, &x, &y, &w, &h);
+                if (x != f.x || y != f.y || w != f.w || h != f.h) {
+                    printf("fit differs at %dx%d stretch %d: filter %d,%d %dx%d, window %d,%d %dx%d\n", cw, ch, s, x,
+                           y, w, h, f.x, f.y, f.w, f.h);
+                    return 1;
+                }
+                /* shown at its size or larger on both axes: the first and last drawn pixels are the picture's first
+                   and last for the mouse (smaller, Maximizable Window skips pixels in both) */
+                if (w >= SP_FRAME_W && h >= SP_FRAME_H &&
+                    (to_picture(x, f.x, f.w, SP_FRAME_W) != 0 || to_picture(x + w - 1, f.x, f.w, SP_FRAME_W) != SP_FRAME_W - 1 ||
+                     to_picture(y, f.y, f.h, SP_FRAME_H) != 0 || to_picture(y + h - 1, f.y, f.h, SP_FRAME_H) != SP_FRAME_H - 1)) {
+                    printf("mapping differs at %dx%d stretch %d\n", cw, ch, s);
+                    return 1;
+                }
+                ++n;
             }
-            /* shown at its size or larger: the first and last drawn pixels are the picture's first and last for the
-               mouse (smaller, Maximizable Window skips pixels in both) */
-            if (w >= SP_FRAME_W && (to_picture(x, f.x, f.w, SP_FRAME_W) != 0 || to_picture(x + w - 1, f.x, f.w, SP_FRAME_W) != SP_FRAME_W - 1 ||
-                to_picture(y, f.y, f.h, SP_FRAME_H) != 0 || to_picture(y + h - 1, f.y, f.h, SP_FRAME_H) != SP_FRAME_H - 1)) {
-                printf("mapping differs at %dx%d\n", cw, ch);
-                return 1;
-            }
-            ++n;
         }
     }
     printf("fit ok %d sizes\n", n);

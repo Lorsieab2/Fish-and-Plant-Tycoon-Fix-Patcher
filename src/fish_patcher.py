@@ -571,6 +571,7 @@ SHARP_PICTURE_SETTING = "sharp_picture"
 SHARP_PICTURE_DLL = "Sharp Picture.dll"
 SHARP_PICTURE_INI = "Sharp Picture.ini"
 SHARP_PICTURE_FITS = ("bars", "stretch")
+MAXIMIZABLE_WINDOW_SETTING = "maximizable_window"   # Fish's Stretch to Screen needs it (it maps the mouse)
 # The Picture tab's styles ("Style=" in the ini; the owner, 2026-12-08): AI 4K Filter (the edge-directed filter, the
 # default), Pixel-Sharp (whole-number blocks, seams blended). The old Upscaled Art style and its "Upscaled Art.dll"
 # are retired (the owner, 2026-12-12: "if you mean the old upscaled art, sure retire it"); the HD renderer inside
@@ -939,8 +940,10 @@ def apply_manifest(args: argparse.Namespace) -> int:
             translations.write_choice_into(staging, "fish")
         report["companion_files"] += install_unicode_ini(manifest, enabled, staging, getattr(args, "unicode_font", None),
                                                          getattr(args, "unicode_font_file", None))
-        # the Picture tab's style; Fish Tycoon's picture always keeps its shape (Maximizable Window's bars)
-        report["companion_files"] += install_sharp_picture_ini(manifest, enabled, staging, "bars",
+        # the Upscaling tab's style and Picture size. Stretch to Screen needs Maximizable Window (it maps the mouse for
+        # the stretched picture and reads the same Stretch= key); without it the picture size is Off (bars).
+        fit = getattr(args, "sharp_picture_fit", None) if MAXIMIZABLE_WINDOW_SETTING in enabled else "bars"
+        report["companion_files"] += install_sharp_picture_ini(manifest, enabled, staging, fit,
                                                                getattr(args, "sharp_picture_style", None),
                                                                getattr(args, "sharp_picture_strength", None),
                                                                getattr(args, "sharp_picture_hd", None))

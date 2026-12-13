@@ -41,7 +41,8 @@ SETTINGS = {
         "description": (
             "Whenever Maximizable window shows the picture bigger or smaller than 800x600 (a maximized or resized "
             "window, the screensaver), the picture is drawn with the sharp filter instead of Windows' smoothing, "
-            "in the same place with the same black bars, so every click lands where it did. Needs Maximizable "
+            "in the same place with the same black bars, or stretched to fill it with Stretch to Screen on the "
+            "Upscaling tab, so every click lands where it did. Needs Maximizable "
             "window (full screen is a real 800x600 screen mode in Fish Tycoon, so it is not changed). " + COMMON
         ),
         "category": "main",

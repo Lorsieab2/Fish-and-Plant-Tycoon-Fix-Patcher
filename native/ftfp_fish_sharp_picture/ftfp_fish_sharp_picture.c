@@ -11,11 +11,12 @@
    WHAT THIS COMPANION DOES.  It wraps that same SDL_Flip slot (after Maximizable Window, which installs first):
    whenever the windowed picture is shown at another size than 800x600, the picture is drawn with the filter into a
    Direct3D 9Ex device of our own on the game's window and presented, exactly in Maximizable Window's rectangle
-   (the same black bars, rounded down as it rounds them), so every click lands where it did.  Its window procedure
-   draws the picture again on WM_PAINT.  At 800x600, in full screen, for a picture that is not 32 bits a pixel, or
-   if Direct3D fails (then for the session), the flip goes on to Maximizable Window and SDL exactly as before.
-   The picture always keeps its shape here (no stretch): Maximizable Window's mouse mapping is for its bars.  The
-   style is the Picture tab's ("Style=pixel-sharp" in "Sharp Picture.ini" for Pixel-Sharp, else the AI 4K Filter).
+   (the same black bars, rounded down as it rounds them, or the whole client area with Stretch to Screen), so every
+   click lands where it did.  Its window procedure draws the picture again on WM_PAINT.  At 800x600, in full screen,
+   for a picture that is not 32 bits a pixel, or if Direct3D fails (then for the session), the flip goes on to
+   Maximizable Window and SDL exactly as before.  Black bars or stretched: "Stretch=1" in "Sharp Picture.ini"
+   stretches, read with the same rule by Maximizable Window, which maps the mouse per axis for either.  The style is
+   the Picture tab's ("Style=pixel-sharp" in "Sharp Picture.ini" for Pixel-Sharp, else the AI 4K Filter).
 
    HD ART (HDScale=2 or 4 in "Sharp Picture.ini"; the Upscaling tab's HD art): the HD renderer (../common/hd/
    hd_render.h, the Virtual Villagers Fun Patcher's, forked for these games) records the game's drawing and draws it
@@ -240,7 +241,7 @@ int __stdcall FtfpStartup(void) {
     DWORD n;
     wchar_t *slash;
     if (installed) return 1;
-    sp_stretch = 0;   /* Maximizable Window's bars, always */
+    sp_stretch = 0;   /* Maximizable Window's bars, unless Stretch=1 below (it reads the same key) */
     sp_round = 0;     /* its rectangle, rounded down as it rounds it */
     /* the Picture tab's style, in "Sharp Picture.ini" beside this DLL: Pixel-Sharp or AI 4K Filter */
     n = GetModuleFileNameW((HMODULE)&__ImageBase, ini, 1024);
@@ -248,6 +249,7 @@ int __stdcall FtfpStartup(void) {
         slash[1] = L'\0';
         wcscat_s(ini, 1024, L"Sharp Picture.ini");
         sp_style = sp_read_style(ini);
+        sp_stretch = GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini) == 1;   /* the filter and HD art */
         hd_read_settings(ini);   /* HD art: HDScale=, HDBudgetMB= */
     }
     __try {

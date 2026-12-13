@@ -40,12 +40,12 @@ INSERT_AFTER = "bigger_tanks"
 SETTING = {
     "id": SETTING_ID,
     "name": "Maximizable window",
-    "summary": "In windowed mode the game's window can be maximized or resized; the picture scales to fit, keeping its shape. The Screensaver button works on Windows 10 and 11.",
+    "summary": "In windowed mode the game's window can be maximized or resized; the picture scales to fit, keeping its shape, or stretches to fill it with Stretch to Screen on the Upscaling tab. The Screensaver button works on Windows 10 and 11.",
     "description": (
         "Turns on the Maximize button on Fish Tycoon's window in windowed mode, and lets you drag its edges "
         "to resize it. At any size other than the game's own, the picture is scaled to fill the window with "
-        "its shape kept (black bars where it does not fit) and smoothed, and the mouse lands where you "
-        "point. Restore the window and it is the normal size again, drawn exactly as before. Fullscreen "
+        "its shape kept (black bars where it does not fit), or stretched to fill it with Stretch to Screen on "
+        "the Upscaling tab, and smoothed, and the mouse lands where you point. Restore the window and it is the normal size again, drawn exactly as before. Fullscreen "
         "is unchanged. The tank screen's Screensaver button also works on Windows 10 and 11: the stock "
         "game switches the whole display to 800x600 for it, which Windows' display scaling enlarges past "
         "the screen and cuts off (and which blanks the screen and moves other windows); in windowed mode "
