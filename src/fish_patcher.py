@@ -651,55 +651,33 @@ def install_upscaled_art(manifest: dict[str, Any], enabled: set[str], staging: P
     return upscaled_art.install(which, staging, Path(found[0]).parent.as_posix())
 
 
-def _picture_hashes(game: Path, names: set[str]) -> dict[str, str]:
-    """{lower-case name: SHA-256} of each named picture as the game finds it (as the HD art pipeline lists it): Fish
-    Tycoon's Assets\\ft.dat members, an Images\\ file winning."""
-    import zipfile
-    out = {}
-    dat = game / "Assets" / "ft.dat"
-    if dat.is_file():
-        with zipfile.ZipFile(dat) as archive:
-            for name in archive.namelist():
-                if name.lower() in names:
-                    out[name.lower()] = hashlib.sha256(archive.read(name)).hexdigest()
-    images = game / "Images"
-    for path in images.iterdir() if images.is_dir() else ():
-        if path.is_file() and path.name.lower() in names:
-            out[path.name.lower()] = hashlib.sha256(path.read_bytes()).hexdigest()
-    return out
-
-
 def install_hd_art(manifest: dict[str, Any], enabled: set[str], staging: Path, hd, which: str,
                    art: Path | None = None) -> list[dict[str, Any]]:
-    """The HD art at the chosen scale copied into "<companion folder>/HD Art/<k>x" of the staged copy, with a
-    listing.json of the pictures copied. A picture is copied only when the staged copy's picture of that name is
-    the one it was made from (source_sha256: the game's, or the patcher's own "<ftfp|ptfp>/Images/..." picture), so
-    a picture a mod changed keeps its original; each PNG is checked against its png_sha256."""
+    """The HD art at the chosen scale installed into "<companion folder>/HD Art/<k>x" of the staged copy by the HD
+    art packager (src/fp_hd_art.py, VV's package_hd_art): listing.json, the checked PNGs, the BC3 .dds copies the
+    build made, and the index.txt the HD renderer in Sharp Picture.dll reads. A picture is installed only when the
+    staged copy's picture is the one it was made from (source_sha256), so a picture a mod changed keeps its original;
+    a damaged or missing PNG is left out the same way (named in the log's "damaged"). With either dead-colour setting
+    (Blue Dead, Red Dead) on, the dead sheets are left out of index.txt, so they draw from their own tinted pixels.
+    HD art Disabled removes both scales' folders."""
+    import fp_hd_art
     k = hd_scale_or_default(hd)
-    found = sharp_picture_ini(manifest, enabled) if k else None
-    source = Path(HD_ART if art is None else art) / HD_ART_GAMES[which] / f"{k}x"
-    if found is None or not (source / "listing.json").is_file():
+    found = sharp_picture_ini(manifest, enabled)
+    if found is None:
         return []
-    listing = json.loads((source / "listing.json").read_text(encoding="utf-8"))
-    have = _picture_hashes(staging, {e["source"].rsplit("/", 1)[-1].lower() for e in listing["pictures"]})
-    folder = f"{Path(found[0]).parent.as_posix()}/{HD_ART_FOLDER}/{k}x"
-    target = staging / folder
-    if target.parent.exists():
-        shutil.rmtree(target.parent)
-    target.mkdir(parents=True)
-    kept = []
-    for e in listing["pictures"]:
-        if have.get(e["source"].rsplit("/", 1)[-1].lower()) != e["source_sha256"]:
-            continue
-        data = (source / e["file"]).read_bytes()
-        if hashlib.sha256(data).hexdigest() != e["png_sha256"]:
-            raise PatchError(f"HD art: {e['file']} is not the shipped file (SHA-256).")
-        (target / e["file"]).write_bytes(data)
-        kept.append(e)
-    (target / "listing.json").write_text(json.dumps(dict(listing, pictures=kept), indent=1) + "\n",
-                                         encoding="utf-8")
-    return [{"setting": SHARP_PICTURE_SETTING, "path": folder, "action": "added", "pictures": len(kept),
-             "kept_original": len(listing["pictures"]) - len(kept)}]
+    folder = Path(found[0]).parent.as_posix()
+    if Path(folder).as_posix() != fp_hd_art.FILES_FOLDER[which]:
+        raise PatchError(f"HD art: the companion folder {folder!r} is not {fp_hd_art.FILES_FOLDER[which]!r}.")
+    source = fp_hd_art.art_folder(which, k) if k and art is None else (
+        Path(art) / HD_ART_GAMES[which] / f"{k}x" if k else None)
+    if k == 0 or not (source / "listing.json").is_file():
+        fp_hd_art.install(which, 0, staging)                    # nothing stale stays
+        return []
+    dead = any(sid in enabled for sid in DEAD_COLOUR_SETTINGS)
+    done = fp_hd_art.install(which, k, staging, blue_dead=dead, art=source)
+    return [{"setting": SHARP_PICTURE_SETTING, "path": f"{folder}/{HD_ART_FOLDER}/{k}x", "action": "added",
+             "pictures": done["pictures"], "kept_original": len(done["left_out"]) + len(done["blue_dead_left_out"]),
+             "damaged": done["damaged"]}]
 
 
 DEAD_COLOUR_SETTINGS = {"blue_dead": "blue", "red_dead": "red"}

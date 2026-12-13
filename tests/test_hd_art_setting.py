@@ -43,7 +43,7 @@ def sha(data: bytes) -> str:
 def entry(source: str, source_bytes: bytes, png: bytes) -> dict:
     file = source.replace("/", "__") + ".png"
     return {"file": file, "source": source, "source_sha256": sha(source_bytes), "scale": 2, "logical_w": 1,
-            "logical_h": 1, "kind": "whole", "png_sha256": sha(png)}
+            "logical_h": 1, "texture_w": 2, "texture_h": 2, "kind": "whole", "png_sha256": sha(png)}
 
 
 def make_art(folder: Path, pictures: list[tuple[dict, bytes]]) -> None:
@@ -118,21 +118,37 @@ class TheInstall(unittest.TestCase):
         done = self.install()
         target = self.staging / self.folder / "HD Art" / "2x"
         self.assertEqual(done, [{"setting": "sharp_picture", "path": f"{self.folder}/HD Art/2x", "action": "added",
-                                 "pictures": 3, "kept_original": 3}])
-        kept = json.loads((target / "listing.json").read_text(encoding="utf-8"))
-        self.assertEqual([e["source"] for e in kept["pictures"]],
-                         ["Images/fish1.png", "Images/Bubble.png", "ftfp/Images/button.png"])
-        self.assertEqual(kept["scale"], 2)
-        self.assertEqual(sorted(p.name for p in target.iterdir()),
-                         sorted(["listing.json"] + [e["file"] for e in kept["pictures"]]))
-        self.assertEqual((target / kept["pictures"][2]["file"]).read_bytes(), b"HD4")
+                                 "pictures": 3, "kept_original": 3, "damaged": []}])
+        index = [line.split("\t") for line in (target / "index.txt").read_text(encoding="ascii").splitlines()]
+        self.assertEqual([f[1] for f in index], ["fish1.png", "bubble.png", "button.png"])
+        # index.txt's FNV is of the bytes the game loads: the ft.dat member, or the loose file that wins
+        import package_hd_art
+        self.assertEqual([f[-1] for f in index],
+                         [f"{package_hd_art.fnv1a32(b):08X}" for b in (in_dat, loose, patcher)])
+        files = {"Images__fish1.png.png", "Images__Bubble.png.png", "ftfp__Images__button.png.png"}
+        self.assertEqual({p.name for p in target.iterdir()}, files | {"listing.json", "index.txt"})
+        self.assertEqual((target / "ftfp__Images__button.png.png").read_bytes(), b"HD4")
 
-    def test_a_damaged_png_stops_the_patch(self) -> None:
+    def test_a_damaged_png_is_left_out(self) -> None:
         (self.staging / "Images" / "a.png").write_bytes(b"a")
         e = entry("Images/a.png", b"a", b"good")
         make_art(self.tmp / "art" / "ft" / "2x", [(e, b"damaged")])
-        with self.assertRaises(fish_patcher.PatchError):
-            self.install()
+        done = self.install()
+        self.assertEqual((done[0]["pictures"], len(done[0]["damaged"])), (0, 1))
+
+    def test_blue_dead_leaves_the_dead_sheets_out(self) -> None:
+        for name in ("fish_adult_dead_Grid.png", "fish1.png"):
+            (self.staging / "Images" / name).write_bytes(name.encode())
+        make_art(self.tmp / "art" / "ft" / "2x", [(entry(f"Images/{n}", n.encode(), n.encode() + b"!"),
+                                                  n.encode() + b"!")
+                                                 for n in ("fish_adult_dead_Grid.png", "fish1.png")])
+        target = self.staging / self.folder / "HD Art" / "2x"
+        for dead, names in ((set(), ["fish_adult_dead_grid.png", "fish1.png"]), ({"blue_dead"}, ["fish1.png"]),
+                            ({"red_dead"}, ["fish1.png"])):
+            with self.subTest(dead=dead):
+                self.install(enabled=HD | dead)
+                index = (target / "index.txt").read_text(encoding="ascii").splitlines()
+                self.assertEqual([line.split("\t")[1] for line in index], names)
 
     def test_nothing_when_off_or_missing(self) -> None:
         (self.staging / "Images" / "a.png").write_bytes(b"a")
