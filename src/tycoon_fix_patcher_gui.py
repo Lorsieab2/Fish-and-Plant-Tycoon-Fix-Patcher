@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import subprocess
+import queue
 import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
@@ -1341,18 +1342,34 @@ class App(tk.Tk):
         self.status_var.set(f"{label} in progress...")
         self.log.insert("end", f"\n=== {label} ===\n")
 
+        self._in_worker(
+            lambda: capture_run(configs, dry_run=dry_run),
+            lambda done, error: self._finish(label, *(done or ([], "")), error, dry_run),
+        )
+
+    def _in_worker(self, work, finished) -> None:
+        """Run work() in a thread and finished(its result, "") or finished(None, the error) on Tk's thread.
+
+        The worker only puts its outcome in a queue: every Tk call (after() included) from another thread can
+        abort the patcher with a Tcl panic, e.g. when a window closes meanwhile. The main thread polls the queue."""
+        outcome: queue.Queue = queue.Queue()
+
         def worker() -> None:
             try:
-                results, text = capture_run(configs, dry_run=dry_run)
-                self.after(
-                    0, lambda: self._finish(label, results, text, "", dry_run)
-                )
+                outcome.put((work(), ""))
             except Exception as exc:
-                self.after(
-                    0, lambda value=str(exc): self._finish(label, [], "", value, dry_run)
-                )
+                outcome.put((None, str(exc)))
+
+        def poll() -> None:
+            try:
+                done, error = outcome.get_nowait()
+            except queue.Empty:
+                self.after(50, poll)
+                return
+            finished(done, error)
 
         threading.Thread(target=worker, daemon=True).start()
+        self.after(50, poll)
 
     def _start_restore(self) -> None:
         if self.busy:
@@ -1371,16 +1388,10 @@ class App(tk.Tk):
         self.status_var.set("Restore in progress...")
         self.log.insert("end", "\n=== Restore output EXE from backup ===\n")
 
-        def worker() -> None:
-            try:
-                text = restore_game(game_id, backup, output)
-                self.after(0, lambda: self._finish_restore(text, ""))
-            except Exception as exc:
-                self.after(
-                    0, lambda value=str(exc): self._finish_restore("", value)
-                )
-
-        threading.Thread(target=worker, daemon=True).start()
+        self._in_worker(
+            lambda: restore_game(game_id, backup, output),
+            lambda text, error: self._finish_restore(text or "", error),
+        )
 
     def _finish_restore(self, text: str, error: str) -> None:
         self._set_busy(False)
