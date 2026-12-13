@@ -13,6 +13,7 @@ import tkinter as tk
 from tkinter import ttk
 
 import game_mechanics as gm
+import scroll_both
 
 LABEL_COLOURS = {"VERIFIED-E": "#1b6e20", "VERIFIED-C": "#245a9a", "UNCONFIRMED": "#b00020"}
 TITLES = {"fish": "Fish Tycoon", "plant": "Plant Tycoon"}
@@ -30,11 +31,15 @@ def open_window(parent: tk.Misc, game_id: str = "fish") -> tk.Toplevel:
     window = tk.Toplevel(parent)
     window.title("Game Mechanics")
     window.geometry("980x760")
-    window.minsize(640, 420)
     _open_window = window
 
-    notebook = ttk.Notebook(window)
-    notebook.pack(fill="both", expand=True, padx=10, pady=(10, 0))
+    # Close stays in view under the page; both bars on the whole window too (fill: the tabs grow
+    # with the window until the window is smaller than them).
+    bottom = ttk.Frame(window, padding=(10, 8))
+    bottom.pack(side="bottom", fill="x")
+    body = scroll_both.scroll_window(window, padding=(10, 10, 10, 0), fill=True, before=bottom)
+    notebook = ttk.Notebook(body)
+    notebook.pack(fill="both", expand=True)
     tabs = {}
     for gid in gm.GAMES:
         frame = ttk.Frame(notebook, padding=8)
@@ -44,8 +49,6 @@ def open_window(parent: tk.Misc, game_id: str = "fish") -> tk.Toplevel:
     if game_id in tabs:
         notebook.select(tabs[game_id])
 
-    bottom = ttk.Frame(window, padding=(10, 8))
-    bottom.pack(fill="x")
     ttk.Button(bottom, text="Close", command=window.destroy).pack(side="right")
     window.bind("<Escape>", lambda _e: window.destroy())
     window.focus_set()
@@ -59,10 +62,9 @@ def _build_tab(frame: ttk.Frame, page: gm.GamePage) -> None:
     body.pack(fill="both", expand=True)
     text = tk.Text(body, wrap="word", font=("Segoe UI", 10), padx=10, pady=8, relief="flat",
                    borderwidth=1, highlightthickness=0, cursor="arrow")
-    scroll = ttk.Scrollbar(body, orient="vertical", command=text.yview)
-    text.configure(yscrollcommand=scroll.set)
-    scroll.pack(side="right", fill="y")
-    text.pack(side="left", fill="both", expand=True)
+    # Both bars, always shown (grayed when nothing overflows). The page wraps its words, so the
+    # horizontal bar stays grayed unless a line cannot wrap.
+    scroll_both.bars(text, body)
 
     text.tag_configure("title", font=("Segoe UI", 14, "bold"), spacing3=6)
     text.tag_configure("heading", font=("Segoe UI", 12, "bold"), spacing1=12, spacing3=4)

@@ -343,9 +343,9 @@ class FinderAndRefusalTests(unittest.TestCase):
                      "Deselect All Patches"):
             self.assertIn(f'("{text}", ', source)
         self.assertIn('text="Patch Selection Settings..."', source)
-        # The page is taller than the window, so the body must stay scrollable.
-        self.assertIn("self.content_canvas", source)
-        self.assertIn('self.bind_all("<MouseWheel>", self._scroll_content)', source)
+        # The page is taller than the window, so the body must stay scrollable, both ways.
+        self.assertIn("scroll_both.ScrollFrame(self, padding=18)", source)
+        self.assertNotIn('bind_all("<MouseWheel>"', source)
 
 
 class ResourceSectionPinTests(unittest.TestCase):

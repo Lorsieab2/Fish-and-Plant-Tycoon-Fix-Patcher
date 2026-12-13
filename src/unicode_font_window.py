@@ -23,6 +23,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from picture_image import Image
+import scroll_both
 import text_maker as tm
 
 TITLE = "Unicode Font"
@@ -129,8 +130,8 @@ class UnicodeFontWindow:
         win = self.window = tk.Toplevel(app)
         win.title(TITLE)
         win.geometry("1000x720")
-        frame = ttk.Frame(win, padding=10)
-        frame.pack(fill="both", expand=True)
+        # Both bars on the whole window too (fill: the page grows with the window until the window is smaller).
+        frame = scroll_both.scroll_window(win, padding=10, fill=True)
 
         left = ttk.Frame(frame)
         left.pack(side="left", fill="y")
@@ -139,8 +140,8 @@ class UnicodeFontWindow:
         entry = ttk.Entry(left, textvariable=self.search, width=34)
         entry.pack(anchor="w", fill="x")
         self.search.trace_add("write", lambda *_a: self.fill_faces())
-        self.list = tk.Listbox(left, height=24, exportselection=False, width=34)
-        self.list.pack(fill="y", expand=True, pady=(4, 0))
+        holder, self.list = scroll_both.scrolled(left, tk.Listbox, height=24, exportselection=False, width=34)
+        holder.pack(fill="y", expand=True, pady=(4, 0))
         self.list.bind("<<ListboxSelect>>", lambda _e: self.face_picked())
         ttk.Button(left, text="Choose a font file...", command=self.choose_file).pack(anchor="w", pady=(6, 0))
         ttk.Button(left, text="Segoe UI (the default)", command=lambda: self.set_face(DEFAULT_FACE, None)).pack(
@@ -152,8 +153,9 @@ class UnicodeFontWindow:
         ttk.Label(right, textvariable=self.chosen, foreground="#245a9a").pack(anchor="w")
         ttk.Label(right, text="Each game font: as the stock game shows it, then as Use Unicode Font will draw it "
                               "(2x):").pack(anchor="w", pady=(6, 0))
-        self.canvas = tk.Canvas(right, background="#182848", highlightthickness=0)
-        self.canvas.pack(fill="both", expand=True, pady=(4, 0))
+        holder, self.canvas = scroll_both.scrolled(right, tk.Canvas, background="#182848", highlightthickness=0)
+        holder.pack(fill="both", expand=True, pady=(4, 0))
+        self.canvas.bind("<MouseWheel>", lambda e: self.canvas.yview_scroll(scroll_both.wheel_units(e), "units"))
         bottom = ttk.Frame(right)
         bottom.pack(fill="x", pady=(8, 0))
         self.status = tk.StringVar(master=win)
@@ -216,6 +218,8 @@ class UnicodeFontWindow:
                     self.canvas.create_image(8, y, image=photo, anchor="nw")
                     y += picture.height * 2 + 6
                 y += 6
+        box = self.canvas.bbox("all")
+        self.canvas.configure(scrollregion=(0, 0, (box[2] + 8) if box else 0, y))
         if not any(self.fonts.values()):
             self.status.set("No copy of either game found for the previews: choose the game folders on the Game "
                             "tabs. The choice can still be saved.")

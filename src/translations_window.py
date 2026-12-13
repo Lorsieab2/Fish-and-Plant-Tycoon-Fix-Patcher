@@ -18,9 +18,10 @@ import re
 import subprocess
 import threading
 import tkinter as tk
-from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, ttk
 import webbrowser
 
+import scroll_both
 import translation_format as tfmt
 import text_wrap as twrap
 import translation_fit as tfit
@@ -179,10 +180,8 @@ class TranslationsWindow:
 
         win = self.window = tk.Toplevel(master)
         win.title(TITLE)
+        frame = scroll_both.scroll_window(win, padding=12)
         win.geometry("760x620")
-        win.minsize(640, 520)
-        frame = ttk.Frame(win, padding=12)
-        frame.pack(fill="both", expand=True)
 
         row = ttk.Frame(frame)
         row.pack(fill="x")
@@ -213,8 +212,9 @@ class TranslationsWindow:
         group.pack(fill="both", expand=True, pady=(10, 0))
         # The list manages the files (several at once); the language the game uses is the dropdown above.
         # Row 0 is English (original), built into the game: it can be selected but is never deleted.
-        self.listbox = tk.Listbox(group, height=7, activestyle="none", selectmode=tk.EXTENDED, exportselection=False)
-        self.listbox.pack(fill="both", expand=True)
+        holder, self.listbox = scroll_both.scrolled(group, tk.Listbox, height=7, activestyle="none",
+                                                    selectmode=tk.EXTENDED, exportselection=False)
+        holder.pack(fill="both", expand=True)
         self.listbox.bind("<Double-Button-1>", lambda _e: self.edit())
         for key in ("<Control-a>", "<Control-A>"):
             self.listbox.bind(key, self._select_all_key)
@@ -348,11 +348,11 @@ class TranslationsWindow:
         name = self.new_language.get()
         code = dict(tr.LANGUAGES).get(name, "")
         if name == OTHER_LANGUAGE:
-            name = (simpledialog.askstring(TITLE, "The language's own name (as its speakers write it):",
+            name = (scroll_both.ask_string(TITLE, "The language's own name (as its speakers write it):",
                                            parent=self.window) or "").strip()
             if not name:
                 return None
-            code = (simpledialog.askstring(TITLE, "Its language code (e.g. fr, tr, ja, zh-Hans); leave empty "
+            code = (scroll_both.ask_string(TITLE, "Its language code (e.g. fr, tr, ja, zh-Hans); leave empty "
                                                   "if you do not know it:", parent=self.window) or "").strip()
         if tfmt.contains_email(name) or tfmt.contains_email(code):
             messagebox.showerror(TITLE, tfmt.EMAIL_MESSAGE, parent=self.window)
@@ -598,8 +598,7 @@ class TranslationsWindow:
     def show_guide(self) -> tk.Toplevel:
         window = tk.Toplevel(self.window)
         window.title("How to use: Translations")
-        frame = ttk.Frame(window, padding=16)
-        frame.pack(fill="both", expand=True)
+        frame = scroll_both.scroll_window(window, padding=16)
         ttk.Label(frame, text=HELP[0], font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 8))
         for line in HELP[1]:
             ttk.Label(frame, text=line, wraplength=520, justify="left").pack(anchor="w", pady=(0, 6))
@@ -627,8 +626,7 @@ class CreditDialog:
         win = self.window = tk.Toplevel(master)
         win.title("Credit name")
         win.transient(master)
-        frame = ttk.Frame(win, padding=14)
-        frame.pack(fill="both", expand=True)
+        frame = scroll_both.scroll_window(win, padding=14)
         ttk.Label(frame, text="Credit name (required):", font=("Segoe UI", 10, "bold")).pack(anchor="w")
         self.var = tk.StringVar(master=win, value="")
         self.entry = ttk.Entry(frame, textvariable=self.var, width=40)
@@ -678,19 +676,18 @@ class DownloadDialog:
         win = self.window = tk.Toplevel(master)
         win.title(f"Download from GitHub - {GAMES[game]}")
         win.transient(master)
+        frame = scroll_both.scroll_window(win, padding=12)
         win.geometry("720x380")
-        frame = ttk.Frame(win, padding=12)
-        frame.pack(fill="both", expand=True)
         ttk.Label(frame, wraplength=690, justify="left", text=(
             f"Translations shared on the patcher's GitHub (translations/{game}/). Choose one or more (Ctrl or "
             "Shift click) and press Download: each file is checked before it is installed. Nothing about you "
             "is sent and no GitHub account is needed.")).pack(anchor="w")
-        self.tree = ttk.Treeview(frame, columns=[c for c, _t, _w in self.COLUMNS], show="headings",
-                                 selectmode="extended", height=10)
+        holder, self.tree = scroll_both.scrolled(frame, ttk.Treeview, columns=[c for c, _t, _w in self.COLUMNS],
+                                                 show="headings", selectmode="extended", height=10)
         for column, title, width in self.COLUMNS:
             self.tree.heading(column, text=title)
             self.tree.column(column, width=width, stretch=True)
-        self.tree.pack(fill="both", expand=True, pady=(8, 0))
+        holder.pack(fill="both", expand=True, pady=(8, 0))
         self.status = tk.StringVar(master=win, value="")
         ttk.Label(frame, textvariable=self.status, wraplength=690, foreground="#245a9a").pack(anchor="w", pady=(6, 0))
         row = ttk.Frame(frame)
@@ -804,9 +801,8 @@ class TranslationEditor:
         win = self.window = tk.Toplevel(master)
         win.title(f"Translation editor - {self.path.name}")
         win.geometry("1100x780")
-        win.minsize(820, 560)
-        frame = ttk.Frame(win, padding=8)
-        frame.pack(fill="both", expand=True)
+        # Both bars on the whole window too (fill: the page grows with the window until the window is smaller).
+        frame = scroll_both.scroll_window(win, padding=8, fill=True)
         if self.file.fatal:
             ttk.Label(frame, text="This file cannot be edited here: " + self.file.fatal, foreground="#c00",
                       wraplength=900).pack(anchor="w")
@@ -836,10 +832,7 @@ class TranslationEditor:
                                     ("translation", "Translation", 440)):
             self.tree.heading(column, text=text)
             self.tree.column(column, width=width, stretch=column != "status")
-        bar = ttk.Scrollbar(table, orient="vertical", command=self.tree.yview)
-        self.tree.configure(yscrollcommand=bar.set)
-        self.tree.pack(side="left", fill="both", expand=True)
-        bar.pack(side="right", fill="y")
+        scroll_both.bars(self.tree, table)
         self.tree.tag_configure("error", foreground="#c00")
         self.tree.tag_configure("wide", foreground="#c00")
         self.tree.tag_configure("changed", foreground="#a60")
@@ -848,15 +841,16 @@ class TranslationEditor:
         self.tree.bind("<<TreeviewSelect>>", lambda _e: self.show_row())
         panes.add(table, weight=3)
 
-        edit = ttk.Frame(panes)
+        edit_area = scroll_both.ScrollFrame(panes)            # the lower pane scrolls both ways
+        edit = edit_area.inner
         self.notes = tk.StringVar(master=win, value="")
         ttk.Label(edit, textvariable=self.notes, foreground="#555", wraplength=1000).pack(anchor="w")
         ttk.Label(edit, text="English:").pack(anchor="w")
-        self.english_text = tk.Text(edit, height=4, wrap="word", background="#f3f3f3")
-        self.english_text.pack(fill="x")
+        holder, self.english_text = scroll_both.scrolled(edit, tk.Text, height=4, wrap="word", background="#f3f3f3")
+        holder.pack(fill="x")
         ttk.Label(edit, text="Translation:").pack(anchor="w", pady=(4, 0))
-        self.translation_text = tk.Text(edit, height=5, wrap="word", undo=True)
-        self.translation_text.pack(fill="x")
+        holder, self.translation_text = scroll_both.scrolled(edit, tk.Text, height=5, wrap="word", undo=True)
+        holder.pack(fill="x")
         for widget in (self.english_text, self.translation_text):
             widget.tag_configure("placeholder", foreground="#0057c2", background="#e6efff")
         self.translation_text.bind("<KeyRelease>", lambda _e: self.changed())
@@ -877,7 +871,7 @@ class TranslationEditor:
         ttk.Label(edit, textvariable=self.preview_note, foreground="#555").pack(anchor="w")
         self.preview = tk.Label(edit, background="#18284a")
         self.preview.pack(anchor="w", pady=(2, 0))
-        panes.add(edit, weight=2)
+        panes.add(edit_area, weight=2)
 
         bottom = ttk.Frame(frame)
         bottom.pack(fill="x", pady=(6, 0))

@@ -24,6 +24,7 @@ from tkinter import filedialog, messagebox, ttk
 
 import save_backup
 import save_folder as sf
+import scroll_both
 
 TITLE = "Save Folder"
 COMPANION = sf.SAVE_FOLDER_DLL
@@ -221,8 +222,7 @@ def open_save_folder(app, exe: Path | None = None, remember: Callable[[Path], No
     dialog = tk.Toplevel(app)
     dialog.title(TITLE)
     dialog.transient(app)
-    frame = ttk.Frame(dialog, padding=16)
-    frame.pack(fill="both", expand=True)
+    frame = scroll_both.scroll_window(dialog, padding=16)
     ttk.Label(
         frame,
         text=("Where this patched copy of the game saves. The folder you choose stands in for Documents: the game "
