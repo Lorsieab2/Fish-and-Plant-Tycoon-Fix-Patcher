@@ -387,3 +387,20 @@ mod/extra_tanks.you_don_t_own_this_tank_yet~9245ee5e	You don't own this tank yet
 mod/ds_store_items.extra_supply_slots~a771e9c9	Extra Supply Slots	Emplacements en plus	Patch: Extra supply slots; DS Store Items.dll
 mod/ds_store_items.seven_more_supply_slots_for_medicine_che~c08f9dfb	Seven more supply slots for medicine,\nchemicals and eggs, on two more pages.\nThe arrows beside the slots turn the\npage. One purchase opens all seven.	Sept emplacements de plus pour remèdes,\nproduits chimiques et œufs, sur deux pages.\nLes flèches à côté des emplacements\ntournent la page. Un achat ouvre les sept.	Patch: Extra supply slots; DS Store Items.dll
 mod/extra_supply_slots.you_don_t_own_the_extra_supply_slots_yet~41f41a57	You don't own the extra supply slots yet!	Vous n'avez pas encore les emplacements en plus !	Patch: Extra supply slots; Extra Supply Slots.dll
+mod/time_controls.time_controls~41b3394e	Time Controls...	Contrôle du temps...	Patch: Time Controls; Time Controls.dll; a button's label in the Options popup
+mod/time_controls.w.time_controls~75d73c4b	Time Controls	Contrôle du temps	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.pause~858e4ba7	Pause	Pause	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.resume~d640c742	Resume	Reprendre	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.speed~6b23717a	Speed:	Vitesse :	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.close~7d9eb7ac	Close	Fermer	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.normal~a7248eeb	Normal	Normal	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.normal_speed~17744a8c	Normal speed	vitesse normale	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.a_speed_of_its_own~0825dd01	a speed of its own	une vitesse à part	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.1_2_speed~e555e88d	1/2 speed	vitesse 1/2	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.2x_speed~59242999	2x speed	vitesse x2	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.5x_speed_new~d8143167	5x speed (new)	vitesse x5 (nouveau)	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.10x_speed_new~f86be9bd	10x speed (new)	vitesse x10 (nouveau)	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.5x_speed~09e92316	5x speed	vitesse x5	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.10x_speed~0e6351f0	10x speed	vitesse x10	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.time_runs_at_s~bc836881	Time runs at %s.	Le temps avance à %s.	Patch: Time Controls; Time Controls.dll (Windows popup); %1 (%s) = text; the dialog's status line; %1 = a speed's name; at most 100 letters; choices here always take o / other; a format: a % that is not a placeholder is written %% for it (counts in the limit)
+mod/time_controls.w.time_is_paused_resume_goes_on_at_s~aef4a939	Time is paused. Resume goes on at %s.	Le temps est en pause. Reprendre repart à %s.	Patch: Time Controls; Time Controls.dll (Windows popup); %1 (%s) = text; the dialog's status line; %1 = a speed's name; at most 100 letters; choices here always take o / other; a format: a % that is not a placeholder is written %% for it (counts in the limit)
