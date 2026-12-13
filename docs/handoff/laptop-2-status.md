@@ -117,8 +117,20 @@ the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; th
   scripts never move a setting: DS Store Items and Plant Upgrades back in place), merged into feat/time-controls;
   3c laptop2/hd-gui-test-fixes 028107a (the AI 4K Filter row on the Upscaling tab), merged into feat/hd-renderer.
 - Research: Plant's blank red main-menu sign is stock (the player-name sign, blank with no player loaded).
-- Full suites queued on this laptop's FIFO: feat/time-controls 4dbc137, feat/hd-renderer 42d50a2,
-  feat/scroll-bars-native 6d178df (logs in scratch\suites\).
+- Full suite feat/time-controls 4dbc137 (-n 2, 2h12m): 23 failed / 1950 passed / 844 skipped. Of the 16 failing tests,
+  10 are the lstrlenW harness crash (fixed by 7591b5d), 2 are rebuild tests using the wrong toolset, 1 is speed under
+  load, and 3 were stale tests; all reported, the fixes are below. feat/hd-renderer 42d50a2 and
+  feat/scroll-bars-native 6d178df are still queued (logs in scratch\suites\).
+- laptop2/tc-test-fixes b09f729 + 3dee2d8 (from 4dbc137): the committed-DLL rebuild tests take each DLL's own build
+  script toolset (tests/msvc_toolset.py) and skip only when it is missing; test_chem_slots' Plant settings list is up
+  to date; the translation census was rerun in the restored manifest order (same entries; laptop 1 rebuilds and
+  re-pins Translations.dll).
+- laptop2/unicode-loader-test 4decf78 (from feat/save-folder ec96afe): test_unicode_text's pinned-executable test
+  reads the loader tails from the manifest (it missed custom_save_folder). 19 passed.
+- laptop2/tk-main-thread 5965ba1 (from laptop2/scroll-bars-tk b2a71f3): Patch / Dry run and Restore no longer call
+  Tk from their worker (App._in_worker: queue + after(50) poll); the other workers were already safe.
+  tests/test_tk_main_thread.py guards the interpreter against any off-thread call and runs every worker path.
+  135 passed at -n 2.
 
 ## Queued (not started)
 - Owner request (2026-12-11, via VV and laptop 1): move everything about the picture to the Upscaling tab only: the
