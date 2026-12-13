@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 
+import fake_dialog  # noqa: E402
 import fish_patcher  # noqa: E402
 import test_every_patch as T  # noqa: E402
 
@@ -132,6 +133,18 @@ class Game:
     def in_dll(self, value: int) -> bool:
         module = self.world.module_at(value)
         return module is not None and module.name == DLL
+
+
+def dialog_scrolls(case: unittest.TestCase, g: Game, template: int, proc: int, param: int) -> None:
+    """The Time Controls dialog the button asked for: both scroll bars, always shown, and resizable
+    (scroll_both.h, run for real in the DLL against tests/fake_dialog.py's user32)."""
+    w = g.world
+
+    def install(name, handler, pop) -> None:
+        if ("user32.dll", name) in w.thunks:
+            g.emu.hook(w.thunks[("user32.dll", name)], handler, pop)
+    d = fake_dialog.check_scroll_both(case, g.emu, w.call, install, template, proc, param)
+    case.assertEqual(d.title, "Time Controls")
 
 
 @T._needs("fish")
@@ -283,7 +296,7 @@ class FishTests(unittest.TestCase):
         g = self.game(False)
         opened = []
         thunk = g.world.thunks[("user32.dll", "DialogBoxIndirectParamW")]
-        g.emu.hook(thunk, lambda e: opened.append(e.arg(4)) or 2, 20)
+        g.emu.hook(thunk, lambda e: opened.append((e.arg(1), e.arg(3), e.arg(4))) or 2, 20)
         for name in ("GetActiveWindow", "GetForegroundWindow"):
             key = ("user32.dll", name)
             if key in g.world.thunks:
@@ -305,6 +318,7 @@ class FishTests(unittest.TestCase):
         self.assertEqual(mouse(3, *inside), 1)
         self.assertEqual(len(opened), 1, "the release opens the dialog")
         self.assertEqual([n for n, _ in g.seen], ["mouse"])
+        dialog_scrolls(self, g, *opened[0])
 
 
 # ------------------------------------------------------------------ Plant Tycoon
@@ -425,7 +439,8 @@ class PlantTests(unittest.TestCase):
             self.assertIn(("button", 0xB6, 0, 505, 492), drawn)
             self.assertIn(("text", "Time Controls..."), drawn)
         opened = []
-        g.emu.hook(w.thunks[("user32.dll", "DialogBoxIndirectParamW")], lambda e: opened.append(1) or 2, 20)
+        g.emu.hook(w.thunks[("user32.dll", "DialogBoxIndirectParamW")],
+                   lambda e: opened.append((e.arg(1), e.arg(3), e.arg(4))) or 2, 20)
         for name in ("GetActiveWindow", "GetForegroundWindow"):
             if ("user32.dll", name) in w.thunks:
                 g.emu.hook(w.thunks[("user32.dll", name)], lambda e: 0, 0)
@@ -442,6 +457,7 @@ class PlantTests(unittest.TestCase):
         w.call(g.slot(PLANT_CLICK), 2, 400, 510, ecx=dialog)
         w.call(g.slot(PLANT_CLICK), 3, 400, 510, ecx=dialog)
         self.assertEqual(len(opened), 1, "Done's own clicks open nothing")
+        dialog_scrolls(self, g, *opened[0])
         self.assertEqual([n for n, _ in g.seen if n == "click"], ["click"] * 4)
 
 
@@ -453,15 +469,15 @@ class PlantTests(unittest.TestCase):
 # for these exact DLLs; WarpSymbolTests checks them against a fresh map when the toolset is installed).
 WARP_DLLS = {
     "fish": ("ftfp_ds_store", ROOT / "assets" / "fish_tycoon_ds_store" / "DS Store Items.dll",
-             "7E1694B1DEF698C4235EE781017EE847C415557D78418E0DD3F975955E8EE1C5",
-             {"@on_mouse@20": 0x10001380, "_buy": 0x10002250, "_tank_scene": 0x1002E678, "_free_on": 0x1002E66C,
-              "_money_on": 0x1002E668, "_warp_on": 0x100297EC, "_page_upgrades": 0x1002E670,
-              "___stdio_common_vswprintf_s": 0x1000EFA2}),
+             "D4A569C5361031DCF4E26406658C6DF76E7D46437A34B57861D7051219AC4D63",
+             {"@on_mouse@20": 0x10001380, "_buy": 0x10002250, "_tank_scene": 0x1002F67C, "_free_on": 0x1002F670,
+              "_money_on": 0x1002F66C, "_warp_on": 0x1002F668, "_page_upgrades": 0x1002F674,
+              "___stdio_common_vswprintf_s": 0x1000FFA2}),
     "plant": ("ftfp_plant_upgrades", ROOT / "assets" / "plant_tycoon_upgrades" / "Store Upgrades and Items.dll",
-              "6BD9DFF5B3AF6680D980B814C7798A35CED6E2D0B459CB76BDE52C7DCF69ED3A",
-              {"_on_click": 0x10004720, "_upgrades_view": 0x1002A254, "_boxes": 0x1002A24C,
-               "_free_upgrades": 0x10029944, "_money_on": 0x1002A4C8, "_warp_on": 0x1002A480,
-               "___stdio_common_vsprintf_s": 0x1000F6E1, "___stdio_common_vswprintf_s": 0x1000F722}),
+              "CE62D378330D91BA627586C693A123DD747D83C43C3F29FE387F0B53DB1E5CCE",
+              {"_on_click": 0x10004720, "_upgrades_view": 0x1002B258, "_boxes": 0x1002B254,
+               "_free_upgrades": 0x1002B150, "_money_on": 0x1002B4C8, "_warp_on": 0x1002B480,
+               "___stdio_common_vsprintf_s": 0x100106E1, "___stdio_common_vswprintf_s": 0x10010722}),
 }
 WARP_STALE = ("the committed {name} changed: put its new SHA-256 and the symbols tests/store_emulator.py's "
               "build_with_map gives into WARP_DLLS")
@@ -487,6 +503,15 @@ def _store(cls, game: str):
     return helper
 
 
+def warp_dialog_scrolls(case: unittest.TestCase, emu) -> None:
+    """Time Warp's hours dialog (time_warp_popup.h), as the store DLL asked for it: both scroll bars,
+    always shown, and resizable (scroll_both.h against tests/fake_dialog.py's user32)."""
+    template, proc, data = emu.dialogs[0]
+    d = fake_dialog.check_scroll_both(case, emu, emu.call, emu.hook_import, template, proc, data)
+    case.assertEqual(d.title, "Time Warp")
+    case.assertIn(("SetDlgItemInt",), d.calls, "its own WM_INITDIALOG ran too")
+
+
 @unittest.skipUnless(_warp_ready("fish"), "needs Unicorn and the vanilla Fish Tycoon")
 class FishWarpTests(unittest.TestCase):
     def warp(self, speed: int, hours: int = 2):
@@ -501,6 +526,7 @@ class FishWarpTests(unittest.TestCase):
             return 6                                                              # IDYES
 
         def ask_hours(e):
+            e.dialogs = [(e.arg(1), e.arg(3), e.arg(4))]                          # template, procedure, data
             e.write32(e.arg(4) + 4, hours)
             return 1
         emu.hook_import("MessageBoxW", message, 16)
@@ -523,6 +549,10 @@ class FishWarpTests(unittest.TestCase):
             self.assertEqual(emu.read32(emu.state + FISH_SPEED, signed=True), speed)
             self.assertEqual(messages[-1], f"Time Warp done: 2 hours played ({steps} age steps). $500 paid.")
 
+    def test_the_hours_dialog_scrolls(self) -> None:
+        emu, _updates, _messages = self.warp(10)
+        warp_dialog_scrolls(self, emu)
+
     def test_paused_is_refused_naming_resume(self) -> None:
         emu, updates, messages = self.warp(9999)
         self.assertEqual(updates, [])
@@ -543,6 +573,7 @@ class PlantWarpTests(unittest.TestCase):
             return 6
 
         def ask_hours(e):
+            e.dialogs = [(e.arg(1), e.arg(3), e.arg(4))]                          # template, procedure, data
             e.write32(e.arg(4) + 4, hours)
             return 1
         emu.hook_import("MessageBoxW", message, 16)
@@ -564,6 +595,10 @@ class PlantWarpTests(unittest.TestCase):
             self.assertEqual(updates, [speed], "no extra settling")
             self.assertEqual(emu.read32(emu.state + PLANT_SPEED, signed=True), speed)
             self.assertEqual(messages[-1], f"Time Warp done: 2 hours played ({units} age units). $500 paid.")
+
+    def test_the_hours_dialog_scrolls(self) -> None:
+        emu, _updates, _messages = self.warp(10)
+        warp_dialog_scrolls(self, emu)
 
     def test_paused_is_refused_naming_resume(self) -> None:
         emu, updates, messages = self.warp(10009)

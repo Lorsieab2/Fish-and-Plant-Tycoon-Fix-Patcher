@@ -11,6 +11,7 @@
 
 #include <windows.h>
 #include <wchar.h>
+#include "scroll_both.h"
 
 #define TC_MAX_SPEEDS 6
 #define TC_STATUS 200
@@ -67,6 +68,7 @@ static INT_PTR CALLBACK tc_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_INITDIALOG:
         SetWindowLongPtrW(dlg, DWLP_USER, lp);
+        scroll_both_attach(dlg);                       /* both bars, always shown, and resizable */
         tc_refresh(dlg, (const tc_game *)lp);
         SetForegroundWindow(dlg);
         return TRUE;
@@ -121,7 +123,8 @@ static void tc_show(const tc_game *g) {
     int i, count = g->count > TC_MAX_SPEEDS ? TC_MAX_SPEEDS : g->count;
     short y, height = (short)(64 + count * TC_ROW + 26);
     t.at = 0;
-    tc_dword(&t, DS_MODALFRAME | DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFOREGROUND);
+    tc_dword(&t, DS_MODALFRAME | DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFOREGROUND
+                 | WS_THICKFRAME | WS_HSCROLL | WS_VSCROLL);   /* both bars and a sizing border (scroll_both.h) */
     tc_dword(&t, WS_EX_TOPMOST);
     tc_word(&t, (WORD)(5 + count));                    /* status, Pause, Resume, the label, the speeds, Close */
     tc_word(&t, 0); tc_word(&t, 0); tc_word(&t, TC_WIDTH); tc_word(&t, (WORD)height);
