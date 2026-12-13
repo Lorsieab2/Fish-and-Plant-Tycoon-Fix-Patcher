@@ -7,7 +7,7 @@
 
 --file scans the file scripts/accept_translation.py WROTE (its repository path is read from
 target.txt, never through a shell), so the bytes committed are exactly the bytes scanned: its
-SHA-256 goes to $GITHUB_OUTPUT and the workflow refuses to commit anything else. --pr asks GitHub
+SHA-256 goes to $GITHUB_OUTPUT and the workflow refuses to keep anything else. --pr asks GitHub
 again, after the scan, which commit the pull request is at; when someone pushed meanwhile the run
 fails without speaking for the newer commit (its own run scans it).
 
