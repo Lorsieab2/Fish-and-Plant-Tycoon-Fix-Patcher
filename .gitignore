@@ -14,3 +14,6 @@ translations/*.txt
 translations/Shared/
 /Upscaled Art cache/
 /tools/
+
+# HD art: the BC3 copies of the big pictures, made at build time (src/package_hd_art.py make_bc3)
+assets/hd_art/*/*/bc3/
