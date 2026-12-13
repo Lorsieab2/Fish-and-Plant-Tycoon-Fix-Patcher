@@ -1,214 +1,315 @@
-# Fish Tycoon: "Stretch to Screen" (plan)
+# Stretch to Screen for Fish Tycoon: investigation and plan
 
-Status: plan only (laptop 2, 2026-12-12). No code, no binaries. Read against `main` 930d8ce.
+Status: plan only, no code. Laptop 2, 2026-12-12. The Upscaling tab (draft PR #128, branch `feat/upscaling-fit`)
+offers **Picture size: Off / Stretch to Screen**. Plant Tycoon can stretch. Fish Tycoon can't yet, so the tab greys
+its Stretch to Screen out (`UPSCALING_STRETCH_GAMES = {"plant"}`). This plan is what Fish needs.
 
-## The design (owner, final 2026-12-12)
+Sources read: `native/` at origin/main 930d8ce. The native tree is the same on `feat/upscaling-fit` eceb2f0, so the C
+line numbers below hold on both. The Python line numbers are from `feat/upscaling-fit`. The vanilla `Fish Tycoon.exe`
+(tests/ldw_paths.py `VANILLA_GAMES`, read-only) was read statically with pefile and capstone. No game was run and no
+DLL was built: the 14.51 toolchain is not on this laptop. Labels: **proved** means seen in the source or the
+disassembly and re-checked; **likely**; **unknown**.
 
-From VV's Upscaling tab plan (VV PR #1001, VV main 31e0107f9, `docs/wip/upscaling-tab-plan.md`), as laptop 1
-relayed it:
+## Short version
 
-- Picture size is **Off** or **Stretch to Screen**. Off by default and in Owner's Defaults.
-- Filter off + Stretch: `Sharp Picture.dll` ships with `Style=pixel-sharp` and `Stretch=1`.
-- Filter on + Off: `Stretch=0`.
-- Filter on + Stretch: `Stretch=1`.
+- The mouse mapping is already per axis. `to_picture` maps x with the rectangle's x and width, and y with its y and
+  height, on its own. So a stretched rectangle `(0, 0, cw, ch)` maps exactly, with no new mouse code. **proved**
+  (ftfp_fish_window.c:137-142, 245-249, 301-310)
+- Only the rectangle has to change, in three DLLs that each work it out for themselves: Maximizable Window's
+  `fit_picture`, Sharp Picture's `sp_stretch` (forced to 0) and Upscaled Art's `ua_fit(..., 0, 0, ...)`. All three
+  read one key: `Stretch=` in the `Sharp Picture.ini` the patcher already writes, with the same "`== 1`" rule.
+  Then they can never disagree.
+- The shared filter (`sharp_picture.h`) needs no change. `sp_fit` with `sp_stretch = 1` already returns
+  `(0, 0, cw, ch)`, and both shaders scale each axis separately. Plant uses that path today. **proved**
+  (sharp_picture.h:92-98; sharp_picture.hlsl `pixel_sharp_at` uses a `float2` scale)
+- No exe bytes change, and Big Window.dll and DS Exclusive Fish.dll don't change. **proved** (see "DLLs to rebuild")
 
-Plant Tycoon already stretches (`ftfp_plant_sharp_picture.c` reads `Stretch=` from `Sharp Picture.ini`; its Big
-Window asks `FtfpSharpPictureRect` where the picture went, so the mouse follows). Fish Tycoon can't yet. The GUI
-grays out Fish's Stretch until this lands.
+## 1. What the vanilla game does with the mouse (static)
 
-## Why Fish can't stretch today
+Imports of `Fish Tycoon.exe`, read with pefile: **proved**
+- From SDL.dll it takes `SDL_GetMouseState` (slot 0x44015C, thunk 0x42A5B8) and `SDL_PollEvent` (0x440194,
+  thunk 0x42A60C). It does **not** import `SDL_WarpMouse`.
+- From USER32 it takes only `GetDesktopWindow`, `GetWindowRect`, `ShowWindow`, `IsIconic`, `SetForegroundWindow`,
+  `GetActiveWindow`, `MessageBoxA` and `wsprintfA`. It does **not** import `GetCursorPos`, `ScreenToClient` or
+  `ClientToScreen`.
 
-Two DLLs draw Fish Tycoon's scaled window, and the mouse mapping lives in only one of them:
+Every call of those thunks and slots (a linear scan for `E8 rel32` to the thunk and `FF 15 [slot]`): **proved**
+- `SDL_GetMouseState`: 0x402084 (the button bit only, `and eax, 1`), 0x407BA6, 0x408670 (where the game draws its
+  own cursor; it clamps to the picture's width and height at `[esi+8]` / `[esi+0xC]`).
+- `SDL_PollEvent`: 0x403DDB, 0x403EFC.
+- `SDL_SetVideoMode`: 0x403D27, 0x403D4B, 0x407CC7, 0x40877C. `SDL_Flip`: 0x408736. These match the comments in
+  Maximizable Window.
+- 0x407C78 / 0x407C7F: `GetWindowRect(GetDesktopWindow())`, saved at `[esi+0x10]` / `[esi+0x14]` once at start,
+  before the first video mode. It is not a mouse read. What the game uses it for is **unknown**, but it can't see
+  how the window is fitted.
 
-- **Maximizable Window.dll** (`native/ftfp_fish_window`) wraps `SDL_SetVideoMode` and `SDL_Flip`. At any client
-  size other than 800x600 it draws the picture with GDI (HALFTONE, or COLORONCOLOR when that is too slow) into
-  `fit_picture()`'s kept-shape rectangle, with black bars. It also maps the mouse back to the picture for that same
-  rectangle, in both places SDL reads it:
-  - the button and move messages, in its window procedure (`picture_point`);
-  - SDL's own pointer reads (`GetCursorPos` + `ScreenToClient` in `DIB_PumpEvents`), through SDL.dll's
-    `ScreenToClient` import slot (`hook_screen_to_client`).
+So the game sees the mouse only through SDL: through the window messages SDL turns into events, and through SDL's own
+`GetCursorPos` + `ScreenToClient` in its event pump. Maximizable Window already maps both (the window procedure,
+and SDL.dll's ScreenToClient import slot). The game never moves the pointer itself, so nothing ever maps back from
+picture to window. **proved**
 
-  Both mappings go through `scaled(&f, &client)`, which returns the rectangle.
-- **Sharp Picture.dll** (`native/ftfp_fish_sharp_picture`) wraps the same `SDL_Flip` slot after Maximizable Window,
-  and draws the filter into a Direct3D 9Ex device of its own, in exactly Maximizable Window's rectangle:
-  `sp_stretch = 0` and `sp_round = 0` (rounded down as `fit_picture` rounds). It never touches the mouse. If
-  Direct3D fails, the picture isn't 32 bits, or the window is 800x600 or full screen, the flip goes on to
-  Maximizable Window's GDI path.
+## 2. The mouse mapping for a non-uniform scale
 
-So the rule is: whatever draws, the rectangle must be Maximizable Window's, because that is where the mouse is
-mapped. Stretch has to change that one rectangle, and Sharp Picture has to follow it.
+Maximizable Window's mapping (ftfp_fish_window.c:137-142):
 
-## 1. The changes, DLL by DLL
+```
+to_picture(v, origin, size, picture) = v < origin ? 0 : min(floor((v - origin) * picture / size), picture - 1)
+```
 
-### Who reads `Stretch=`: Sharp Picture reads it, and tells Maximizable Window
+`picture_point` (245-249) and `hook_screen_to_client` (301-310) call it once for x with `(f.x, f.w, 800)` and once
+for y with `(f.y, f.h, 600)`. No term mixes the axes. With the stretched rectangle `f = (0, 0, cw, ch)`:
 
-Recommended: **`Sharp Picture.dll` reads `Stretch=` from its own `Sharp Picture.ini`** (exactly as Plant's does:
-`GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini) == 1`). It then **hands it to Maximizable Window
-through a new export**. Maximizable Window never opens the ini itself.
+```
+x_picture = min(floor(x_client * 800 / cw), 799)     (x_client < 0 -> 0)
+y_picture = min(floor(y_client * 600 / ch), 599)     (y_client < 0 -> 0)
+```
 
-Why this way round, rather than Maximizable Window finding the ini beside itself:
+- Each axis has its own scale, sx = cw / 800 and sy = ch / 600. Picture pixel px covers window columns
+  `[px * sx, (px + 1) * sx)`, and the floor picks exactly that pixel. This is the same rule as today's bars, with
+  the origin at 0. **proved** (the formula)
+- The corners map to the corners: (0, 0) maps to (0, 0), and (cw - 1, ch - 1) maps to (799, 599) whenever
+  cw >= 800 and ch >= 600. Below 800 on an axis (Maximizable Window lets each axis shrink to half, 400 or 300, at
+  ftfp_fish_window.c:262-263), some picture pixels can't be reached on that axis. That is also true today. **proved**
+- A captured drag outside the window clamps per axis to 0 or 799 / 599, as the test
+  `test_captured_mouse_outside_the_window_clamps` already shows for bars. **proved**
+- The cursor the player sees is the game's own, drawn at SDL_GetMouseState (0x408670). That value comes through the
+  ScreenToClient hook, so it is the same picture point the click gets, on both axes. **proved** for bars by
+  `test_sdls_pointer_and_clicks_agree_at_every_size`, which runs the real SDL.dll code. The same code runs with the
+  new rectangle, so this is **likely** for stretch until that test runs with it (section 5).
+- Drawing and mapping agree because all three drawers use the same rectangle (section 3) and draw pixel px inside
+  that span. Pixel-Sharp uses per-axis blocks (`float2 scale = fitRect.zw / fitMap.xy`). The AI 4K Filter's
+  Catmull-Rom fit runs one pass per axis, each with its own ratio (sharp_picture.h:245-256). GDI's StretchDIBits
+  takes the destination width and height separately. **proved** (source); the picture quality is checked by the
+  harness (section 5).
 
-- **One reader, one switch.** The filter and the mouse can't disagree, because Maximizable Window's flag is the
-  only one and Sharp Picture's `sp_stretch` is set from what Maximizable Window accepted.
-- **No stale stretch.** Stretch is on only when `Sharp Picture.dll` is actually loaded (its setting is on) *and*
-  its ini says `Stretch=1`. A `Sharp Picture.ini` left behind in the companion folder after the setting is turned
-  off can't make the window stretch, because nothing loads the DLL that would read it. (I didn't confirm whether a
-  re-patch clears that folder; this way it doesn't matter.)
-- **The design already guarantees it.** Stretch on always ships `Sharp Picture.dll` (Filter off + Stretch ships
-  it as Pixel-Sharp). And Fish's Sharp Picture already `requires_settings: ["maximizable_window"]`.
-- **It's the Plant pattern, reversed.** Plant's Big Window asks Sharp Picture (`FtfpSharpPictureRect`). Here the
-  DLL that owns the mouse is Maximizable Window, so Sharp Picture asks it.
+## 3. The DLL changes, by file, function and line
 
-### Maximizable Window.dll (`native/ftfp_fish_window/ftfp_fish_window.c`, `.def`)
+### 3a. `native/ftfp_fish_window/ftfp_fish_window.c` (Maximizable Window.dll): the rectangle and the GDI drawing
 
-1. A file-level flag, `static int stretch_to_screen;` (0 by default, so stock behaviour without Sharp Picture).
-2. A new export, `int __stdcall FtfpWindowStretch(int on)`:
-   - sets `stretch_to_screen = on != 0` **only when `installed`** (its three slots are ours);
-   - returns the value now in force (1 = stretching). When not installed, it returns 0 and changes nothing.
+1. **Header comment, lines 27-33 and 52-53.** Say that with Stretch to Screen the picture fills the client area (and
+   the monitor, for the screensaver), and the mouse is mapped per axis.
+2. **Includes, line 60-62.** Add `#include <wchar.h>` and `extern IMAGE_DOS_HEADER __ImageBase;` so the DLL can find
+   its own folder, as `ftfp_fish_sharp_picture.c:32` does.
+3. **Statics, after line 114.** Add `static int stretch; /* Stretch=1 in "Sharp Picture.ini" beside this DLL */`.
+4. **`fit_picture`, lines 122-134.** Add a fifth parameter, `int stretch_to_fill`. When it is set, return
+   `{0, 0, client_w, client_h}` before the aspect-ratio branch. The flag has to be a **parameter, not a global
+   read**: tests/test_sharp_picture.py:217-224 (`_fish_fit_header`) copies `fit_picture` out of this file by regex
+   into the harness, and a global read would not compile there. **proved**
+5. **`scaled`, line 161.** Call `fit_picture(client->right, client->bottom, screen->w, screen->h, stretch)`. This is
+   the only caller. `paint_scaled`, `window_proc` and `hook_screen_to_client` all get the rectangle from `scaled`,
+   so nothing else changes. **proved** (grep: `fit_picture` is called only at line 161)
+6. **`paint_scaled`, lines 230-233.** No change. With f = (0, 0, cw, ch), each `fill_black` gets an empty rectangle
+   and returns at line 167, and `StretchDIBits` (236) draws over the whole client area. **proved**
+7. **`window_proc` WM_GETMINMAXINFO, lines 256-266.** No change. The minimum is half the picture on each axis, which
+   is fine for stretch.
+8. **`FtfpStartup`, line 543.** Before `install()`, read the key from the folder this DLL is in:
+   `GetModuleFileNameW((HMODULE)&__ImageBase, ...)`, swap the file name for `Sharp Picture.ini`, then
+   `stretch = GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini) == 1;`. This is the exact expression
+   ftfp_plant_sharp_picture.c:247 uses. A missing ini, a missing key or any value other than 1 means bars: today's
+   behaviour, byte for byte in what it draws. Wrap it in the existing `__try` style.
+   - Why `Sharp Picture.ini` and not a new `Maximizable Window.ini`: the patcher already writes `Stretch=` there,
+     and the Upscaling tab ships Sharp Picture.dll whenever Stretch to Screen is chosen
+     (`upscaling_companion_needed`, gui :267-270). With one key, Maximizable Window, Sharp Picture and Upscaled Art
+     can't disagree. Both files are in `Fish Tycoon Fix Patcher DLLs\` (manifest destinations). **proved**
+   - DS Exclusive Fish.dll loads this DLL by its path in the same folder (`test_ds_fish_dll_loads_the_window_dll`),
+     so `__ImageBase` finds the same folder either way. **likely**
+   - This adds two kernel32 imports (`GetModuleFileNameW`, `GetPrivateProfileIntW`). The Unicorn fixture in
+     tests/test_fish_window.py must hook both (section 5).
 
-   Add `FtfpWindowStretch = _FtfpWindowStretch@4` to the `.def`.
-3. `scaled()`: where it now sets `*f = fit_picture(...)`, use the whole client area when stretching:
-   `f = {0, 0, client->right, client->bottom}`, else `fit_picture(...)` as now.
-   - Leave `fit_picture` itself unchanged. `tests/test_sharp_picture.py` (`_fish_fit_header`) copies it into the
-     Direct3D harness by regex, and it stays the kept-shape fit.
-4. Nothing else needs to change. Everything that draws or maps already goes through `scaled()`:
-   - `paint_scaled`: its four `fill_black` calls are empty rectangles when `f` is the whole client area (each
-     returns early on `right <= left || bottom <= top`);
-   - `StretchDIBits` gets the whole client area;
-   - `timed_draw`'s HALFTONE-to-COLORONCOLOR step-down works per client size as before;
-   - `picture_point` and `hook_screen_to_client` call `to_picture(v, 0, client_w, 800)`, which is correct for a
-     stretch: the two axes simply have different scales;
-   - at exactly 800x600, `scaled()` still returns 0 first, so it stays stock.
-5. Update the header comment: "kept shape" becomes "kept shape, or stretched to fill when Sharp Picture asks".
+### 3b. `native/ftfp_fish_sharp_picture/ftfp_fish_sharp_picture.c` (Sharp Picture.dll): stop forcing bars
 
-### Sharp Picture.dll, Fish (`native/ftfp_fish_sharp_picture/ftfp_fish_sharp_picture.c`)
+1. **Header comment, lines 13-18.** Replace "The picture always keeps its shape here (no stretch)..." with: black bars
+   or stretched, whichever `Stretch=` says. This is the rectangle Maximizable Window maps, because both read the
+   same key.
+2. **`FtfpStartup`, line 217.** Change `sp_stretch = 0;` to a default of 0. Then, inside the existing ini block
+   (lines 221-226, right after `wcscat_s(ini, 1024, L"Sharp Picture.ini")`), add
+   `sp_stretch = GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini) == 1;`.
+3. **Line 218, `sp_round = 0;`.** Keep it. It only affects bars, and under stretch `sp_fit` returns before rounding
+   (sharp_picture.h:93-98). **proved**
+4. Nothing else. `scaled()` (75-90) already leaves out full screen, the 800x600 size and minimised windows. `draw()`
+   and `window_proc` pass the client size to `sp_show`, which calls `sp_fit` (sharp_picture.h:323). **proved**
+5. No `FtfpSharpPictureRect` export is needed for Fish. Plant needs one because its Big Window maps the mouse itself.
+   In Fish, Maximizable Window maps the mouse and works out the same rectangle itself. **proved**
+   (ftfp_plant_sharp_picture.c:259-265; ftfp_fish_big_window.c does no mouse work)
 
-1. In `FtfpStartup`, after `sp_read_style(ini)`, read the wish:
-   `want = GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini) == 1` (only when the ini path was built).
-2. After `install()` succeeds, ask Maximizable Window. Take
-   `GetProcAddress(GetModuleHandleA("Maximizable Window.dll"), "FtfpWindowStretch")` and set
-   `sp_stretch = fn != NULL && fn(want) == 1`.
-   - If the export is missing (an older `Maximizable Window.dll`), or Maximizable Window isn't installed,
-     `sp_stretch` stays 0. Then both DLLs keep the bars and the mouse still matches.
-   - `sp_round = 0` stays. It is unused while stretching (`sp_fit` returns the whole client area first).
-3. If `install()` fails, don't call the export at all. Then Maximizable Window keeps bars, and its own GDI path
-   draws them with the mouse matching.
-4. Update the comments: "The picture always keeps its shape here (no stretch)" becomes "bars, or stretched to
-   fill (`Stretch=1`), as Maximizable Window maps the mouse".
-5. Add `Stretch=` to the log line, e.g. `Sharp Picture: installed (stretch)`. This is optional; it helps owner bug
-   reports.
+### 3c. `native/ftfp_fish_upscaled_art/ftfp_fish_upscaled_art.c` (Upscaled Art.dll): same rectangle
 
-### Nothing else in native/
+Upscaled Art is hidden in this release (`UPSCALED_ART_HIDDEN = True`, fish_patcher.py:578), so it never runs. It is
+still shipped in the same companion, and it hard-codes bars at two places. Change it in the same pass so the
+mismatch can't turn up when it is un-hidden:
+1. **Header comment, lines 25-27.** Say bars or stretched, the same as 3b.
+2. **New static plus `FtfpStartup`, line 393-401.** Add `static int ua_stretch;` and read it from the same ini with
+   the same expression. `ua_beside((HMODULE)&__ImageBase, ini, L"Sharp Picture.ini")` from
+   `../common/upscaled_art.h` builds the path, as `ua_chosen` does (upscaled_art.h:1681-1688).
+3. **`present`, line 268, and `window_proc`, line 287.** Change `ua_fit(cw, ch, 0, 0, ...)` to
+   `ua_fit(cw, ch, ua_stretch, 0, ...)`. `ua_fit` already handles stretch (upscaled_art.h:1510-1516). **proved**
 
-- `common/sharp_picture.h` already does stretch (`sp_fit` with `sp_stretch`), so no change.
-- Big Window and DS Exclusive Fish don't change (see 2).
+If the owner wants the smallest change, 3c can wait. Then this DLL is not rebuilt, and it must stay hidden until it
+is. The recommended plan is to include it.
 
-### Patcher side (laptop 1's Upscaling tab work; listed so nothing is missed)
+### 3d. Not changed
 
-- `fish_patcher.sharp_picture_ini` is game-neutral. It already writes `Stretch=0/1` into
-  `Fish Tycoon Fix Patcher DLLs/Sharp Picture.ini` from the fit it's given (`picture_styles.ini_text`). Only the
-  Upscaling tab's mapping (Off → `bars`, Stretch to Screen → `stretch`) and un-graying Fish's choice are needed.
-- Stretch to Screen in Fish needs Maximizable Window on, because without it the window can't be resized. Gray
-  out the choice (or turn Maximizable Window on with it) when Maximizable Window is off, the same way Sharp
-  Picture already requires it.
-- The Maximizable window setting's summary and description (`scripts/pin_fish_window.py`, `SETTING`) say "keeping
-  its shape". Add "or stretched to fill, with Stretch to Screen on the Upscaling tab".
+- `native/common/sharp_picture.h`, `sharp_picture.hlsl`, `upscaled_art.h`: **proved** (above).
+- `native/ftfp_fish_big_window/ftfp_fish_big_window.c` and `native/common/big_window.h`: section 4.
+- `native/common/sharp_picture_harness.c`: test only, never shipped. It does change: `run_fit` at lines 25-50 is
+  covered in section 5.
 
-## 2. How it fits with the rest
+### 3e. Patcher side (on top of `feat/upscaling-fit`; Python, not DLLs)
 
-| Situation | What happens with Stretch to Screen |
-|---|---|
-| **Big Window** (`ftfp_fish_big_window`) | Opens the client area at 1024x768, or the largest 4:3 size that fits the work area. That is 4:3, so stretched and kept-shape are the same picture. Stretch first shows when the player resizes or maximizes. No change, no rebuild. |
-| **Fullscreen** (the game's option) | A real 800x600 display mode, left to SDL. Both DLLs step aside (`fullscreen` / `SDL_FULLSCREEN`). Stretch has no effect; the monitor or graphics driver decides. No change. The tab's help text might say "in a window". |
-| **The screensaver** (windowed) | Maximizable Window makes the window borderless over its monitor, and the picture goes through the same `scaled()`. So with Stretch on, the tank fills the whole monitor (on 16:9, stretched) instead of having bars. A click or key still ends it, and the window comes back exactly as it was. Recommended: keep that. It *is* "Stretch to Screen", and it needs no extra code. Keeping bars only for the screensaver would need a second rectangle for the mouse while it runs. It's an owner call only if they want bars there. |
-| **Filter off, Stretch on** | The design ships `Sharp Picture.dll` with `Style=pixel-sharp`, `Stretch=1`, so Pixel-Sharp draws the stretch. |
-| **Sharp Picture fails** (no Direct3D 9Ex, a non-32-bit surface, a device error: `sp_fail`) | The flip falls through to Maximizable Window's own HALFTONE path. Its flag is already set, so it **stretches too** and the mouse still matches. This is the case the single switch exists for. |
-| **Sharp Picture off, Stretch somehow on** (an old settings file, or a hand-edited ini) | `Sharp Picture.dll` isn't loaded, so nobody calls `FtfpWindowStretch` and Maximizable Window keeps bars. Safe. |
-| **Back at 800x600** (window restored) | Stock: `scaled()` returns 0 before looking at the flag. |
-| **Shrunk below 800x600** (down to half, `WM_GETMINMAXINFO`) | Stretch works the same way. Each axis maps with its own scale, clamped to 0..799 and 0..599. |
+- `src/fish_patcher.py:976-977`: the Fish build passes the literal `"bars"`. Pass
+  `getattr(args, "sharp_picture_fit", None)` as plant_patcher does, and drop the "always keeps its shape" comment.
+- `src/tycoon_fix_patcher_gui.py:176-179`: set `UPSCALING_STRETCH_GAMES = {"fish", "plant"}`, and remove
+  `UPSCALING_FISH_STRETCH_NOTE` and its use at 1213-1217.
+- **Maximizable Window off** (owner question, below). Fish's `sharp_picture` setting requires `maximizable_window`
+  (manifest `requires_settings`). The GUI adds `sharp_picture` for a stretch without the filter (gui :1478-1483),
+  and then `check_setting_requirements` (fish_patcher.py:289-305) raises "needs Maximizable window" when that
+  setting is off. **proved** The same thing happens already with HD art and the filter off, and Maximizable Window
+  off.
+  - **Recommended:** Fish's Stretch to Screen is greyed out and counts as Off while Maximizable Window is off,
+    with a one-line note, the way Strength is greyed out while the filter is off.
+  - Or: choosing Stretch turns Maximizable Window on.
+- `data/fish_manifest.json`: Maximizable window's summary and description ("keeping its shape") and Sharp Full
+  Screen Picture's description ("the same black bars") each gain "or stretched to fill it, with Stretch to Screen on
+  the Upscaling tab". New pins too (section 6).
+- Translations: the changed manifest texts, the new GUI note, and the removed Fish note must go through the
+  Translations catalogue, as every patch's visible text does.
+- CHANGELOG: drop "For now Stretch to Screen is Plant Tycoon only".
 
-## 3. How the tests prove it
+## 4. How it works with each mode
 
-The rule to prove: **at every window size, the pointer lands on the same game pixel that is drawn under it, for
-the button messages and for SDL's own pointer reads, with bars and with stretch.**
+| Mode | What happens with Stretch to Screen | Label |
+|---|---|---|
+| Maximizable Window **off** | The window is fixed at 800x600 and no Fish DLL draws scaled. Sharp Picture can't be installed without it (requires_settings), so Stretch has nothing to stretch. Recommended: greyed out (3e). The screensaver is the stock 800x600 display-mode switch. | proved |
+| Maximizable Window **on**, window at 800x600 | Stock: every `scaled()` returns 0 at the picture's own size (MW :159, SP :86, UA :241), so SDL flips 1:1 and the mouse is untouched. | proved |
+| Resized or maximized window | The picture fills the client area, on any shape of client area, and the mouse is mapped per axis. Exactly 4:3 sizes look the same as bars. Any other size has no bars. A maximized window on a 16:9 screen is about 1.33x wider than it is tall. | proved (code), live look needed |
+| **Big Window** on | Big Window makes the client area `4k x 3k` (1024x768, or the largest 4:3 size that fits, `bw_client_size`, big_window.h). Stretch gives exactly the bars rectangle there, so it opens the same. It differs only after the player resizes or maximizes the window. No change to Big Window.dll. | proved |
+| **Fullscreen** (the game's Options) | A real 800x600 display mode. MW sets `fullscreen` (:475) and leaves it to SDL, and SP and UA check `SDL_FULLSCREEN`. Stretch has no effect. How a widescreen monitor shows 800x600 is up to the GPU or monitor's own scaling setting. | proved (DLLs) / unknown (what the owner sees) |
+| **Screensaver**, windowed | `enter_borderless` (:396-423) makes the window a borderless popup over the whole monitor. With stretch the tank fills the monitor (for example 1707x1067 at 150% on 2560x1600). A click ends it and `leave_borderless` restores the window. The click that ends it only needs to reach the game, and it is mapped per axis like any other. | proved (code) |
+| **Screensaver** with the Fullscreen option on | The stock mode switch. Unchanged. | proved |
+| Sharp Picture's Direct3D fails | `sp_fail()`, and the flip goes on to Maximizable Window, which draws with GDI. That is stretched too, because MW reads the same key. The mouse is unchanged. | proved (code) |
+| Filter off, Stretch on | The GUI ships Sharp Picture.dll in the plain Pixel-Sharp style (`upscaling_style`). Per-axis whole-number blocks, seams blended. | proved (code) |
+| Minimised | Every `scaled()` returns 0 (`IsIconic`). | proved |
+| GDI speed at a large stretched size | `timed_draw` (:186-201) already drops to COLORONCOLOR at a size where HALFTONE takes over 11 ms. Stretch draws no more pixels than a maximized window with bars plus the bar area, so the speed is about the same. | likely |
 
-### `tests/test_fish_window.py` (Unicorn, the real DLL rebuilt byte for byte, the real SDL.dll)
+## 5. Test proof needed
 
-- **Maths:** a `stretch_fit(cw, ch) = (0, 0, cw, ch)` beside `fit()`.
-  - Over `FitMathsTests.SIZES` (they include 1920x1017, 1000x600 and 800x900, which aren't 4:3), the game pixel
-    at the centre of each client block maps back to itself:
-    `to_picture((2*gx+1)*cw // 1600, 0, cw, 800) == gx` for a spread of `gx`, and the same for `gy`.
-  - When enlarged, every game column and row is reachable.
-- **The export:**
-  - Before install, `FtfpWindowStretch(1)` returns 0 and changes nothing.
-  - After install it returns 1. `FtfpWindowStretch(0)` returns 0 and brings the bars back.
-- **Drawing:** with stretch, `StretchDIBits` gets destination `(0, 0, cw, ch)` and there are no `FillRect` calls.
-  Without stretch, the existing assertions stand unchanged.
-- **The mouse, both paths:** re-run `test_mouse_reaches_sdl_in_picture_coordinates` and
-  `test_sdls_pointer_and_clicks_agree_at_every_size` with stretch on, with `stretch_fit` in place of `fit`:
-  - the messages, through the DLL's window procedure, then SDL's real `WinMessage`;
-  - the pointer, through SDL's real `DIB_PumpEvents` → hooked `ScreenToClient` → `SDL_GetMouseState`;
-  - the button events and `SDL_GetMouseState` must be the same game pixel at every size.
+Everything below runs without launching the game, in the style of `tests/`. The MSVC/Unicorn ones need the pinned
+14.51 toolset (`E.toolchain_ready()`), so they run on laptop 1 or after the toolchain is installed.
 
-  A subTest per mode keeps the bars cases exactly as they are.
-- **The screensaver:** with stretch on, `enter_borderless` and then a flip draw into the whole monitor rectangle
-  (`MONITOR_RECT`). A click at a monitor corner maps to (0, 0) / (799, 599).
+**tests/test_fish_window.py**
+- `FitMathsTests`: give the Python `fit()` a `stretch` argument. Add `test_stretch_fills_the_client_area`
+  (`(0, 0, cw, ch)` for every size in `SIZES`), `test_stretch_edges_map_to_the_game_edges` (0 and 799 / 599 on each
+  axis, at non-4:3 sizes such as 1920x1017, 1707x1067, 1000x900 and 640x900) and
+  `test_every_game_pixel_is_reachable_when_stretched` (cw >= 800, ch >= 600).
+- Fixture: hook `GetModuleFileNameW` and `GetPrivateProfileIntW` (the second returns the test's `Stretch`, default
+  absent). **All existing tests must pass unchanged with no ini.** That is the proof that Off is today's behaviour.
+- New emulated tests, with Stretch=1 unless noted:
+  - `test_stretch_draws_over_the_whole_client_area`: `StretchDIBits` gets destination `(0, 0, cw, ch)`, and there
+    is no non-empty `FillRect`.
+  - `test_stretch_mouse_reaches_sdl_per_axis`: a copy of `test_mouse_reaches_sdl_in_picture_coordinates` with the
+    stretched rectangle.
+  - `test_stretch_sdls_pointer_and_clicks_agree`: a copy of `test_sdls_pointer_and_clicks_agree_at_every_size`,
+    which runs the real SDL.dll WinMessage, DIB_PumpEvents and SDL_GetMouseState.
+  - `test_stretch_own_size_is_stock`: 800x600 still flips through SDL, and the mouse is untouched.
+  - `test_stretch_screensaver_fills_the_monitor`: borderless at `MONITOR_RECT`, a draw of `(0, 0, 1707, 1067)`, a
+    click at (1706, 1066) reaches SDL as (799, 599), and the window comes back exactly.
+  - `test_stretch_key_rule`: `Stretch=0`, `2`, `-1` and a missing key all draw bars. Only `1` stretches.
+- Pin test `test_companion_dll_is_pinned_and_present` with the new hash (section 6). The emulator also checks that a
+  rebuild comes out byte-for-byte the committed DLL.
 
-### `tests/test_scaled_window_clicks.py` (the whole game path)
+**tests/test_sharp_picture.py and native/common/sharp_picture_harness.c**
+- `_fish_fit_header` (217-224) still copies `fit_picture`, now with the fifth parameter.
+- `run_fit` (harness :25-50): loop `s` over 0 and 1, set `sp_stretch = s`, compare `sp_fit` with
+  `fit_picture(cw, ch, 800, 600, s)`. Change the edge-mapping guard from `w >= SP_FRAME_W` to
+  `w >= SP_FRAME_W && h >= SP_FRAME_H`. Under stretch, h can be under 600 while w is over 800, and the y check would
+  then fail for the reason in section 2, not because of a bug. Print `fit ok N sizes` for both.
+  `test_fish_draws_in_maximizable_windows_rectangle` stays as it is.
+- `check_frame` (:356-357): add the Fish cases `(1920, 1080, 1)` and `(1707, 1067, 1)`, asserting
+  `rect == (0, 0, w, h)` and the same reference bars as Plant's stretch case. Pixel-Sharp at Strength 0 with
+  stretch for Fish too.
+- Source checks: Fish's `Sharp Picture.dll` source, `ftfp_fish_window.c` and `ftfp_fish_upscaled_art.c` each contain
+  `GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini) == 1` (the same key and rule as Plant's existing
+  check at :118). Fish's source no longer contains `sp_stretch = 0;   /* Maximizable Window's bars, always */`.
+- `test_the_ini_holds_the_settings_windows_choice`: run the fit loop for `manifest("fish")` too
+  (`Fish Tycoon Fix Patcher DLLs/Sharp Picture.ini`, `Stretch=1`).
+- `test_the_upscaling_tabs_picture_size`: `UPSCALING_STRETCH_GAMES == {"fish", "plant"}`;
+  `chosen_upscaling_fit(app, "fish") == "stretch"`; `saved_upscaling_fits` keeps Fish's stretch; and Fish with
+  Maximizable Window off gives "off" and builds without a PatchError (or turns MW on, whichever the owner picks).
 
-Run `test_every_tank_button_and_arrow` and `test_a_fish_carried_to_every_tank` in both modes over its `SIZES`
-(1920x1017 and 1366x705 are where stretch and bars differ most). Every tank button, arrow and carried fish must
-reach its control when stretched.
+**A static pefile test (new, small; tests/test_fish_window.py)**
+- `test_the_game_reads_the_mouse_only_through_sdl`: the vanilla exe imports no `GetCursorPos`, `ScreenToClient`,
+  `ClientToScreen`, `SetCursorPos` or `SDL_WarpMouse`, and `SDL_GetMouseState` / `SDL_PollEvent` are called only
+  from the five sites in section 1. This pins down the reason the mapping covers every mouse read.
 
-### `tests/test_sharp_picture.py`
+**Unchanged and must still pass**
+- Every `patched_sha256_by_settings` exe pin, `test_every_combination_is_pinned` and
+  `test_pins_match_the_vanilla_executable`. Only companions change.
+- Plant's sharp-picture and Big Window tests. The Plant DLLs should rebuild byte-identical (section 6).
 
-- **Source rows:**
-  - Fish's source reads `Stretch` with the same `GetPrivateProfileIntW` call as Plant's;
-  - it asks `FtfpWindowStretch`;
-  - it no longer sets `sp_stretch = 0` unconditionally.
-- **The ini:** extend `test_the_ini_holds_the_settings_windows_choice` to the Fish manifest, with path
-  `Fish Tycoon Fix Patcher DLLs/Sharp Picture.ini`. The same `Stretch=0/1` rows.
-- **The Direct3D harness** (`test_fish_draws_in_maximizable_windows_rectangle`): add Fish cases with
-  `stretch=1` (1920x1080, 2560x1440, and a non-4:3 one such as 1366x705). Assert `rect == (0, 0, w, h)`, which
-  is exactly Maximizable Window's stretched `f`. The bars cases keep comparing with `fit_picture`.
-- **The flip in Unicorn** (`test_fish_flip` area): run `FtfpStartup` with a stub `Maximizable Window.dll` export:
-  - with `Stretch=1` in the ini, the stub is called with 1;
-  - with `Stretch=0`, or no ini, it's called with 0 or not at all;
-  - with the export missing, nothing fails and bars stay.
+**What a live check must look at** (later, under the idle-PC and heavy-job lock rules; screenshots by window capture)
+1. Windowed 800x600 with Stretch to Screen: the same as Off. `Sharp Picture.log` says installed.
+2. Drag the window wide (about 1600x600) and tall (about 800x1000), then maximize it on a 16:9 screen. There are no
+   black bars, and the picture fills the window with the filter on (AI 4K) and off (Pixel-Sharp).
+3. The cursor sits under the real Windows pointer at the four corners, the middle, and small targets: the tank
+   buttons, store items, slider ends, a fish in the tank, the screensaver button. Hovers light up under the pointer,
+   and a drag (a slider, moving a fish) follows the pointer on both axes.
+4. Screensaver: covers the monitor, stretched, with no display-mode change. A click ends it and the window comes
+   back as it was, maximized too.
+5. Big Window: opens 1024x768 (or 4:3) and looks the same as with Off.
+6. The Fullscreen option: unchanged (a real 800x600 mode). Note what the monitor shows (unknown above).
+7. Restore back to 800x600: stock drawing again (the device released).
+8. Windows display scaling at 150% and a second monitor: the maximized and screensaver cases on each.
+9. Frame pacing in a big stretched window (the game stays at about 30 fps, with no stutter while dragging).
+10. Picture size Off: the same as today (bars), as a regression check.
 
-### Live check (main PC, laptop 1)
+## 6. DLLs to rebuild and pin
 
-Maximize on a 16:9 screen with Stretch to Screen, and again with the filter turned off:
+| DLL | Source | Build | Pin | Why |
+|---|---|---|---|---|
+| `Maximizable Window.dll` | native/ftfp_fish_window | scripts/build_ftfp_fish_window.ps1 into assets/fish_tycoon_window | scripts/pin_fish_window.py; manifest `maximizable_window` size + sha256 (now 93184 / 9368D641...) | 3a |
+| Fish `Sharp Picture.dll` | native/ftfp_fish_sharp_picture | scripts/build_ftfp_sharp_picture.ps1 into assets/fish_tycoon_sharp_picture | scripts/pin_sharp_picture.py; manifest `sharp_picture` file 1 (now 110080 / 8F61527A...) | 3b |
+| Fish `Upscaled Art.dll` | native/ftfp_fish_upscaled_art | scripts/build_ftfp_upscaled_art.ps1 into assets/fish_tycoon_sharp_picture | manifest `sharp_picture` file 2 (now 124416 / 314D3B67...) | 3c (optional) |
 
-1. The picture fills the window.
-2. The game's own cursor sits under the Windows pointer at all four corners.
-3. Tank Six's button opens Tank Six, not the Trophy Case (the old `test_scaled_window_clicks` bug).
-4. The screensaver fills the monitor, and a click ends it.
+- The two shared build scripts also rebuild Plant's `Sharp Picture.dll` and `Upscaled Art.dll`. Their sources don't
+  change, and the scripts use `/Brepro`, so they should come out byte-identical. **likely** If they don't, don't
+  commit the Plant outputs. This is **unknown** until it is built with 14.51.36231.
+- Not rebuilt: `Big Window.dll`, `DS Exclusive Fish.dll` (its test checks only that it holds the Maximizable Window
+  name, not a hash: **likely** it doesn't pin it), every Plant DLL, and the exes. **proved** for the exe pins: a
+  companion change doesn't touch `patched_sha256_by_settings`.
 
-## 4. What gets rebuilt and re-pinned (main PC)
+## Open questions and unknowns
 
-Laptops commit source only, so all of this is the main PC's job.
-
-0. **Install MSVC 14.51.36231 first.** Both build scripts pin it for byte-identical output (`/Brepro`).
-   `build_ftfp_sharp_picture.ps1` *falls back to the newest MSVC* if 14.51 is missing. That would build, but it
-   would not match byte for byte and the rebuild tests would fail. So install it, and the owner approves the UAC
-   prompt. Windows SDK 10.0.26100.0 as now.
-1. **Maximizable Window.dll:**
-   - `scripts/build_ftfp_fish_window.ps1` builds `assets/fish_tycoon_window/Maximizable Window.dll`;
-   - `python scripts/pin_fish_window.py "<vanilla Fish Tycoon folder>"` re-records it, and re-records
-     `DS Exclusive Fish.dll`. That DLL's bytes don't change; it loads Maximizable Window by name.
-   - The executable pins it rewrites come out with the same values, because the exe holds the DLL's name, not its
-     bytes. A diff of `patched_sha256_by_settings` should be empty; check that.
-2. **Sharp Picture.dll (Fish):**
-   - `scripts/build_ftfp_sharp_picture.ps1` builds both games' DLLs. **Plant's must come out byte-identical**,
-     because nothing in its source or `common/` changes. Check its SHA-256 against the manifest before pinning.
-   - `python -X utf8 scripts/pin_sharp_picture.py` re-records Fish's `Sharp Picture.dll`. It's a loader tail, so
-     no executable pin changes. `Upscaled Art.dll` is unchanged.
-3. **Not rebuilt:** Big Window.dll, DS Exclusive Fish.dll, every Plant DLL, and the shaders.
-4. Then run `test_fish_window`, `test_scaled_window_clicks`, `test_sharp_picture`, `test_screensaver_clicks`,
-   `test_big_window` and `test_every_patch` (the main PC runs the long emulator suites).
-
-## Owner questions
-
-Only one, and it has a recommended default: should the screensaver stretch over the whole monitor when Stretch to
-Screen is on? Recommended: yes, the same as the window. That needs no extra code.
+1. **Owner question:** with Maximizable window off, should Fish's Stretch to Screen be greyed out (recommended), or
+   should choosing it turn Maximizable window on? Today that combination would stop the build with "needs
+   Maximizable window".
+2. **Unknown:** the Fullscreen option stays a real 800x600 mode, and Stretch to Screen doesn't apply there. What a
+   widescreen monitor shows depends on the GPU or monitor scaling. If the owner wants Fullscreen stretched too,
+   that is a separate change: Fullscreen as a borderless window, like the screensaver.
+3. **Unknown:** whether the shared build scripts rebuild Plant's DLLs byte-identical on 14.51.36231 (not on this
+   laptop).
+4. **Likely, not yet run:** that the real SDL.dll pointer path agrees with the clicks under stretch. The
+   per-axis code is proved; the emulated test in section 5 proves it for real.
+5. **Unknown, not related to the mouse:** what the game uses the desktop size it reads at 0x407C78 for. It is read
+   once at start, before any window, so it can't be affected by how the picture is fitted.
+6. Noticed on `feat/upscaling-fit`, outside this plan: HD art with the filter off and Maximizable window off hits
+   the same requires_settings error as question 1.
+7. **Check before building: a leftover `Sharp Picture.ini`.** (Added by laptop 2 when merging its own draft.)
+   Maximizable Window is on by default and loads whether or not Sharp Picture does. With 3a it reads `Stretch=`
+   from any `Sharp Picture.ini` in its folder.
+   - The patcher builds its staging copy with `shutil.copytree(game_fs, staging, ...)` (fish_patcher.py:890) and
+     writes the ini only when `sharp_picture` is on (`sharp_picture_ini`, :594).
+   - So: patch a folder with Stretch to Screen, then patch that same folder again with Picture size Off and the
+     filter off. If the old `Fish Tycoon Fix Patcher DLLs\Sharp Picture.ini` is carried over, Maximizable Window
+     would still stretch (with GDI), while the tab says Off. **unknown:** I haven't traced whether a re-patch clears
+     or rewrites the companion folder.
+   - If it can survive, either fix it:
+     - (a) the patcher always writes the ini with `Stretch=0` when Fish's Picture size is Off, or deletes it; or
+     - (b) Maximizable Window doesn't read the ini. Sharp Picture reads `Stretch=` (3b), then calls a new
+       Maximizable Window export, `int __stdcall FtfpWindowStretch(int on)`. It sets the flag only when Maximizable
+       Window is installed and returns the value in force; Sharp Picture sets `sp_stretch` from that return value.
+       Stretch is then on only when Sharp Picture.dll is actually loaded. It is still one switch, so the filter, the
+       GDI fallback and the mouse can't disagree, and `fit_picture` keeps the fifth parameter from 3a.
+   - (a) is the smaller change. (b) is safe whatever the patcher does.
+8. **Build note:** `scripts/build_ftfp_sharp_picture.ps1` (lines 17-22) quietly **falls back to the newest MSVC**
+   when 14.51.36231 is missing. That build would not match byte for byte. Install 14.51.36231 first (the owner
+   approves the UAC prompt), and check each output's SHA-256 before running the pin scripts.
