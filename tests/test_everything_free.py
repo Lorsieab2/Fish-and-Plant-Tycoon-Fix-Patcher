@@ -23,6 +23,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -149,6 +150,25 @@ class GuiTests(unittest.TestCase):
             app.status_var = tk.StringVar(master=root)
             app._save_settings = lambda: None
             app._technical_details = lambda *a, **k: None
+            # The Upscaling tab: the AI 4K Filter's row (sharp_picture) is ticked there, not on the Patches tab
+            # (gui.UPSCALING_TAB_ROWS). Its preview pane is left out: only the rows are read here.
+            app.upscaling_fits = {g: tk.StringVar(master=root, value="off") for g in games}
+            app.picture_styles = {g: tk.StringVar(master=root, value=gui.PICTURE_STYLES[0][0]) for g in games}
+            app.picture_strengths = {g: tk.IntVar(master=root, value=gui.picture_styles.STRENGTH_DEFAULT)
+                                     for g in games}
+            app.picture_hd = {g: tk.IntVar(master=root, value=0) for g in games}
+
+            class NoPreview(ttk.Frame):
+                def __init__(self, parent, *_args) -> None:
+                    super().__init__(parent)
+
+                def changed(self) -> None:
+                    pass
+            upscaling = ttk.Frame(root)
+            with mock.patch.object(gui.filter_preview, "PreviewPane", NoPreview):
+                app._build_picture_tab(upscaling)
+            boxes = {str(box.cget("text")): box for box in upscaling.winfo_children()
+                     if isinstance(box, ttk.Labelframe)}
             for game in games:
                 frame = ttk.Frame(root)
                 app._build_game_panel(frame, game, compact=False)
@@ -163,8 +183,20 @@ class GuiTests(unittest.TestCase):
                                 rows[labels[0]] = labels
                         walk(child)
                 walk(frame)
+                # the Upscaling tab's rows of this game: its box's own ticks and labels
+                box = boxes[gui.GAMES[game].title]
+                upscaling_rows = {str(c.cget("variable")): [str(t.cget("text")) for t in box.winfo_children()
+                                                            if isinstance(t, (ttk.Checkbutton, ttk.Label))]
+                                  for c in box.winfo_children() if isinstance(c, ttk.Checkbutton)}
                 for sid, s in gui.patch_settings(game).items():
-                    self.assertEqual(cheat.LABEL in rows[str(s.get("name", sid))], sid == SETTING, (game, sid))
+                    name = str(s.get("name", sid))
+                    if sid in gui.UPSCALING_TAB_ROWS:
+                        self.assertNotIn(name, rows, (game, sid))
+                        row = upscaling_rows[str(app.patch_vars[game][sid])]
+                        self.assertIn(gui.UPSCALING_FILTER_LABEL, row, (game, sid))
+                    else:
+                        row = rows[name]
+                    self.assertEqual(cheat.LABEL in row, sid == SETTING, (game, sid))
                 var = app.patch_vars[game][SETTING]
                 self.assertFalse(var.get())
                 for preset in ("select_all", "owners_defaults"):

@@ -43,7 +43,7 @@ SETTING = "sharp_picture"
 DLL_NAME = "Sharp Picture.dll"
 NATIVE = ROOT / "native"
 COMMON = NATIVE / "common"
-VS_TOOLS = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231")
+VS_TOOLS = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025")
 if not (VS_TOOLS / "bin" / "Hostx64" / "x86" / "cl.exe").is_file() and VS_TOOLS.parent.is_dir():
     # a newer MSVC replaced it (as scripts/build_ftfp_sharp_picture.ps1): the newest with the x86 compiler
     _found = sorted((p for p in VS_TOOLS.parent.iterdir() if (p / "bin" / "Hostx64" / "x86" / "cl.exe").is_file()),
@@ -86,10 +86,10 @@ class TheRows(unittest.TestCase):
                 "source": f"assets/{game}_tycoon_sharp_picture", "loader_tail": DLL_NAME,
                 "files": [{"path": name, "destination": f"{folder}/{name}", "size": len(blob),
                            "sha256": hashlib.sha256(blob).hexdigest().upper()}
-                          for name, blob in ((DLL_NAME, data), ("Upscaled Art.dll",
-                                             (dll(game).parent / "Upscaled Art.dll").read_bytes()))]})
-            # Upscaled Art.dll is started by Sharp Picture.dll, only for Style=upscaled-art
-            self.assertIn("sp_start_upscaled_art(ini)", source(game))
+                          for name, blob in ((DLL_NAME, data),)]})
+            # the old Upscaled Art is retired (the owner, 2026-12-12): no "Upscaled Art.dll" ships or starts
+            self.assertFalse((dll(game).parent / "Upscaled Art.dll").exists())
+            self.assertNotIn("sp_start_upscaled_art(", source(game))
             # a loader tail: no executable pin names it
             self.assertFalse(any(SETTING in key.split(",") for key in manifest(game)["patched_sha256_by_settings"]))
         self.assertEqual(setting("fish")["requires_settings"], ["maximizable_window"])
@@ -109,8 +109,8 @@ class TheRows(unittest.TestCase):
             self.assertIn(b"Stretch=1", (Path(tmp) / done[0]["path"]).read_bytes())
         # the Picture tab's style, for either game (an unknown one is the AI 4K Filter)
         for game in ("fish", "plant"):
-            hidden = "ai-4k" if fish_patcher.UPSCALED_ART_HIDDEN else "upscaled-art"   # hidden: the AI 4K Filter
-            for style, written in (("pixel-sharp", "pixel-sharp"), ("upscaled-art", hidden),
+            # a saved "upscaled-art" (the retired Upscaled Art) loads and is the AI 4K Filter
+            for style, written in (("pixel-sharp", "pixel-sharp"), ("upscaled-art", "ai-4k"),
                                    (None, "ai-4k"), ("odd", "ai-4k")):
                 _, data = fish_patcher.sharp_picture_ini(manifest(game), {SETTING}, "bars", style)
                 self.assertIn(f"Style={written}\r\n".encode(), data)
@@ -118,20 +118,50 @@ class TheRows(unittest.TestCase):
         # the DLL reads exactly that key
         self.assertIn('GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini)', source("plant"))
 
-    def test_the_settings_window(self) -> None:
+    def test_the_upscaling_tabs_picture_size(self) -> None:
+        """The owner (2026-12-12): Picture size is Off or Stretch to Screen, Off in every preset; the filter's row is
+        ticked on the Upscaling tab, not the Patches tab, and has no Settings window. Fish Tycoon cannot stretch yet."""
         import tycoon_fix_patcher_gui as gui
-        self.assertEqual(gui.SHARP_PICTURE_FITS, ("bars", "stretch"))
-        title, lines = gui.SETTING_HELP["sharp_picture_fit"]
-        self.assertEqual(title, "Black bars or stretch")
-        self.assertIn("Black bars (the default) keep the picture's shape, with bars at the sides.", lines)
-        text = (ROOT / "src" / "tycoon_fix_patcher_gui.py").read_text(encoding="utf-8")
-        self.assertIn('(setting_id == SHARP_PICTURE_SETTING and game_id == "plant")', text)
-        self.assertIn('"sharp_picture_fit": chosen_sharp_picture_fit(self),', text)
+        self.assertEqual(gui.UPSCALING_FIT_KEYS, ("off", "stretch"))
+        self.assertEqual(gui.UPSCALING_STRETCH_GAMES, {"plant"})
+        self.assertEqual(gui.SETTING_HELP["sharp_picture_fit"][0], "Picture size")
+        self.assertFalse(gui.has_patch_settings("plant", SETTING))
+        self.assertIn(SETTING, gui.UPSCALING_TAB_ROWS)
+
+        class Var:
+            def __init__(self, value):
+                self.value = value
+
+            def get(self):
+                return self.value
 
         class Fake:
             pass
         app = Fake()
-        self.assertEqual(gui.chosen_sharp_picture_fit(app), "bars")
+        self.assertEqual(gui.chosen_upscaling_fit(app, "plant"), "off")          # unset
+        app.upscaling_fits = {"fish": Var("stretch"), "plant": Var("stretch")}
+        self.assertEqual(gui.chosen_upscaling_fit(app, "plant"), "stretch")
+        self.assertEqual(gui.chosen_upscaling_fit(app, "fish"), "off")           # not yet for Fish
+        app.upscaling_fits["plant"] = Var("bars")
+        self.assertEqual(gui.chosen_upscaling_fit(app, "plant"), "off")          # an old or bad value
+        # what ships: filter, stretch or HD art; the plain Pixel-Sharp style without the filter
+        self.assertFalse(gui.upscaling_companion_needed(False, "off", 0))
+        self.assertTrue(gui.upscaling_companion_needed(False, "stretch", 0))
+        self.assertTrue(gui.upscaling_companion_needed(False, "off", 4))
+        self.assertTrue(gui.upscaling_companion_needed(True, "off", 0))
+        self.assertEqual(gui.upscaling_style(False, "ai-4k"), "pixel-sharp")
+        self.assertEqual(gui.upscaling_style(True, "ai-4k"), "ai-4k")
+        self.assertEqual(gui.sharp_picture_fit_for("off"), "bars")
+        self.assertEqual(gui.sharp_picture_fit_for("stretch"), "stretch")
+        # settings: the new key; an older file's one fit follows Plant's filter tick; "bars" is Off
+        self.assertEqual(gui.saved_upscaling_fits({"upscaling_fits": {"plant": "stretch", "fish": "stretch"}}, {}),
+                         {"fish": "off", "plant": "stretch"})
+        self.assertEqual(gui.saved_upscaling_fits({"upscaling_fits": {"plant": "bars"}}, {}),
+                         {"fish": "off", "plant": "off"})
+        self.assertEqual(gui.saved_upscaling_fits({"sharp_picture_fit": "stretch"}, {"plant": True}),
+                         {"fish": "off", "plant": "stretch"})
+        self.assertEqual(gui.saved_upscaling_fits({"sharp_picture_fit": "stretch"}, {"plant": False}),
+                         {"fish": "off", "plant": "off"})
 
 
 @NEEDS_PEFILE

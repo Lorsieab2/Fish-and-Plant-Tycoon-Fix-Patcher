@@ -997,7 +997,7 @@ class Renderer:
 
     def __init__(self, source) -> None:
         self.source = source
-        self.sheets = Sheets(source)
+        self.sheets = Sheets(source, GAME)
         missing = [n for n in required_files() if source is None or source.read(n) is None]
         problem = getattr(source, "problem", "") or ""
         if missing and not problem:

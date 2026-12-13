@@ -70913,14 +70913,8 @@
           {
             "path": "Sharp Picture.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Sharp Picture.dll",
-            "size": 110080,
-            "sha256": "8F61527AB09758E9C93D3159F74D56A350CF2ACA82782F35F4B3CDB66387CA70"
-          },
-          {
-            "path": "Upscaled Art.dll",
-            "destination": "Fish Tycoon Fix Patcher DLLs/Upscaled Art.dll",
-            "size": 124416,
-            "sha256": "314D3B67C7F98F0527A243927486E97666FCE3F8EC4F2CE1EA741C7B76A4FB0A"
+            "size": 150528,
+            "sha256": "84ACDE0DD71FE2EB9599864F0A035A5314C953A4017AA7D46165068F996077E2"
           }
         ]
       }

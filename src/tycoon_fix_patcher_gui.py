@@ -17,6 +17,7 @@ import difficulty_sliders as sliders
 import experimental
 from picture_kit import filter_preview
 from picture_kit import styles as picture_styles
+import picture_image
 import picture_preview
 import scroll_both
 import tools_tab
@@ -126,8 +127,8 @@ PATCH_HELP = {
             "Cheats and anything free stay off until you tick them: every setting that makes prices "
             "$0 (Free upgrades and Everything is Free), Add Money, Buy Multiple Golden Seahorses "
             "and the Optimize Prices button.",
-            "Sharp Full Screen Picture (AI 4K Filter) stays off too; tick it yourself to use it "
-            "(Owner's Defaults ticks it, with the AI 4K Filter at Strength 50).",
+            "The AI 4K Filter stays off too, and Picture size is Off; turn them on yourself on the Upscaling tab "
+            "(Owner's Defaults turns the filter on, at Strength 50).",
             "It replaces the current ticks; any row can still be changed by hand afterwards.",
         ],
     ),
@@ -136,8 +137,7 @@ PATCH_HELP = {
         [
             "Ticks the patcher owner's own choice: every patch in both games except Everything is Free "
             "and Use Unicode Font (it keeps Render Unicode with In-Game Fonts, which excludes it).",
-            "Sharp Full Screen Picture is ticked: the Upscaling tab's style is set to the AI 4K Filter at "
-            "Strength 50 in both games.",
+            "The Upscaling tab's AI 4K Filter is on, at Strength 50, in both games; Picture size stays Off.",
             "On top of Default Patches that includes Free upgrades (every item on the Upgrades "
             "screen costs $0), Add Money, Buy Multiple Golden Seahorses and the Optimize Prices "
             "button.",
@@ -160,25 +160,40 @@ PATCH_HELP = {
 }
 
 
-# Sharp Full Screen Picture (AI 4K Filter)'s Settings window (Plant Tycoon's row): black bars or stretch, as in
-# the Virtual Villagers and Virtual Families patchers. Fish Tycoon's always keeps the picture's shape: it draws
-# in Maximizable window's rectangle, whose mouse mapping is for its black bars.
+# The Upscaling tab holds every picture setting (the owner, 2026-12-11, as in the Virtual Villagers patcher's
+# docs/wip/upscaling-tab-plan.md): each game's Picture size, the AI 4K Filter's own switch (the row "Sharp Full Screen
+# Picture (AI 4K Filter)", no longer drawn on the Patches tab), its style and Strength, and HD art.
 SHARP_PICTURE_SETTING = "sharp_picture"
-SHARP_PICTURE_FITS = ("bars", "stretch")
-SHARP_PICTURE_SETTINGS_TITLE = "Sharp Full Screen Picture (AI 4K Filter)"
-SHARP_PICTURE_SETTINGS_INTRO = "How the sharp picture fills a screen wider than the game. Patch again after a change."
-SHARP_PICTURE_BARS_LABEL = "Keep the picture's shape: black bars at the sides"
-SHARP_PICTURE_STRETCH_LABEL = "Stretch the picture to fill the whole screen"
-# The "?" guides of the patch rows' own Settings windows.
+UPSCALING_TAB_ROWS = {SHARP_PICTURE_SETTING}        # rows ticked on the Upscaling tab, not the Patches tab
+# Picture size: two choices, one or the other (the owner, 2026-12-12: "i want two settings mutually exclusive: Stretch
+# to Screen, and off"; "i want stretch to screen off in owners defaults"): Off everywhere by default. Off keeps the
+# game's own shape -- the game as it is with the filter off (nothing installed), black bars at the sides with the
+# filter on (Stretch=0); Stretch to Screen fills the screen with or without the filter (Stretch=1, in the kit's plain
+# Pixel-Sharp style without it). Settings key "upscaling_fits" {game: "off"|"stretch"}.
+UPSCALING_FIT_LABEL = "Picture size:"
+UPSCALING_FIT_OFF = "Off (the game keeps its own shape)"
+UPSCALING_FIT_STRETCH = "Stretch to Screen"
+UPSCALING_FITS = (("off", UPSCALING_FIT_OFF), ("stretch", UPSCALING_FIT_STRETCH))
+UPSCALING_FIT_KEYS = tuple(key for key, _label in UPSCALING_FITS)
+# Fish Tycoon draws its bigger picture inside Maximizable window's rectangle, whose mouse mapping is for the game's own
+# shape (native/ftfp_fish_window), so its Stretch to Screen waits for that DLL and Fish's Sharp Picture.dll to learn it.
+UPSCALING_STRETCH_GAMES = {"plant"}
+UPSCALING_FISH_STRETCH_NOTE = "Fish Tycoon: Stretch to Screen comes in a later update; its picture keeps its shape."
+UPSCALING_FILTER_LABEL = "AI 4K Filter (Sharp Full Screen Picture)"
+UPSCALING_FILTER_NOTE = ("With the filter on, Off keeps the picture's shape with black bars at the sides; Stretch to "
+                         "Screen fills the whole screen.")
+# The "?" guides of the Upscaling tab and of the patch rows' own Settings windows.
 SETTING_HELP = {
     "sharp_picture_fit": (
-        "Black bars or stretch",
+        "Picture size",
         [
-            "Sharp Full Screen Picture (AI 4K Filter): how the picture fills a screen wider than the game.",
-            "Black bars (the default) keep the picture's shape, with bars at the sides.",
-            "Stretch fills the whole screen; everything looks a little wider.",
+            "How the game's picture fills a window or screen bigger than the game.",
+            "Off (the default) keeps the game's own shape: with the AI 4K Filter off the game is as it is without the "
+            "patcher; with the filter on the picture is drawn bigger with black bars at the sides.",
+            "Stretch to Screen fills the whole screen, with or without the filter; everything looks a little wider. "
+            "Without the filter the game's own pixels are made big (the Pixel-Sharp style).",
             "The mouse is not changed either way: every click lands where it did.",
-            "Plant Tycoon only: Fish Tycoon's sharp picture always keeps its shape.",
+            "Plant Tycoon only for now: Fish Tycoon's picture always keeps its shape.",
             "Patch again after a change.",
         ],
     ),
@@ -191,6 +206,13 @@ SETTING_HELP = {
 import fish_patcher as _fp  # noqa: E402  (Upscaled Art hidden in this release: fish_patcher.UPSCALED_ART_HIDDEN)
 PICTURE_STYLES = tuple(s for s in picture_styles.STYLES if s[0] in _fp.SHARP_PICTURE_STYLES)
 PICTURE_TAB_INTRO = picture_styles.TAB_INTRO
+# HD art (the owner, 2026-12-11): "HD art: Disabled / 2x / 4x" per game, Disabled by default, 4x in Owner's Defaults.
+# Written as "HDScale=" into "Sharp Picture.ini" with that scale's art (fish_patcher.install_hd_art).
+PICTURE_HD_LABEL = "HD art:"
+PICTURE_HD_CHOICES = ((0, "Disabled"), (2, "2x"), (4, "4x"))
+PICTURE_HD_HELP = ("The game's pictures redrawn at 2x or 4x, drawn at their normal size. Needs a graphics card with "
+                   "Shader Model 3; otherwise the AI 4K Filter is used.")
+OWNERS_DEFAULTS_PICTURE_HD = 4
 
 
 def chosen_sharp_picture_style(app, game_id: str) -> str:
@@ -209,20 +231,81 @@ def chosen_sharp_picture_strength(app, game_id: str) -> int:
     return picture_styles.strength_or_default(value)
 
 
-def chosen_sharp_picture_fit(app) -> str:
-    variable = vars(app).get("sharp_picture_fit")
-    value = variable.get() if variable is not None else ""
-    return value if value in SHARP_PICTURE_FITS else "bars"
+def chosen_sharp_picture_hd(app, game_id: str) -> int:
+    """The Upscaling tab's HD art scale for a game: 0 (Disabled), 2 or 4; 0 when unset."""
+    variable = vars(app).get("picture_hd", {}).get(game_id)
+    try:
+        value = variable.get() if variable is not None else 0
+    except (tk.TclError, ValueError):
+        value = 0
+    return _fp.hd_scale_or_default(value)
+
+
+def share_hd_art(app) -> None:
+    """The patcher's own windows draw each game's pictures from its HD art when it is on (picture_image)."""
+    for gid in GAMES:
+        picture_image.hd_scales[gid] = chosen_sharp_picture_hd(app, gid)
+
+
+def chosen_upscaling_fit(app, game_id: str) -> str:
+    """A game's Picture size: "off" or "stretch" (Off when unset, bad, or for a game that cannot stretch yet)."""
+    variable = vars(app).get("upscaling_fits", {}).get(game_id)
+    try:
+        value = variable.get() if variable is not None else "off"
+    except tk.TclError:
+        value = "off"
+    return value if value in UPSCALING_FIT_KEYS and game_id in UPSCALING_STRETCH_GAMES else "off"
+
+
+def upscaling_filter_on(app, game_id: str) -> bool:
+    """The AI 4K Filter's switch for a game: its row's tick."""
+    variable = vars(app).get("patch_vars", {}).get(game_id, {}).get(SHARP_PICTURE_SETTING)
+    try:
+        return bool(variable.get()) if variable is not None else False
+    except tk.TclError:
+        return False
+
+
+def upscaling_companion_needed(filter_on: bool, fit: str, hd_scale: int = 0) -> bool:
+    """Whether a game's build ships "Sharp Picture.dll": the AI 4K Filter on, Stretch to Screen, or HD art."""
+    return bool(filter_on) or fit == "stretch" or hd_scale > 0
+
+
+def upscaling_style(filter_on: bool, chosen: str) -> str:
+    """The style written for a game: the chosen one with the filter on, else the kit's plain Pixel-Sharp (the game's
+    own pixels made big, for Stretch to Screen or HD art without the filter)."""
+    return chosen if filter_on else picture_styles.PIXEL_SHARP
+
+
+def saved_upscaling_fits(data: dict, filter_on: dict[str, bool]) -> dict[str, str]:
+    """Each game's saved fit ("off" or "stretch"). A settings file from before the Upscaling tab has only
+    "sharp_picture_fit" (Plant Tycoon's, used while the filter row was ticked): Plant takes it when its filter is
+    ticked, else Off -- the same build as before. An older "bars" is Off; a bad value is Off."""
+    saved = data.get("upscaling_fits")
+    old = "stretch" if data.get("sharp_picture_fit") == "stretch" else "off"
+    out = {}
+    for game in GAMES:
+        if isinstance(saved, dict):
+            fit = saved.get(game) if saved.get(game) in UPSCALING_FIT_KEYS else "off"
+        else:
+            fit = old if filter_on.get(game) else "off"
+        out[game] = fit if game in UPSCALING_STRETCH_GAMES else "off"
+    return out
+
+
+def sharp_picture_fit_for(fit: str) -> str:
+    """The patcher's own fit word ("Stretch=" in the ini) for a Picture size: "stretch", or "bars" for Off."""
+    return "stretch" if fit == "stretch" else "bars"
 
 
 # A patch row's own Settings... window (the Virtual Families and Virtual Villagers patchers': a patch's options sit
-# behind a button on its row). One mechanism for every such row: each Difficulty Slider and Plant Tycoon's Sharp
-# Full Screen Picture (AI 4K Filter).
+# behind a button on its row). One mechanism for every such row: each Difficulty Slider. (Plant Tycoon's Sharp Full
+# Screen Picture row had one for black bars or stretch; that choice is now the Upscaling tab's Picture size.)
 PATCH_SETTINGS_BUTTON = "Settings..."
 
 
 def has_patch_settings(game_id: str, setting_id: str) -> bool:
-    return setting_id in sliders.BY_ID or (setting_id == SHARP_PICTURE_SETTING and game_id == "plant")
+    return setting_id in sliders.BY_ID
 
 
 SLIDER_SETTINGS_INTRO = (
@@ -356,9 +439,10 @@ class App(tk.Tk):
         # Use Unicode Font's font, one for both games (written into "Unicode Text.ini")
         self.unicode_font = tk.StringVar(master=self, value=DEFAULT_UNICODE_FONT)
         self.unicode_font_file = tk.StringVar(master=self, value="")   # the Unicode Font window's file
-        self.sharp_picture_fit = tk.StringVar(master=self, value="bars")   # its Settings window: bars or stretch
+        self.upscaling_fits = {gid: tk.StringVar(master=self, value="off") for gid in GAMES}   # Picture size
         self.picture_styles = {gid: tk.StringVar(master=self, value=PICTURE_STYLES[0][0]) for gid in GAMES}
         self.picture_strengths = {gid: tk.IntVar(master=self, value=picture_styles.STRENGTH_DEFAULT) for gid in GAMES}
+        self.picture_hd = {gid: tk.IntVar(master=self, value=0) for gid in GAMES}
         self.path_vars = {
             game_id: {
                 "vanilla": tk.StringVar(master=self),
@@ -667,11 +751,22 @@ class App(tk.Tk):
             # The owner (2026-12-09): "turn on the 4x upscaled graphics in owners defaults".
             for variable in vars(self).get("picture_styles", {}).values():
                 variable.set(OWNERS_DEFAULTS_PICTURE_STYLE)
+        # Picture size Off in every preset (the owner, 2026-12-12: "i want stretch to screen off in owners defaults").
+        for variable in vars(self).get("upscaling_fits", {}).values():
+            variable.set("off")
+        for gid in GAMES:
+            self._picture_strength_state(gid)
+        for pane in vars(self).get("picture_previews", {}).values():
+            pane.changed()
         if preset in ("default_patches", "owners_defaults"):
             # The AI 4K Filter's Strength (kit v5): the default, 50 (the owner, 2026-12-09: "50%").
             for gid, variable in vars(self).get("picture_strengths", {}).items():
                 variable.set(OWNERS_DEFAULTS_PICTURE_STRENGTH)
                 self._picture_strength_state(gid)
+            # HD art: Disabled in Default Patches, 4x in Owner's Defaults (the owner, 2026-12-11).
+            for variable in vars(self).get("picture_hd", {}).values():
+                variable.set(OWNERS_DEFAULTS_PICTURE_HD if preset == "owners_defaults" else 0)
+            share_hd_art(self)
             for pane in vars(self).get("picture_previews", {}).values():
                 pane.changed()
         self._save_settings()
@@ -883,6 +978,8 @@ class App(tk.Tk):
         body.grid(row=0, column=0, sticky="ew")
         patches.columnconfigure(0, weight=1)
         for setting_id, setting in patch_settings(game_id).items():
+            if setting_id in UPSCALING_TAB_ROWS:
+                continue                        # ticked on the Upscaling tab (its variable is the same)
             entry = ttk.Frame(body)
             entry.pack(fill="x", anchor="w", pady=(0, 6))
             header = ttk.Frame(entry)
@@ -1068,20 +1165,41 @@ class App(tk.Tk):
 
     def _build_picture_tab(self, tab: ttk.Frame) -> None:
         """The Picture tab: each game's style (AI 4K Filter, Pixel-Sharp, Upscaled Art), the AI 4K Filter's
-        Strength and, for Plant Tycoon, black bars or stretch (Fish Tycoon's picture always keeps its shape); and a
+        Strength, its Picture size (Off or Stretch to Screen; Plant Tycoon only for now) and HD art; and a
         live preview of the game's picture with those settings (the picture kit's filter_preview.py)."""
         ttk.Label(tab, text=PICTURE_TAB_INTRO, wraplength=860, justify="left").pack(anchor="w", pady=(0, 8))
         self.picture_previews = {}
         self.picture_strength_scales = {}
+        self.upscaling_filter_widgets = {}
         for gid, spec in GAMES.items():
             box = ttk.LabelFrame(tab, text=spec.title, padding=8)
             box.pack(fill="x", pady=(0, 8))
+            # Picture size: one line, Off or Stretch to Screen.
+            fit = ttk.Frame(box)
+            fit.pack(fill="x", anchor="w")
+            ttk.Label(fit, text=UPSCALING_FIT_LABEL).pack(side="left", padx=(0, 6))
+            for value, label in UPSCALING_FITS:
+                radio = ttk.Radiobutton(fit, text=label, value=value, variable=self.upscaling_fits[gid],
+                                        command=lambda g=gid: self._picture_changed(g))
+                radio.pack(side="left", padx=(0, 10))
+                if value == "stretch" and gid not in UPSCALING_STRETCH_GAMES:
+                    radio.state(["disabled"])
+            self._patch_help_button(fit, "sharp_picture_fit").pack(side="left")
+            if gid not in UPSCALING_STRETCH_GAMES:
+                ttk.Label(box, text=UPSCALING_FISH_STRETCH_NOTE, foreground="#555555").pack(anchor="w", padx=(20, 0))
+            # The AI 4K Filter: its switch (the row's own tick), then its style and Strength.
+            ttk.Checkbutton(box, text=UPSCALING_FILTER_LABEL, variable=self.patch_vars[gid][SHARP_PICTURE_SETTING],
+                            command=lambda g=gid: self._picture_changed(g)).pack(anchor="w", pady=(8, 0))
+            ttk.Label(box, text=UPSCALING_FILTER_NOTE, wraplength=820, justify="left").pack(anchor="w", padx=(20, 0))
+            widgets = []
             for value, label, about in PICTURE_STYLES:
-                ttk.Radiobutton(box, text=f"{label}: {about}", value=value, variable=self.picture_styles[gid],
-                                command=lambda g=gid: self._picture_changed(g)).pack(anchor="w")
+                radio = ttk.Radiobutton(box, text=f"{label}: {about}", value=value, variable=self.picture_styles[gid],
+                                        command=lambda g=gid: self._picture_changed(g))
+                radio.pack(anchor="w", padx=(20, 0))
+                widgets.append(radio)
                 if value == picture_styles.AI_4K:
                     row = ttk.Frame(box)
-                    row.pack(anchor="w", padx=(24, 0), pady=(0, 2))
+                    row.pack(anchor="w", padx=(44, 0), pady=(0, 2))
                     ttk.Label(row, text=picture_styles.STRENGTH_LABEL).pack(anchor="w")
                     scale = tk.Scale(row, from_=picture_styles.STRENGTH_MIN, to=picture_styles.STRENGTH_MAX,
                                      resolution=picture_styles.STRENGTH_STEP, orient="horizontal", length=320,
@@ -1089,36 +1207,52 @@ class App(tk.Tk):
                                      command=lambda _v, g=gid: self._picture_changed(g))
                     scale.pack(anchor="w")
                     self.picture_strength_scales[gid] = scale
-            if gid == "plant":
-                ttk.Separator(box).pack(fill="x", pady=4)
-                for value, label in (("bars", SHARP_PICTURE_BARS_LABEL), ("stretch", SHARP_PICTURE_STRETCH_LABEL)):
-                    ttk.Radiobutton(box, text=label, value=value, variable=self.sharp_picture_fit,
-                                    command=lambda g=gid: self._picture_changed(g)).pack(anchor="w")
+            self.upscaling_filter_widgets[gid] = widgets
+            ttk.Separator(box).pack(fill="x", pady=4)
+            row = ttk.Frame(box)
+            row.pack(anchor="w")
+            ttk.Label(row, text=PICTURE_HD_LABEL).pack(side="left", padx=(0, 6))
+            for value, label in PICTURE_HD_CHOICES:
+                ttk.Radiobutton(row, text=label, value=value, variable=self.picture_hd[gid],
+                                command=lambda g=gid: self._picture_changed(g)).pack(side="left", padx=(0, 8))
+            ttk.Label(box, text=PICTURE_HD_HELP, wraplength=820, justify="left").pack(anchor="w")
             ttk.Separator(box).pack(fill="x", pady=4)
             pane = filter_preview.PreviewPane(
                 box, lambda folder, g=gid: picture_preview.preview_scene(g, folder),
-                lambda g=gid: (chosen_sharp_picture_style(self, g), chosen_sharp_picture_strength(self, g),
-                               g == "plant" and chosen_sharp_picture_fit(self) == "stretch"),
+                lambda g=gid: self._upscaling_preview_settings(g),
                 lambda g=gid: self.path_vars[g]["vanilla"].get())
             pane.pack(anchor="w")
             self.picture_previews[gid] = pane
             self.path_vars[gid]["vanilla"].trace_add("write", lambda *_a, p=pane: p.changed())
+            self.patch_vars[gid][SHARP_PICTURE_SETTING].trace_add(
+                "write", lambda *_a, g=gid: self._picture_strength_state(g))
             self._picture_strength_state(gid)
             pane.changed()
 
+    def _upscaling_preview_settings(self, gid: str) -> tuple[str, int, bool]:
+        """What the preview draws: (style, Strength, stretch) as the patch will write them (the plain Pixel-Sharp
+        picture with the filter off)."""
+        return (upscaling_style(upscaling_filter_on(self, gid), chosen_sharp_picture_style(self, gid)),
+                chosen_sharp_picture_strength(self, gid), chosen_upscaling_fit(self, gid) == "stretch")
+
     def _picture_strength_state(self, gid: str) -> None:
-        """The Strength slider is for the AI 4K Filter: greyed out with the other styles."""
+        """The filter's style and Strength are greyed out while its switch is off; the Strength slider is for the AI
+        4K Filter, greyed out with the other styles too. Picture size is never changed by the switch."""
+        on = upscaling_filter_on(self, gid)
+        for widget in vars(self).get("upscaling_filter_widgets", {}).get(gid, ()):
+            widget.state(["!disabled"] if on else ["disabled"])
         scale = vars(self).get("picture_strength_scales", {}).get(gid)
         if scale is not None:
-            ai = chosen_sharp_picture_style(self, gid) == picture_styles.AI_4K
+            ai = on and chosen_sharp_picture_style(self, gid) == picture_styles.AI_4K
             scale.configure(state="normal" if ai else "disabled", foreground="#000000" if ai else "#999999")
 
     def _picture_changed(self, gid: str) -> None:
         self._save_settings()
+        share_hd_art(self)
         self._picture_strength_state(gid)
-        for g, pane in vars(self).get("picture_previews", {}).items():
-            if g == gid or gid == "plant":
-                pane.changed()
+        pane = vars(self).get("picture_previews", {}).get(gid)
+        if pane is not None:
+            pane.changed()
 
     def _build_tools_tab(self, tab: ttk.Frame) -> None:
         """The Tools tab, laid out and working like the Virtual Villagers Fun
@@ -1311,15 +1445,24 @@ class App(tk.Tk):
             ].modded_folder_name.casefold():
                 output = str(output_dir_at(game_id, output))
                 variables["output"].set(output)
+            enabled = self._selected_settings(game_id)
+            filter_on = SHARP_PICTURE_SETTING in enabled
+            fit = chosen_upscaling_fit(self, game_id)
+            if not filter_on and upscaling_companion_needed(False, fit, chosen_sharp_picture_hd(self, game_id)) \
+                    and SHARP_PICTURE_SETTING in self.patch_vars[game_id]:
+                # Stretch to Screen or HD art without the filter: the companion ships with the plain Pixel-Sharp style
+                # (added to this patch only, never to the saved selection).
+                enabled = enabled + [SHARP_PICTURE_SETTING]
             configs[game_id] = {
                 "vanilla_dir": vanilla,
                 "output_dir": output,
-                "enabled": self._selected_settings(game_id),
+                "enabled": enabled,
                 "unicode_font": chosen_unicode_font(self),
                 "unicode_font_file": chosen_unicode_font_file(self),
-                "sharp_picture_fit": chosen_sharp_picture_fit(self),
-                "sharp_picture_style": chosen_sharp_picture_style(self, game_id),
+                "sharp_picture_fit": sharp_picture_fit_for(fit),
+                "sharp_picture_style": upscaling_style(filter_on, chosen_sharp_picture_style(self, game_id)),
                 "sharp_picture_strength": chosen_sharp_picture_strength(self, game_id),
+                "sharp_picture_hd": chosen_sharp_picture_hd(self, game_id),
                 "sliders": {s.setting_id: self.slider_number(s.setting_id) for s in sliders.game_sliders(game_id)},
             }
         return configs
@@ -1495,8 +1638,6 @@ class App(tk.Tk):
             self.unicode_font.set(str(data.get("unicode_font", "")).strip() or DEFAULT_UNICODE_FONT)
         if "unicode_font_file" in vars(self):
             self.unicode_font_file.set(str(data.get("unicode_font_file", "")).strip())
-        if "sharp_picture_fit" in vars(self):
-            self.sharp_picture_fit.set("stretch" if data.get("sharp_picture_fit") == "stretch" else "bars")
         if "picture_styles" in vars(self):
             saved_styles = data.get("picture_styles") if isinstance(data.get("picture_styles"), dict) else {}
             for gid, variable in self.picture_styles.items():
@@ -1507,6 +1648,11 @@ class App(tk.Tk):
             for gid, variable in self.picture_strengths.items():
                 variable.set(picture_styles.strength_or_default(saved.get(gid)))
                 self._picture_strength_state(gid)
+        if "picture_hd" in vars(self):
+            saved = data.get("picture_hd") if isinstance(data.get("picture_hd"), dict) else {}
+            for gid, variable in self.picture_hd.items():
+                variable.set(_fp.hd_scale_or_default(saved.get(gid)))
+            share_hd_art(self)
         for pane in vars(self).get("picture_previews", {}).values():
             pane.changed()
         if "slider_values" in vars(self):
@@ -1543,6 +1689,16 @@ class App(tk.Tk):
                     for setting_id, variable in self.patch_vars[game_id].items():
                         if setting_id in known:
                             variable.set(setting_id in enabled)
+        # Picture size, read after the ticks: an older file's one fit follows its filter's tick.
+        if "upscaling_fits" in vars(self):
+            fits = saved_upscaling_fits(data, {g: upscaling_filter_on(self, g) for g in GAMES})
+            for gid, variable in self.upscaling_fits.items():
+                variable.set(fits[gid])
+        if "upscaling_filter_widgets" in vars(self):           # the Upscaling tab is built
+            for gid in GAMES:
+                self._picture_strength_state(gid)
+        for pane in vars(self).get("picture_previews", {}).values():
+            pane.changed()
 
     def open_patch_settings(self, setting_id: str) -> tk.Toplevel:
         """A patch row's Settings... window (one per row; a second click brings it forward). Every choice is saved
@@ -1557,25 +1713,11 @@ class App(tk.Tk):
         dialog.transient(self)
         self._settings_windows[setting_id] = dialog
         frame = scroll_both.scroll_window(dialog, padding=16)
-        if setting_id in sliders.BY_ID:
-            name = self._slider_settings(dialog, frame, setting_id)
-        else:
-            name = self._sharp_picture_settings(frame)
+        name = self._slider_settings(dialog, frame, setting_id)
         dialog.title(f"{name} - {PATCH_SETTINGS_BUTTON.rstrip('.')}")
         ttk.Button(frame, text="Close", command=dialog.destroy).pack(anchor="e", pady=(14, 0))
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
         return dialog
-
-    def _sharp_picture_settings(self, frame: ttk.Frame) -> str:
-        """Sharp Full Screen Picture (AI 4K Filter)'s Settings: black bars (the default) or stretch ("Sharp
-        Picture.ini")."""
-        ttk.Label(frame, text=SHARP_PICTURE_SETTINGS_INTRO, wraplength=520, justify="left").pack(
-            anchor="w", pady=(0, 8))
-        for value, label in (("bars", SHARP_PICTURE_BARS_LABEL), ("stretch", SHARP_PICTURE_STRETCH_LABEL)):
-            ttk.Radiobutton(frame, text=label, value=value, variable=self.sharp_picture_fit,
-                            command=self._save_settings).pack(anchor="w", padx=(6, 0))
-        self._patch_help_button(frame, "sharp_picture_fit").pack(anchor="w", pady=(8, 0))
-        return SHARP_PICTURE_SETTINGS_TITLE
 
     # ------------------------------------------------------------------ the Difficulty Sliders
 
@@ -1674,9 +1816,10 @@ class App(tk.Tk):
             "breeding_guide": {"show_spoilers": bool(getattr(self, "breeding_settings", {}).get("show_spoilers", False))},
             "unicode_font": chosen_unicode_font(self),
             "unicode_font_file": chosen_unicode_font_file(self),
-            "sharp_picture_fit": chosen_sharp_picture_fit(self),
+            "upscaling_fits": {gid: chosen_upscaling_fit(self, gid) for gid in GAMES},
             "picture_styles": {gid: chosen_sharp_picture_style(self, gid) for gid in GAMES},
             "picture_strengths": {gid: chosen_sharp_picture_strength(self, gid) for gid in GAMES},
+            "picture_hd": {gid: chosen_sharp_picture_hd(self, gid) for gid in GAMES},
             "difficulty_sliders": sliders.clean_values(vars(self).get("slider_values")),
             "save_roots": list(getattr(self, "save_roots", [])),
         }

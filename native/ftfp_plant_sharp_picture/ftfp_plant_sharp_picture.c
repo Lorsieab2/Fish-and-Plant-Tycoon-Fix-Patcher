@@ -19,6 +19,12 @@
    setting), which converts the mouse to the picture's pixels, asks where the filter drew the picture
    (FtfpSharpPictureRect), so bars and stretch both map exactly.
 
+   HD ART (HDScale=2 or 4 in "Sharp Picture.ini"; the Upscaling tab's HD art): the HD renderer (../common/hd/
+   hd_render.h, the Virtual Villagers Fun Patcher's, forked for these games) records the game's drawing and draws it
+   again on the GPU at 2x or 4x with the packaged HD art, then shows it through the filter as set -- whenever the
+   filter would draw.  It hooks six of the game's drawing routines and four SDL import slots, all or none, after the
+   filter installed; if any part of it fails the filter draws the game's own picture as before.
+
    ALL OR NONE.  Installed only when SDL2.dll is loaded and reports 2.0.3, the five thunks and the frame routine's
    four calls hold their stock bytes, and the five import slots hold SDL2.dll's own functions; the five slots are
    then written together.  No other byte of the game or of SDL2.dll is written.  Any Direct3D failure stops the filter
@@ -76,6 +82,9 @@ static const void *frame_pixels;
 static int frame_pitch;
 static void *frame_texture;
 
+#define HD_WINDOW game_window
+#include "../common/hd/hd_render.h"
+
 static int same_bytes(UINT_PTR address, const BYTE *expected, SIZE_T length) {
     MEMORY_BASIC_INFORMATION region;
     if (VirtualQuery((LPCVOID)address, &region, sizeof(region)) != sizeof(region)) return 0;
@@ -127,13 +136,15 @@ static int __cdecl hook_update_texture(void *texture, const void *rect, const vo
     int cw, ch;
     drawing = 0;
     if (rect == NULL && pixels != NULL && pitch >= SP_FRAME_W * 4) {
+        hd_take_frame(pixels, pitch);
         if (scaled(&cw, &ch)) {
             drawing = 1;
             frame_pixels = pixels;
             frame_pitch = pitch;
             frame_texture = texture;
-        } else if (sp_dev != NULL) {
-            sp_free_device();   /* back at 800x600: SDL draws again, on its own */
+        } else {
+            hd_frame(0);   /* HD art: HD stops drawing the frames */
+            if (sp_dev != NULL) sp_free_device();   /* back at 800x600: SDL draws again, on its own */
         }
     }
     return result;
@@ -153,6 +164,12 @@ static void __cdecl hook_render_present(void *renderer) {
         drawing = 0;
         __try {
             now = scaled(&cw, &ch);
+            /* HD art: HD draws the frame when the filter would (the filter's own device then goes) */
+            if (hd_frame(now)) {
+                if (sp_dev != NULL) sp_free_device();
+                shown = 1;
+                return;
+            }
             ok = now && sp_show(game_window, cw, ch, frame_pixels, frame_pitch);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             now = 1;
@@ -225,6 +242,8 @@ static int beside(wchar_t *path, const wchar_t *name) {
     return 1;
 }
 
+static const char *hd_status = "";
+
 static void write_install_log(void) {
     wchar_t path[1024];
     const char *line = installed ? "Sharp Picture: installed\r\n"
@@ -235,6 +254,7 @@ static void write_install_log(void) {
     file = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (file == INVALID_HANDLE_VALUE) return;
     WriteFile(file, line, (DWORD)strlen(line), &written, NULL);
+    WriteFile(file, hd_status, (DWORD)strlen(hd_status), &written, NULL);
     CloseHandle(file);
 }
 
@@ -246,9 +266,10 @@ int __stdcall FtfpStartup(void) {
         if (beside(ini, L"Sharp Picture.ini")) {
             sp_stretch = GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini) == 1;
             sp_style = sp_read_style(ini);   /* the Picture tab: Pixel-Sharp or AI 4K Filter */
+            hd_read_settings(ini);           /* HD art: HDScale=, HDBudgetMB= */
         }
         installed = install();
-        if (installed && beside(ini, L"Sharp Picture.ini")) sp_start_upscaled_art(ini);
+        if (installed) hd_status = hd_start();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         installed = 0;
     }

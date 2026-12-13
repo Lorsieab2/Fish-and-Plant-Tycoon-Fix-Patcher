@@ -572,9 +572,10 @@ SHARP_PICTURE_DLL = "Sharp Picture.dll"
 SHARP_PICTURE_INI = "Sharp Picture.ini"
 SHARP_PICTURE_FITS = ("bars", "stretch")
 # The Picture tab's styles ("Style=" in the ini; the owner, 2026-12-08): AI 4K Filter (the edge-directed filter, the
-# default), Pixel-Sharp (whole-number blocks, seams blended), Upscaled Art (waifu2x 4x art, its own companion).
-# Upscaled Art is hidden in this release (the owner, 2026-12-11: "Hide it until HD plan done"): not offered, never
-# written to the ini (a saved choice becomes the AI 4K Filter) and its art is neither shipped nor installed.
+# default), Pixel-Sharp (whole-number blocks, seams blended). The old Upscaled Art style and its "Upscaled Art.dll"
+# are retired (the owner, 2026-12-12: "if you mean the old upscaled art, sure retire it"); the HD renderer inside
+# Sharp Picture.dll draws the HD art instead. A saved "upscaled-art" choice still loads: it is never offered, never
+# written to the ini, and reads as the AI 4K Filter.
 UPSCALED_ART_HIDDEN = True
 SHARP_PICTURE_STYLES = tuple(k for k in picture_styles.KEYS
                              if not (UPSCALED_ART_HIDDEN and k == picture_styles.UPSCALED_ART))
@@ -585,12 +586,30 @@ def shown_style(style: str | None) -> str | None:
     return picture_styles.AI_4K if UPSCALED_ART_HIDDEN and style == picture_styles.UPSCALED_ART else style
 
 
+# HD art (the owner, 2026-12-11: "HD art: Disabled / 2x / 4x" on the Upscaling tab, Owner's Defaults 4x): the game's
+# pictures redrawn 2x or 4x (the HD art pipeline; assets/hd_art/<ft|pt>/<k>x with listing.json) and drawn at their
+# normal size by the HD renderer. Written as "HDScale=2" or "=4" into "Sharp Picture.ini" (nothing when Disabled, as
+# the Virtual Villagers patcher writes it), and that scale's art copied into "<companion folder>/HD Art/<k>x".
+HD_SCALES = (0, 2, 4)
+HD_ART = Path(__file__).resolve().parents[1] / "assets" / "hd_art"
+HD_ART_FOLDER = "HD Art"
+HD_ART_GAMES = {"fish": "ft", "plant": "pt"}
+
+
+def hd_scale_or_default(value) -> int:
+    """An HD art scale as the settings hold it: 0 (Disabled), 2 or 4; anything else is 0."""
+    if isinstance(value, str) and value.strip().isdigit():
+        value = int(value.strip())
+    return value if isinstance(value, int) and not isinstance(value, bool) and value in HD_SCALES else 0
+
+
 def sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], fit: str | None = None,
-                      style: str | None = None, strength=None) -> tuple[str, bytes] | None:
+                      style: str | None = None, strength=None, hd=None) -> tuple[str, bytes] | None:
     """(destination, text) of the "Sharp Picture.ini" written beside Plant Tycoon's "Sharp Picture.dll" when
     Sharp Full Screen Picture (AI 4K Filter) is on: "Stretch=1" when the Settings window chose stretch, else
     "Stretch=0" (black bars, the default). Always written with the DLL, so a copy patched again keeps no old
-    choice. The Picture tab's style and AI 4K Filter Strength ("Strength=", 0..100; picture kit v5) too."""
+    choice. The Picture tab's style and AI 4K Filter Strength ("Strength=", 0..100; picture kit v5) too, and
+    "HDScale=" when HD art is on."""
     if SHARP_PICTURE_SETTING not in enabled:
         return None
     companion = manifest_settings(manifest).get(SHARP_PICTURE_SETTING, {}).get("companion")
@@ -601,12 +620,15 @@ def sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], fit: str | No
     if dll is None:
         return None
     folder = Path(str(dll["destination"])).parent.as_posix()
-    return f"{folder}/{SHARP_PICTURE_INI}", picture_styles.ini_text(shown_style(style), fit == "stretch", strength)
+    text = picture_styles.ini_text(shown_style(style), fit == "stretch", strength)
+    k = hd_scale_or_default(hd)
+    return f"{folder}/{SHARP_PICTURE_INI}", text + f"HDScale={k}\r\n".encode("ascii") if k else text
 
 
 def install_sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], staging: Path,
-                              fit: str | None, style: str | None = None, strength=None) -> list[dict[str, Any]]:
-    found = sharp_picture_ini(manifest, enabled, fit, style, strength)
+                              fit: str | None, style: str | None = None, strength=None,
+                              hd=None) -> list[dict[str, Any]]:
+    found = sharp_picture_ini(manifest, enabled, fit, style, strength, hd)
     if found is None:
         return []
     destination, data = found
@@ -617,17 +639,33 @@ def install_sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], stagi
     return [{"setting": SHARP_PICTURE_SETTING, "path": destination, "action": "replaced" if replaced else "added"}]
 
 
-def install_upscaled_art(manifest: dict[str, Any], enabled: set[str], staging: Path, style: str | None,
-                         game_dir: str | Path, which: str) -> list[dict[str, Any]]:
-    """The Picture tab's Upscaled Art: the bundled 4x art (src/upscaled_art.py) copied into
-    "<companion folder>/Upscaled Art", when Sharp Full Screen Picture is on with that style."""
-    if shown_style(style) != "upscaled-art":
-        return []
-    found = sharp_picture_ini(manifest, enabled, None, style)
+def install_hd_art(manifest: dict[str, Any], enabled: set[str], staging: Path, hd, which: str,
+                   art: Path | None = None) -> list[dict[str, Any]]:
+    """The HD art at the chosen scale installed into "<companion folder>/HD Art/<k>x" of the staged copy by the HD
+    art packager (src/fp_hd_art.py, VV's package_hd_art): listing.json, the checked PNGs, the BC3 .dds copies the
+    build made, and the index.txt the HD renderer in Sharp Picture.dll reads. A picture is installed only when the
+    staged copy's picture is the one it was made from (source_sha256), so a picture a mod changed keeps its original;
+    a damaged or missing PNG is left out the same way (named in the log's "damaged"). With either dead-colour setting
+    (Blue Dead, Red Dead) on, the dead sheets are left out of index.txt, so they draw from their own tinted pixels.
+    HD art Disabled removes both scales' folders."""
+    import fp_hd_art
+    k = hd_scale_or_default(hd)
+    found = sharp_picture_ini(manifest, enabled)
     if found is None:
         return []
-    import upscaled_art
-    return upscaled_art.install(which, staging, Path(found[0]).parent.as_posix())
+    folder = Path(found[0]).parent.as_posix()
+    if Path(folder).as_posix() != fp_hd_art.FILES_FOLDER[which]:
+        raise PatchError(f"HD art: the companion folder {folder!r} is not {fp_hd_art.FILES_FOLDER[which]!r}.")
+    source = fp_hd_art.art_folder(which, k) if k and art is None else (
+        Path(art) / HD_ART_GAMES[which] / f"{k}x" if k else None)
+    if k == 0 or not (source / "listing.json").is_file():
+        fp_hd_art.install(which, 0, staging)                    # nothing stale stays
+        return []
+    dead = any(sid in enabled for sid in DEAD_COLOUR_SETTINGS)
+    done = fp_hd_art.install(which, k, staging, blue_dead=dead, art=source)
+    return [{"setting": SHARP_PICTURE_SETTING, "path": f"{folder}/{HD_ART_FOLDER}/{k}x", "action": "added",
+             "pictures": done["pictures"], "kept_original": len(done["left_out"]) + len(done["blue_dead_left_out"]),
+             "damaged": done["damaged"]}]
 
 
 DEAD_COLOUR_SETTINGS = {"blue_dead": "blue", "red_dead": "red"}
@@ -904,9 +942,10 @@ def apply_manifest(args: argparse.Namespace) -> int:
         # the Picture tab's style; Fish Tycoon's picture always keeps its shape (Maximizable Window's bars)
         report["companion_files"] += install_sharp_picture_ini(manifest, enabled, staging, "bars",
                                                                getattr(args, "sharp_picture_style", None),
-                                                               getattr(args, "sharp_picture_strength", None))
-        report["companion_files"] += install_upscaled_art(manifest, enabled, staging,
-                                                          getattr(args, "sharp_picture_style", None), game_dir, "fish")
+                                                               getattr(args, "sharp_picture_strength", None),
+                                                               getattr(args, "sharp_picture_hd", None))
+        report["companion_files"] += install_hd_art(manifest, enabled, staging, getattr(args, "sharp_picture_hd", None),
+                                                    "fish")
         report["companion_files"] += install_dead_colour_ini(manifest, enabled, staging)
         report["companion_files"] += difficulty_sliders.install_ini("fish", manifest, enabled, staging,
                                                                     getattr(args, "sliders", None))

@@ -116,7 +116,8 @@ FILES = [
     "src/picture_formats.py",
     "src/pictures_screens.py",
     "src/picture_studio.py",
-    "src/upscaled_art.py",
+    "src/fp_hd_art.py",
+    "src/package_hd_art.py",
     "src/waifu2x_upscale.py",
     "src/picture_kit/__init__.py",
     "src/picture_kit/__main__.py",
@@ -125,6 +126,7 @@ FILES = [
     "src/picture_kit/studio.py",
     "src/picture_kit/styles.py",
     "src/picture_kit/filter_preview.py",
+    "src/picture_kit/hd_art.py",
     "src/picture_kit/SHA256SUMS",
     "src/picture_preview.py",
     "src/pictures_fish.py",
@@ -188,25 +190,22 @@ def bundled_asset_files() -> list[str]:
     return list(dict.fromkeys(relative for relative, _size, _digest in pinned_assets()))
 
 
-def upscaled_art_files() -> list[str]:
-    """The Picture tab's Upscaled Art: the bundled 4x art of both games (assets/<game>_tycoon_upscaled_art, its
-    listing and every picture it names)."""
-    found = []
-    for which in ("fish", "plant"):
-        folder = f"assets/{which}_tycoon_upscaled_art"
-        listing = json.loads((ROOT / folder / "upscaled_art.json").read_text(encoding="utf-8"))
-        found.append(f"{folder}/upscaled_art.json")
-        found += sorted(f"{folder}/{entry['file']}" for entry in listing.values())
-    return found
-
-
-def fish_patcher_hides_upscaled_art() -> bool:
-    """Upscaled Art hidden in this release (src/fish_patcher.py UPSCALED_ART_HIDDEN): its art is not shipped."""
+def hd_art_files() -> list[str]:
+    """The HD art of both games at 2x and 4x (assets/hd_art/<ft|pt>/<k>x): listing.json, every PNG and the BC3 .dds
+    of each big picture, made here first (package_hd_art.make_bc3; one made from the same PNG is kept), as the
+    Virtual Villagers build does before it packs."""
     import sys
     if str(ROOT / "src") not in sys.path:
         sys.path.insert(0, str(ROOT / "src"))
-    import fish_patcher
-    return fish_patcher.UPSCALED_ART_HIDDEN
+    import fp_hd_art
+    import package_hd_art
+    found = []
+    for game in ("fish", "plant"):
+        for scale in fp_hd_art.SCALES:
+            art = fp_hd_art.art_folder(game, scale)
+            package_hd_art.make_bc3(art)
+            found += [p.relative_to(ROOT).as_posix() for p in package_hd_art.shipped_files(art)]
+    return found
 
 
 def shipped_translations(root: Path | None = None) -> list[str]:
@@ -262,9 +261,7 @@ def main() -> int:
     missing = missing_modules(FILES)
     if missing:
         raise RuntimeError(f"release list is missing modules the patcher imports: {missing}")
-    FILES = FILES + bundled_asset_files() + shipped_translations()
-    if not fish_patcher_hides_upscaled_art():
-        FILES += upscaled_art_files()
+    FILES = FILES + bundled_asset_files() + shipped_translations() + hd_art_files()
     OUTPUTS.mkdir(exist_ok=True)
     target = OUTPUTS / NAME
     temp = OUTPUTS / (NAME + ".tmp")

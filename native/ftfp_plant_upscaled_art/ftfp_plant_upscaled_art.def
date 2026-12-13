@@ -1,3 +1,0 @@
-LIBRARY "Upscaled Art"
-EXPORTS
-    FtfpStartup = _FtfpStartup@0
