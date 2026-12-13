@@ -39,6 +39,53 @@ FP changes some of them:
 Bars on these would mean drawing scroll bars in the game's own engine and hooking its input. **A ruling is needed on
 whether "event popup" covers game-drawn popups in FP.** My reading is that it doesn't, since FP has no event popups.
 
+## (a2) Popups FP's DLLs draw in the game (added after VV's ruling)
+
+VV's answers (2026-12-12):
+- the game's own stock popups are excluded;
+- every window or popup **we** make gets both bars, including a popup a patcher DLL draws in the game;
+- tooltips are excluded.
+
+All sizes are in the game's 800x600 pixels, read from the DLL sources on main (930d8ce).
+
+**Covered: FP-drawn popups.**
+
+| # | where | what, and its size | how it's drawn | scrolls now | what both bars would take |
+|---|---|---|---|---|---|
+| P1 | `native/ftfp_prune_zoom/ftfp_prune_zoom.c` (Plant: the pruning zoom, "Zoom in when pruning") | A modal box, **279 x 432** (`BOX_W`, `BOX_H`: three pots wide, three rows tall). It is centred on the clicked pot's cell and kept inside x 240-800, y 0-506 (`AREA_*`), so it sits in the greenhouse. Inside, the pot and plant are drawn again at **200 %** (`ZOOM_PERCENT`). Three 20 x 20 buttons sit in the top-right corner (inset 5, gap 4): Undo, Redo, X. The hover labels under the buttons are tooltips. | Drawn each frame from the greenhouse overlay with the game's own code: the half-transparent grey box (the game's FillRect 0x407B80, alpha 0.5); the pot, soil, tag and plant through the game's drawing at 2x; all clipped to the box (graphics clip +0x60..+0x6C). Every press and release is taken while it is open (modal). | No. A zoomed plant taller or wider than the box is just clipped. | The biggest of these jobs, because there are no Windows controls in it. The bars are drawn with the game's routines (rect fill and art) inside the box's right and bottom edges, about 12 px each, which shrinks the view to about 267 x 420. A scroll offset is added to the 2x drawing's origin and to the click-to-part mapping. The click hook handles the bars: arrows, track and thumb drag. The bars are drawn greyed when the 2x plant fits. The buttons stay fixed in the corner. All of it lives in this one DLL. |
+
+**Excluded as tooltips (VV's ruling), listed so they're known:**
+- DS Store's supply-slot tooltips (`ftfp_ds_store.c` ~1484-1500):
+  - drawn in the game's hint-panel style (rope edge, 0x423280), as wide as the text, at least 44 x 54;
+  - shown under the top bar while the mouse is over a slot.
+- Chem Slots' tray tooltips (`ftfp_chem_slots.c` ~69-175): the game's own tooltip control (0x409870), one per slot.
+- Prune Zoom's button labels ("Undo", "Redo", "Close" under each button).
+
+**Excluded as the game's own stock boxes (FP only supplies the text).** These are the game's small Yes/No and OK
+boxes, the in-game counterpart of a message box:
+- Fish: the game's question/message box 0x4221A0 / 0x401D00 / 0x422440, used by:
+  - DS Store (`DIALOG_INIT`, its confirmations);
+  - Ornaments (Buy and Delete confirmations, `api.confirm`);
+  - Fish Prices (Yes/No, then "N prices set.").
+- Plant: the game's box 0x42AB50 family (`run_modal`, `dialog_done` 0x42AAA0), used by:
+  - Plant Prices (Yes/No and "N prices set.");
+  - Sort Seeds (its question);
+  - Extra Greenhouses ("Your seed box is already full!", OK).
+
+**Pages, not popups: they replace or extend a stock 800x600 screen, nothing pops over it.** Suggest they're not
+covered; confirm with VV:
+- DS Store's Upgrades page: a second page of the Supplies store, from the "SuppliesUpgradesButton.png" button.
+- Store Upgrades and Items' Upgrades view (Plant): the store with only the new items, from the "Upgrades" link.
+- Chem Slots' page 2 of the Tools box (gold arrows).
+- Extra Tanks' and Extra Supply Slots' extra pages.
+- Extra Greenhouses' arrows.
+
+**On origin/feat/time-controls:** Time Controls changes stock popups rather than making new ones.
+- Fish's Options popup grows from 270 x 350 to **270 x 402** for its "Time Controls..." button row.
+- Plant's Options gets a 163 x 39 button beside Done.
+- The button opens Windows dialog #2 above, which is covered. The two Options popups stay the game's own (excluded)
+  unless VV counts a stock popup that FP enlarged as "ours". **One question for VV.**
+
 ## (b) Tk windows (src/)
 
 | # | where | how it's built | scrolls now | what both bars would take |
@@ -123,6 +170,11 @@ Windows' own file and color pickers (`filedialog.askdirectory`, `askopenfilename
 `CreateWindowExW` "STATIC" windows for the emulator tests only. They're never shipped and never shown to a player.
 
 ## Questions for VV / the main PC
+
+Answered by VV on 2026-12-12 (see §a2 and the main PC's message): 1 excluded (the game's own popups), 2 tooltips and
+the developer script excluded, but the askstring boxes become a Toplevel of our own with both bars, 3 yes, resizable.
+Still open: are the in-game pages (§a2) covered, and is Fish's enlarged Options popup?
+
 
 1. Does "event popup" cover the game's own popups in FP (§a)? FP has no event system.
 2. Are tooltips (#12), the Tk `simpledialog.askstring` boxes and the developer script (#24) excluded?
