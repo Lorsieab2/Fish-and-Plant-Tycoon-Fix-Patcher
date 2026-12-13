@@ -184,6 +184,30 @@ class OtherWorkerTests(unittest.TestCase):
             dialog.window.destroy()
         self.assertEqual(self.guard.calls, [])
 
+    def test_the_translation_list_window_closed_mid_download(self) -> None:
+        """Closing the window while the list loads: nothing of the dialog (its StringVar's clean-up is a Tk call)
+        may be freed on the worker, and the poll stops quietly."""
+        import translations_window as tw
+        started, release = threading.Event(), threading.Event()
+
+        def slow(*_a, **_k):
+            started.set()
+            release.wait(10)
+            return []
+        with tempfile.TemporaryDirectory() as raw, mock.patch.object(tw.tgh, "list_remote", side_effect=slow):
+            dialog = tw.DownloadDialog(self.root, "fish", Path(raw), threaded=True, opener=object())
+            self.assertTrue(started.wait(10))
+            workers = [t for t in threading.enumerate() if t.daemon and t is not threading.current_thread()]
+            dialog.window.destroy()
+            del dialog
+            gc.collect()
+            release.set()
+            for worker in workers:
+                worker.join(10)
+            gc.collect()
+            pump(self.root, lambda: False, 0.5)            # the pending poll finds the window gone
+        self.assertEqual(self.guard.calls, [])
+
     def test_the_filter_preview(self) -> None:
         from picture_kit import filter_preview as fp
 
@@ -216,11 +240,15 @@ class StaticTests(unittest.TestCase):
                 target = next((k.value for k in node.keywords if k.arg == "target"), None)
                 if target is None:
                     continue
+                self.assertFalse(isinstance(target, ast.Attribute), f"{path.name}: Thread(target={ast.unparse(target)})")
                 bodies = [target] if isinstance(target, ast.Lambda) else functions.get(getattr(target, "id", ""), [])
                 for body in bodies:
                     checked += 1
                     text = ast.unparse(body)
                     self.assertIsNone(self.TK.search(text), f"{path.name}: a thread's target calls Tk:\n{text}")
+                    # it holds no self either (VV's rule): what a thread holds can be freed on it
+                    names = {n.id for n in ast.walk(body) if isinstance(n, ast.Name)}
+                    self.assertNotIn("self", names, f"{path.name}: a thread's target holds self:\n{text}")
         self.assertGreaterEqual(checked, 4)     # Breeding Guide, translations, the patcher window, the filter preview
 
 

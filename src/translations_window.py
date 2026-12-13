@@ -656,6 +656,17 @@ class CreditDialog:
         self.window.destroy()
 
 
+def load_list(game: str, opener=None):
+    """The translations on GitHub for `game` (run in a thread; no Tk): rows, or the problem to show."""
+    try:
+        remotes = tgh.list_remote(game, opener=opener)
+        for remote in remotes:
+            remote.changed = tgh.last_changed(remote, opener=opener)
+        return remotes
+    except tgh.GitHubProblem as exc:
+        return exc
+
+
 class DownloadDialog:
     """Download from GitHub...: every translation in translations/<game>/ on the patcher's GitHub
     (the default branch), with its language and credit (read from the file once downloaded), the
@@ -699,21 +710,18 @@ class DownloadDialog:
         self.refresh()
 
     def load(self):
-        """The list from GitHub (run in a thread): rows, or the problem to show."""
-        try:
-            remotes = tgh.list_remote(self.game, opener=self.opener)
-            for remote in remotes:
-                remote.changed = tgh.last_changed(remote, opener=self.opener)
-            return remotes
-        except tgh.GitHubProblem as exc:
-            return exc
+        """The list from GitHub: rows, or the problem to show."""
+        return load_list(self.game, self.opener)
 
     def refresh(self) -> None:
         self.status.set("Asking GitHub...")
         if not self.threaded:
             self.loaded(self.load())
             return
-        threading.Thread(target=lambda: self.results.put(self.load()), daemon=True).start()
+        # The thread gets plain values only, never self: if the window closes meanwhile, the dialog (and its
+        # StringVar, whose clean-up is a Tk call) must not be freed on the thread (VV's Tk main-thread rules).
+        game, opener, results = self.game, self.opener, self.results
+        threading.Thread(target=lambda: results.put(load_list(game, opener)), daemon=True).start()
         self.window.after(100, self._poll)
 
     def _poll(self) -> None:
