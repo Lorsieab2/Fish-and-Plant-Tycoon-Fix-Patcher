@@ -371,6 +371,30 @@ def files_in(folder: Path) -> list[Path]:
 
 BACKUPS = "Save Folder Backups"
 SWITCH_LOG = "FTFP Save Folder Switch Log.txt"
+# What the save folder feature keeps in a copy's patcher files folder, carried into the new folder when the copy is
+# patched again (a re-patch rebuilds the copy from the unpatched game): the player's choice, the companion's log and
+# the switch log (every switch and Copy Everything Here Now).  Losing the choice would quietly send the game back to
+# Documents.
+CARRIED_OVER = (CHOICE_FILE, LOG_FILE, SWITCH_LOG)
+
+
+def carry_over(old_copy: str | os.PathLike[str], new_copy: str | os.PathLike[str]) -> list[str]:
+    """Copy CARRIED_OVER from the copy being replaced (`old_copy`, the modded folder as it is) into the one being
+    built (`new_copy`), byte for byte, in the same patcher files folder; the files that were carried, relative."""
+    import shutil
+    carried: list[str] = []
+    for folder in FILES_FOLDERS:
+        for name in CARRIED_OVER:
+            source = long_path(Path(old_copy) / folder / name)
+            if not source.is_file():
+                continue
+            target = long_path(Path(new_copy) / folder / name)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
+            carried.append(f"{folder}\\{name}")
+    return carried
+
+
 KEEP_COPIED = "copied"          # the files being copied from the folder in use replace the target's
 KEEP_EXISTING = "existing"      # the target's own files stay; those are not copied
 

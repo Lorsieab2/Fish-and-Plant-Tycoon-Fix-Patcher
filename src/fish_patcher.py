@@ -912,6 +912,9 @@ def apply_manifest(args: argparse.Namespace) -> int:
                                                                     getattr(args, "sliders", None))
         report["backup_dir"] = str(long_paths.plain(backup_dir))
         report["output_exe"] = str(output_dir / output_exe_name)
+        # A re-patch rebuilds the copy: the save folder's choice and logs come along (src/save_folder.py).
+        import save_folder
+        report["save_folder_files_carried_over"] = save_folder.carry_over(output_fs, staging)
         write_json(staging / ".fish_tycoon_bug_fix_output.json", {
             "manifest_id": manifest.get("id"),
             "manifest_version": manifest.get("version"),

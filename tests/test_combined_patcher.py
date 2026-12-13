@@ -1175,6 +1175,48 @@ class ReadOnlyGameFilesTests(unittest.TestCase):
             finally:
                 self._cleanup(raw)
 
+    def test_a_repatch_keeps_the_save_folders_choice_and_logs(self) -> None:
+        # A re-patch rebuilds the copy from the unpatched game: the save folder's choice (else the game would
+        # quietly save in Documents again), the companion's log and the switch log come along unchanged.
+        import save_folder
+
+        for (game_id, engine), folder in zip(self.ENGINES, save_folder.FILES_FOLDERS):
+            spec = combined.GAMES[game_id]
+            raw = tempfile.mkdtemp()
+            try:
+                with self.subTest(game=game_id):
+                    vanilla, output, args = self._tree(raw, game_id)
+                    with self._identity(engine, vanilla / spec.vanilla_exe_name):
+                        self.assertEqual(engine.apply_manifest(args), 0)
+                        kept = {
+                            save_folder.CHOICE_FILE: save_folder.choice_text(r"D:\My Saves", previous="").encode(),
+                            save_folder.LOG_FILE: "2026-12-12 09:00:00  using D:\\My Saves\r\n".encode(),
+                            save_folder.SWITCH_LOG: "2026-12-12 09:00:00  Copy Everything Here Now: ok\r\n".encode(),
+                        }
+                        (output / folder).mkdir(exist_ok=True)
+                        for name, data in kept.items():
+                            (output / folder / name).write_bytes(data)
+                        (output / folder / "not ours.txt").write_bytes(b"a file the patcher does not keep")
+                        self.assertEqual(engine.apply_manifest(args), 0)
+                    for name, data in kept.items():
+                        self.assertEqual((output / folder / name).read_bytes(), data, name)
+                    self.assertFalse((output / folder / "not ours.txt").exists())
+                    exe = output / spec.modded_exe_name
+                    self.assertEqual(save_folder.read_choice(exe).root, Path(r"D:\My Saves"))
+                    self.assertEqual(save_folder.read_choice(exe).previous, "")
+                    log = {"fish": "FishTycoonBugFixPatchLog.json", "plant": "PlantTycoonFixPatchLog.json"}[game_id]
+                    report = json.loads((output / log).read_text(encoding="utf-8"))
+                    self.assertEqual(report["save_folder_files_carried_over"],
+                                     [f"{folder}\\{name}" for name in save_folder.CARRIED_OVER])
+            finally:
+                self._cleanup(raw)
+
+    def test_a_first_patch_carries_nothing(self) -> None:
+        import save_folder
+
+        with tempfile.TemporaryDirectory() as raw:
+            self.assertEqual(save_folder.carry_over(Path(raw) / "missing", Path(raw) / "new"), [])
+
     def test_a_failed_apply_leaves_no_staging_folder(self) -> None:
         for game_id, engine in self.ENGINES:
             spec = combined.GAMES[game_id]
