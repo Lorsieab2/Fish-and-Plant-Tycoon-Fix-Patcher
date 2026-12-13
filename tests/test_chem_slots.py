@@ -1435,7 +1435,7 @@ class ArtAndManifestTests(unittest.TestCase):
                                "copy_paste_text_boxes", "greenhouse_click_deselect", "prune_zoom",
                                "big_window", "sharp_picture", "slider_plant_sale_prices", "slider_plant_growth_speed",
                                "slider_plant_infestation", "slider_plant_thirst", "slider_plant_store_prices",
-                               "blue_dead", "red_dead"])
+                               "blue_dead", "red_dead", "custom_save_folder", "time_controls"])
         files = setting["companion"]["files"]
         data = DLL.read_bytes()
         import hashlib
