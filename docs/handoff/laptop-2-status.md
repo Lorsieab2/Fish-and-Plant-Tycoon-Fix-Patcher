@@ -96,6 +96,8 @@ the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; th
     to both games with capstone; Fish's game art is in Assets/ft.dat; Blue Dead's dead sheets left out of HD);
   - packager: laptop2/hd-packager 6408291 (VV's package_hd_art byte for byte + src/fp_hd_art.py, 22 tests pass).
   Release waits for HD (the owner); the main PC releases. Standing by.
+- Scroll-bars inventory (owner rule: both scroll bars on every window): laptop2/scroll-bars-inventory 862d892,
+  docs/wip/scroll-bars-inventory.md (2 Win32 dialogs, 24 Tk windows, message boxes listed apart). Standing by.
 
 ## Queued (not started)
 - Owner request (2026-12-11, via VV and laptop 1): move everything about the picture to the Upscaling tab only: the
