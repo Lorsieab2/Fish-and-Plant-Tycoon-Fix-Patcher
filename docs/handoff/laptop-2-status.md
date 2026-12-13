@@ -86,6 +86,11 @@ the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; th
 - Fish Tycoon "Stretch to Screen" plan (from laptop 1; docs only): laptop2/fish-stretch-plan f95c01e,
   docs/wip/fish-stretch-plan.md. The main PC's fuller version merged with laptop 2's draft (adds the
   leftover-ini check and the MSVC fallback note). Done; the DLL work is the main PC's.
+- Stale Sharp Picture.ini trace (from laptop 1): nothing survives a re-patch (each patch rebuilds the folder
+  from the vanilla game); proof in docs/wip/fish-stretch-plan.md, 902bd6c. No fix needed.
+- Time Controls code review (feat/time-controls da32d7b, read only): 1 medium (DS Store / Store Upgrades
+  built with MSVC 14.52 while the rebuild tests pin 14.51, so Time Warp is untested), 2 low, 1 nit; sent to
+  laptop 1, which passed them to the Time Controls helper. Standing by for the next job.
 
 ## Queued (not started)
 - Owner request (2026-12-11, via VV and laptop 1): move everything about the picture to the Upscaling tab only: the
