@@ -83,6 +83,10 @@ the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; th
 - Time Controls plan (no code), on branch laptop2/time-controls-plan: docs/wip/time-controls-plan.md, final with the
   owner's answers. It is implemented after laptop 1's save-folder work, which edits the same files.
 
+- Fish Tycoon "Stretch to Screen" plan (from laptop 1; docs only): laptop2/fish-stretch-plan f95c01e,
+  docs/wip/fish-stretch-plan.md. The main PC's fuller version merged with laptop 2's draft (adds the
+  leftover-ini check and the MSVC fallback note). Done; the DLL work is the main PC's.
+
 ## Queued (not started)
 - Owner request (2026-12-11, via VV and laptop 1): move everything about the picture to the Upscaling tab only: the
   fit, HD art, and the AI 4K Filter with its own on/off switch, which leaves the patches list. The fit has exactly two
