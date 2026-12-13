@@ -318,8 +318,13 @@ static LRESULT CALLBACK scroll_both_proc(HWND window, UINT message, WPARAM wpara
         }
         break;
     case WM_MOUSEWHEEL:
-        scroll_both_wheel(window, (GET_KEYSTATE_WPARAM(wparam) & MK_SHIFT) ? SB_HORZ : SB_VERT,
-                          GET_WHEEL_DELTA_WPARAM(wparam));
+        if (GET_KEYSTATE_WPARAM(wparam) & MK_SHIFT) {
+            /* Shift + the wheel scrolls sideways: down goes right, as in Tk and most programs (the delta is
+               positive for up, so it turns round; the sideways wheel's own delta is already positive = right) */
+            scroll_both_wheel(window, SB_HORZ, -GET_WHEEL_DELTA_WPARAM(wparam));
+        } else {
+            scroll_both_wheel(window, SB_VERT, GET_WHEEL_DELTA_WPARAM(wparam));
+        }
         return 0;
     case WM_MOUSEHWHEEL:
         scroll_both_wheel(window, SB_HORZ, GET_WHEEL_DELTA_WPARAM(wparam));

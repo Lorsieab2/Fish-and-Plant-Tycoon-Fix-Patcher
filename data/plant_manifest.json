@@ -10930,7 +10930,7 @@
             "path": "Time Controls.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Time Controls.dll",
             "size": 126976,
-            "sha256": "EE3A13A9B6FFA97DEB55E503DD70D538655F2B7BCF39A97E7EC36B7443530FEA"
+            "sha256": "7FBE05F5708E37C64A5F9C7D0B9F8D1CC768793BB5BA18791DB8D4D398122DB0"
           }
         ]
       }
@@ -10954,7 +10954,7 @@
             "path": "Store Upgrades and Items.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Store Upgrades and Items.dll",
             "size": 177152,
-            "sha256": "38AB73ED9B768B3985FB96CB608CB3B2C423E465203C8A939297F17E246BA715"
+            "sha256": "CE62D378330D91BA627586C693A123DD747D83C43C3F29FE387F0B53DB1E5CCE"
           },
           {
             "path": "Extra Seed Boxes.dll",
