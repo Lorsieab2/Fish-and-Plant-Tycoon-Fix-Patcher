@@ -29,6 +29,8 @@ class StemTests(unittest.TestCase):
         self.assertEqual(sf.exe_stem(r"C:\Games\PT\Plant Tycoon 2.5.exe"), "Plant Tycoon 2")
         self.assertEqual(sf.exe_stem("a.b.c.exe"), "a")
         self.assertEqual(sf.exe_stem("NoDot"), "NoDot")
+        # a dotted exe name, and dots in the folders that never count (native/common/exe_stem.h cuts the same)
+        self.assertEqual(sf.exe_stem(r"D:\My.Games\v1.6\Fish Tycoon v1.2.exe"), "Fish Tycoon v1")
 
 
 class FilesFolderTests(unittest.TestCase):

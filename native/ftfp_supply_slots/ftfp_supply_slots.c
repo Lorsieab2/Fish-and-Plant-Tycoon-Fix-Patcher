@@ -58,6 +58,7 @@
 #include <string.h>
 #include "../ftfp_ds_fish/install_sites.h"
 #include "slot_sites.h"
+#include "../common/exe_stem.h"
 
 #define STATE_GLOBAL 0x0045ABDCu
 #define SLOT_BASE 0x2B8
@@ -328,7 +329,7 @@ static int is_game_slot(int slot) {
 /* "<Documents>\LDW\<exe name>\Fish Tycoon Fix Patcher Data\Extra Supply Slots <slot>.dat". */
 static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     wchar_t exe[MAX_PATH];
-    wchar_t *name, *dot;
+    wchar_t *name;
     special_folder_fn special;
     HMODULE shell = GetModuleHandleW(L"shell32.dll");
     DWORD n = GetModuleFileNameW(NULL, exe, MAX_PATH);
@@ -336,10 +337,7 @@ static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     if (shell == NULL || n == 0 || n >= MAX_PATH) return 0;
     special = (special_folder_fn)GetProcAddress(shell, "SHGetSpecialFolderPathW");
     if (special == NULL || !special(NULL, out, 0x0005 /* CSIDL_PERSONAL */, FALSE)) return 0;
-    name = wcsrchr(exe, L'\\');
-    name = name ? name + 1 : exe;
-    dot = wcsrchr(name, L'.');
-    if (dot) *dot = L'\0';
+    name = ftfp_exe_stem_w(exe);     /* the game's own cut: the first dot */
     if (wcslen(out) + wcslen(name) + 90 >= cap) return 0;
     wcscat_s(out, cap, L"\\LDW\\");
     wcscat_s(out, cap, name);
