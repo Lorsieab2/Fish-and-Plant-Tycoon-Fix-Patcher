@@ -1011,6 +1011,7 @@ class Buying(unittest.TestCase):
 
     def test_the_refusal_is_in_one_place_for_every_source(self) -> None:
         places = set()
+        skipped = set()                                     # why a subtest skipped (no rig to run)
         for owned in (0, 1, 2):
             for b in range(owned, 3):
                 left, top, right, bottom = (513, 2, 598, 54) if b == 0 else ((610, 2, 695, 54) if b == 1
@@ -1018,7 +1019,11 @@ class Buying(unittest.TestCase):
                 for x, y in ((left, top), (right, bottom), ((left + right) // 2, (top + bottom) // 2)):
                     for source in ("click", "drop"):
                         with self.subTest(owned=owned, button=b, at=(x, y), source=source):
-                            rig = Rig()
+                            try:
+                                rig = Rig()
+                            except unittest.SkipTest as exc:
+                                skipped.add(str(exc))
+                                raise
                             rig.emu.hook(0x004020D0, lambda e: 100, 0)
                             rig.var("_owned", owned)
                             rig.var("_page", 1)
@@ -1034,6 +1039,9 @@ class Buying(unittest.TestCase):
                             self.assertEqual(draw[0], "You don't own this tank yet!")
                             self.assertEqual(draw[1:4], self.REFUSAL)
                             places.add(draw[1:])
+        if not places and skipped:
+            # every subtest skipped (e.g. the MSVC toolset the DLL is pinned to is missing): nothing to compare
+            self.skipTest("; ".join(sorted(skipped)))
         self.assertEqual(len(places), 1, places)
 
     def test_the_refusal_fits_on_screen_clear_of_the_labels(self) -> None:
