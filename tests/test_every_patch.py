@@ -46,6 +46,7 @@ from __future__ import annotations
 
 import atexit
 import contextlib
+import datetime
 import hashlib
 import io
 import json
@@ -453,9 +454,11 @@ class Module:
 TEB, GDT = 0x7FFD0000, 0x7FFE0000
 KERNEL32 = 0x77000000                    # the handle GetModuleHandleA("KERNEL32.dll") gives (never mapped)
 COMPANION_BASE, GAME_MODULE_BASE = 0x50000000, 0x68000000
+COMPANION_SLOTS = (GAME_MODULE_BASE - COMPANION_BASE) >> 24   # 16 MB each, below the game's own DLLs
 INVALID = 0xFFFFFFFF
 GENERIC_WRITE = 0x40000000
-STARTUPS = {"FtfpStartup": 0, "FtfpStoreStartup": 4, "FtfpUpgradesStartup": 0, "FtfpSeedBoxesStartup": 0}
+STARTUPS = {"FtfpStartup": 0, "FtfpStoreStartup": 4, "FtfpUpgradesStartup": 0, "FtfpSeedBoxesStartup": 0,
+            "VvfpStartup": 8}                     # the save folder's VvfpStartup(int game, unsigned shipped)
 
 
 class Crash(AssertionError):
@@ -473,7 +476,7 @@ class Machine(E.Emulator if E else object):
         world = self.world
         world.recent[world.cursor & 15] = world.last = address
         world.cursor += 1
-        if COMPANION_BASE <= address < COMPANION_BASE + 0x10000000:
+        if COMPANION_BASE <= address < GAME_MODULE_BASE:
             world.ran[(address - COMPANION_BASE) >> 24] += 1
         if address in world.entries:
             world.on_entry(address)
@@ -493,7 +496,7 @@ class World:
         self.uc = uc = emu.uc
         self.last = 0
         self.recent, self.cursor = [0] * 16, 0             # the last 16 instructions run
-        self.ran = [0] * 16                                 # instructions each companion ran (by its slot)
+        self.ran = [0] * COMPANION_SLOTS                    # instructions each companion ran (by its slot)
         self.top_level: list[str] = []                      # the startups the loader itself called
         self.entries: dict[int, tuple[str, str, int]] = {}
         self.frames: list[tuple[str, int, int, str]] = []
@@ -531,7 +534,9 @@ class World:
         for module in list(self.modules):
             self._map(module)
         self._resolve(0x400000, exe_imports, "the game", None)
-        for i, path in enumerate(sorted(b.dll_folder.glob("*.dll")) if b.dll_folder.is_dir() else []):
+        companions = sorted(b.dll_folder.glob("*.dll")) if b.dll_folder.is_dir() else []
+        assert len(companions) <= COMPANION_SLOTS, f"{len(companions)} companions, {COMPANION_SLOTS} slots"
+        for i, path in enumerate(companions):
             module = Module(path, COMPANION_BASE + 0x1000000 * i, companion=True)
             self.modules.append(module)
             self._map(module)
@@ -766,6 +771,18 @@ class World:
             "lstrcmpiW": (lambda e: self._compare(e.wstring(e.arg(0)).lower(), e.wstring(e.arg(1)).lower()), 8),
             "lstrcmpiA": (lambda e: self._compare(e.cstring(e.arg(0)).lower(), e.cstring(e.arg(1)).lower()), 8),
             "lstrcmpA": (lambda e: self._compare(e.cstring(e.arg(0)), e.cstring(e.arg(1))), 8),
+            # lstrlen/lstrcpy/lstrcpyn/lstrcat as kernel32's: lengths in characters (UTF-16 units for W) before
+            # the NUL, 0 for NULL; lstrcpyn copies at most n - 1 and always ends with a NUL when n > 0
+            "lstrlenW": (lambda e: len(self._units(e.arg(0), 2)) // 2 if e.arg(0) else 0, 4),
+            "lstrlenA": (lambda e: len(self._units(e.arg(0), 1)) if e.arg(0) else 0, 4),
+            "lstrcpyW": (lambda e: self._copy(e.arg(0), e.arg(1), INVALID, 2), 8),
+            "lstrcpynW": (lambda e: self._copy(e.arg(0), e.arg(1), e.arg(2), 2), 12),
+            "lstrcpynA": (lambda e: self._copy(e.arg(0), e.arg(1), e.arg(2), 1), 12),
+            "lstrcatW": (self._concat, 8),
+            "CompareStringA": (self._compare_string, 24),
+            "GetLocalTime": (self._local_time, 4),
+            "SetEndOfFile": (self._end_of_file, 4),
+            "GetShortPathNameW": (self._short_path, 12),
             "MultiByteToWideChar": (self._to_wide, 24),
             "WideCharToMultiByte": (self._to_narrow, 32),
             "GetProcessHeap": ok(0, 0x00A00000),
@@ -788,6 +805,79 @@ class World:
     @staticmethod
     def _compare(a, b) -> int:
         return 0 if a == b else (-1 if a < b else 1)
+
+    def _units(self, address: int, width: int) -> bytes:
+        """The raw characters (1 byte for A, one UTF-16 unit for W) at `address` before the NUL."""
+        out, zero = bytearray(), bytes(width)
+        while True:
+            unit = bytes(self.uc.mem_read(address + len(out), width))
+            if unit == zero:
+                return bytes(out)
+            out += unit
+
+    def _copy(self, target: int, source: int, room: int, width: int) -> int:
+        """lstrcpynA/W (lstrcpyA/W with room INVALID): at most room - 1 characters, then a NUL when room
+        is not 0; the target is returned (NULL, as kernel32's caught fault, for a NULL pointer)."""
+        if not target or not source:
+            return 0
+        if room == 0:
+            return target
+        text = self._units(source, width)[:width * (room - 1)]
+        self.uc.mem_write(target, text + bytes(width))
+        return target
+
+    def _concat(self, e) -> int:                    # lstrcatW
+        target, source = e.arg(0), e.arg(1)
+        if not target or not source:
+            return 0
+        self.uc.mem_write(target + len(self._units(target, 2)), self._units(source, 2) + bytes(2))
+        return target
+
+    def _compare_string(self, e) -> int:
+        """CompareStringA: CSTR_LESS_THAN 1, CSTR_EQUAL 2, CSTR_GREATER_THAN 3; a count of -1 is up to the
+        NUL. Equality is exact (NORM_IGNORECASE folds case); the order of unequal strings is ordinal."""
+        flags = e.arg(1)
+        if flags & ~1:
+            raise Crash(f"CompareStringA(flags 0x{flags:X}): only NORM_IGNORECASE is provided")
+
+        def text(at: int, count: int) -> bytes:
+            data = e.cstring(at) if count == INVALID else bytes(e.uc.mem_read(at, count))
+            return data.decode("latin-1").lower().encode("latin-1") if flags & 1 else data
+        return 2 + self._compare(text(e.arg(2), e.arg(3)), text(e.arg(4), e.arg(5)))
+
+    def _local_time(self, e) -> int:                # GetLocalTime: a SYSTEMTIME, Sunday = 0
+        now = datetime.datetime.now()
+        e.uc.mem_write(e.arg(0), struct.pack("<8H", now.year, now.month, now.isoweekday() % 7, now.day,
+                                             now.hour, now.minute, now.second, now.microsecond // 1000))
+        return 0
+
+    def _end_of_file(self, e) -> int:               # SetEndOfFile: the file ends at the file pointer
+        h = self._handle(e)
+        at = h["at"]
+        if at < len(h["data"]):
+            del h["data"][at:]
+        else:
+            h["data"].extend(bytes(at - len(h["data"])))
+        self.files[h["path"].lower()] = (h["path"], h["data"])
+        return 1
+
+    def _short_path(self, e) -> int:
+        """GetShortPathNameW: the emulated volume has no 8.3 names, so (as Windows with 8.3 names off) the
+        path comes back as given; 0 with ERROR_FILE_NOT_FOUND for a path that does not exist."""
+        source, target, room = e.arg(0), e.arg(1), e.arg(2)
+        if not source:
+            self.last_error = 87                    # ERROR_INVALID_PARAMETER
+            return 0
+        path = e.wstring(source)
+        real = self._real(path)
+        if path.lower() not in self.files and (real is None or not real.exists()):
+            self.last_error = 2
+            return 0
+        units = self._units(source, 2)
+        if room <= len(units) // 2:
+            return len(units) // 2 + 1
+        e.uc.mem_write(target, units + bytes(2))
+        return len(units) // 2
 
     def _alloc(self, size: int) -> int:
         address = self.emu.alloc(max(size, 4) + 16)
@@ -1697,7 +1787,7 @@ class EveryPatch:
         installed = []
         for dll in started:
             if dll in NO_GAME_SITES:
-                self.assertTrue([r for d, x, _r in w.startups if d == dll and x == NO_GAME_SITES[dll]],
+                self.assertTrue(any(d == dll and x == NO_GAME_SITES[dll] for d, x, _r in w.startups),
                                 f"{dll}: its {NO_GAME_SITES[dll]} ran")
                 installed.append(dll)
                 continue
@@ -1746,7 +1836,7 @@ class EveryPatch:
 
         # Runs: ticks and frames of the main screens, every DLL hook on their path included.
         w.phase = "run"
-        w.ran = [0] * 16
+        w.ran = [0] * COMPANION_SLOTS
         ran = result["ran"] = {}
         for screen_class in SCREENS[game]:
             screen = screen_class(w)
