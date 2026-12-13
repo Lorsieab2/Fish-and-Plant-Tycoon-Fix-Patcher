@@ -21,6 +21,24 @@ from __future__ import annotations
 import itertools
 
 
+
+def put_setting(manifest: dict, entry: dict, replaces: tuple[str, ...] = ()) -> None:
+    """Put a pin script's setting entry into the manifest WHERE IT IS: the settings' order is the order of the
+    patcher's checkboxes, so re-pinning must never move a setting (pin_ds_store.py used to drop and append its
+    entry, which moved DS Store Items to the end of Fish Tycoon's list).  An entry that is not there yet takes the
+    place of the first of `replaces` (settings it supersedes, removed), else goes at the end."""
+    settings = manifest["settings"]
+    ids = [s["id"] for s in settings]
+    if entry["id"] in ids:
+        at = ids.index(entry["id"])
+    else:
+        at = next((ids.index(old) for old in replaces if old in ids), len(settings))
+    drop = {entry["id"], *replaces}
+    before = [s for s in settings[:at] if s["id"] not in drop]
+    after = [s for s in settings[at:] if s["id"] not in drop]
+    manifest["settings"] = before + [entry] + after
+
+
 def pinned_settings(manifest: dict) -> list[dict]:
     """The settings that take part in an executable pin's key."""
     return [s for s in manifest["settings"]

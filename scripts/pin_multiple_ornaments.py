@@ -83,7 +83,7 @@ def main() -> int:
     setting = dict(SETTING)
     setting["companion"] = {"source": SOURCE, "startup_loader": True,
                             "files": [record(DLL_NAME, f"{FOLDER}/{DLL_NAME}")]}
-    manifest["settings"] = [s for s in manifest["settings"] if s["id"] != SETTING_ID] + [setting]
+    pin_keys.put_setting(manifest, setting)
 
     pins = dict(manifest["patched_sha256_by_settings"])   # keep every pin (scripts/pin_keys.py)
     added = 0

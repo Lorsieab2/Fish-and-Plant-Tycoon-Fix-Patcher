@@ -123,7 +123,7 @@ def main() -> int:
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     setting = dict(SETTING)
     setting["companion"] = {"source": SOURCE, "files": companion_files()}
-    manifest["settings"] = [s for s in manifest["settings"] if s["id"] not in (SETTING_ID, "seed_boxes")] + [setting]
+    pin_keys.put_setting(manifest, setting, replaces=("seed_boxes",))
 
     source = {k: v for k, v in manifest["patched_sha256_by_settings"].items()
               if not {SETTING_ID, "seed_boxes"} & set(k.split(","))}
