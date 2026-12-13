@@ -103,6 +103,23 @@ the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; th
 - Save folder copy inventory: laptop2/save-folder-copy-inventory ab8423f.
 - Heavy jobs on this laptop: the VF laptop chat's slot script (3 at once), copied to tools\heavy-job.ps1.
 
+### 2026-12-12/13 (laptop 1's job list; the owner: laptops do source, tests and research)
+- Scroll bars, final helper: laptop2/scroll-bars-tk b30af7c (VV's final scroll_both.py 3fd909e7b, blob 080cfa4c;
+  the six big windows get whole-window bars, fill=True), then b2a71f3 (feat/time-controls 4dbc137 merged); 258
+  window and patcher tests pass. scroll_both.h is the main PC's (feat/scroll-bars-native).
+- Save folder copy-everything (port of VV f076ac283): laptop2/save-folder-copy-everything b0662ad; a switch copies
+  everything the copy keeps under LDW plus earlier Save Folder Backups; previous= in the choice file; Copy
+  Everything Here Now. 206 tests pass. Laptop 1 took it into feat/save-folder.
+- Save folder keep-logs: laptop2/save-folder-keep-logs 3c68d80 (a re-patch rebuilt the copy and lost the choice
+  file and both logs; save_folder.carry_over keeps them). 148 tests pass.
+- Test fixes: 3a laptop2/harness-lstrlenw 7591b5d (kernel32 string calls, VvfpStartup, 24 companion slots; the 10
+  save folder every-patch tests pass); 3b laptop2/tc-test-fixes fa92a49 + 4dbc137 (the extra-tanks skip; pin
+  scripts never move a setting: DS Store Items and Plant Upgrades back in place), merged into feat/time-controls;
+  3c laptop2/hd-gui-test-fixes 028107a (the AI 4K Filter row on the Upscaling tab), merged into feat/hd-renderer.
+- Research: Plant's blank red main-menu sign is stock (the player-name sign, blank with no player loaded).
+- Full suites queued on this laptop's FIFO: feat/time-controls 4dbc137, feat/hd-renderer 42d50a2,
+  feat/scroll-bars-native 6d178df (logs in scratch\suites\).
+
 ## Queued (not started)
 - Owner request (2026-12-11, via VV and laptop 1): move everything about the picture to the Upscaling tab only: the
   fit, HD art, and the AI 4K Filter with its own on/off switch, which leaves the patches list. The fit has exactly two
