@@ -30,6 +30,7 @@ from tkinter import filedialog, messagebox, ttk
 import breeding_guide
 import picture_image as pi
 import save_tools
+import scroll_both
 
 TITLES = breeding_guide.TITLES
 RENDERER_MODULES = {"fish": "pictures_fish", "plant": "pictures_plant"}
@@ -104,7 +105,7 @@ def show_help(parent: tk.Misc) -> tk.Toplevel:
     window = tk.Toplevel(parent)
     window.title(f"How to use: {title}")
     window.transient(parent)
-    window.resizable(False, False)
+    scroll_both.always_resizable(window)
     frame = ttk.Frame(window, padding=16)
     frame.pack(fill="both", expand=True)
     ttk.Label(frame, text=title, font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 8))
@@ -114,10 +115,7 @@ def show_help(parent: tk.Misc) -> tk.Toplevel:
     rows = max(10, min(32, (window.winfo_screenheight() - 200) // 17))
     text = tk.Text(body, width=78, height=rows, wrap="word", font=("Segoe UI", 9), relief="flat", borderwidth=0,
                    background=ttk.Style(window).lookup("TFrame", "background") or "#f0f0f0")
-    scroll = ttk.Scrollbar(body, orient="vertical", command=text.yview)
-    text.configure(yscrollcommand=scroll.set)
-    scroll.pack(side="right", fill="y")
-    text.pack(side="left", fill="both", expand=True)
+    scroll_both.bars(text, body)
     text.insert("1.0", "\n\n".join(lines))
     text.configure(state="disabled")
     window.help_text = text
@@ -271,6 +269,9 @@ class PictureStudio:
         screen_w, screen_h = self.window.winfo_screenwidth(), self.window.winfo_screenheight()
         width, height = min(1180, screen_w - 60), min(800, screen_h - 110)
         self.window.geometry(f"{width}x{height}+{max(0, (screen_w - width) // 2)}+{max(0, (screen_h - height) // 3)}")
+        self.window.resizable(True, True)
+        # The tabs and buttons stay on screen; the tree, the previews and each Make Your Own page
+        # scroll both ways with both bars always shown (scroll_both).
         self.window.minsize(min(760, width), min(500, height))
         self.window.bind("<Escape>", lambda _e: self.close())
         self.window.protocol("WM_DELETE_WINDOW", self.close)
@@ -463,9 +464,12 @@ class PictureStudio:
     def _preview_pane(self, parent, kind: str) -> dict:
         pane = ttk.Frame(parent, padding=(10, 0))
         style = ttk.Style(self.window)
-        canvas = tk.Canvas(pane, width=PREVIEW, height=PREVIEW, highlightthickness=1, highlightbackground="#c0c0c0",
-                           background=style.lookup("TFrame", "background") or "#f0f0f0")
-        canvas.pack(anchor="n")
+        holder = ttk.Frame(pane)
+        holder.pack(anchor="n")
+        canvas = tk.Canvas(holder, width=PREVIEW, height=PREVIEW, highlightthickness=1, highlightbackground="#c0c0c0",
+                           background=style.lookup("TFrame", "background") or "#f0f0f0",
+                           scrollregion=(0, 0, PREVIEW, PREVIEW))
+        scroll_both.bars(canvas, holder)       # grayed: a picture is fitted to the preview
         info = ttk.Label(pane, text="", wraplength=PREVIEW, justify="left")
         info.pack(anchor="w", pady=(6, 0))
         return {"pane": pane, "canvas": canvas, "info": info, "kind": kind}
@@ -480,10 +484,7 @@ class PictureStudio:
         self.save_tree.heading("what", text="Kind")
         self.save_tree.column("#0", width=430)
         self.save_tree.column("what", width=100, stretch=False)
-        scroll = ttk.Scrollbar(left, orient="vertical", command=self.save_tree.yview)
-        self.save_tree.configure(yscrollcommand=scroll.set)
-        scroll.pack(side="right", fill="y")
-        self.save_tree.pack(side="left", fill="both", expand=True)
+        scroll_both.bars(self.save_tree, left)
         right = ttk.Frame(tab)
         right.pack(side="left", fill="y")
         self.save_preview = self._preview_pane(right, "save")
@@ -658,8 +659,9 @@ class PictureStudio:
         self.custom_boxes = {}
         self.subjects = self.renderer.custom_choices(self.extras, bool(self.spoilers_var.get()), self.discovered)
         for subject in self.subjects:
-            frame = ttk.Frame(self.custom_notebook, padding=10)
-            self.custom_notebook.add(frame, text=subject.title)
+            page = scroll_both.ScrollFrame(self.custom_notebook, padding=10)
+            self.custom_notebook.add(page, text=subject.title)
+            frame = page.inner
             boxes = {}
             for row, field in enumerate(subject.fields):
                 ttk.Label(frame, text=f"{field.label}:").grid(row=row, column=0, sticky="w", pady=3)

@@ -49,6 +49,7 @@ import zipfile
 
 import breeding_pictures
 import save_tools
+import scroll_both
 
 TITLES = {"fish": "Fish Tycoon", "plant": "Plant Tycoon"}
 MODEL_MODULES = {"fish": "breeding_fish", "plant": "breeding_plant"}
@@ -981,7 +982,7 @@ def show_help(parent: tk.Misc) -> tk.Toplevel:
     window = tk.Toplevel(parent)
     window.title(f"How to use: {title}")
     window.transient(parent)
-    window.resizable(False, False)
+    scroll_both.always_resizable(window)
     frame = ttk.Frame(window, padding=16)
     frame.pack(fill="both", expand=True)
     ttk.Label(frame, text=title, font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 8))
@@ -992,10 +993,7 @@ def show_help(parent: tk.Misc) -> tk.Toplevel:
     rows = max(10, min(36, (window.winfo_screenheight() - 200) // 17))
     text = tk.Text(body, width=78, height=rows, wrap="word", font=("Segoe UI", 9), relief="flat",
                    borderwidth=0, background=ttk.Style(window).lookup("TFrame", "background") or "#f0f0f0")
-    scroll = ttk.Scrollbar(body, orient="vertical", command=text.yview)
-    text.configure(yscrollcommand=scroll.set)
-    scroll.pack(side="right", fill="y")
-    text.pack(side="left", fill="both", expand=True)
+    scroll_both.bars(text, body)
     text.insert("1.0", "\n\n".join(lines))
     text.configure(state="disabled")
     window.help_text = text
@@ -1036,6 +1034,9 @@ class BreedingGuide:
         screen_w, screen_h = self.window.winfo_screenwidth(), self.window.winfo_screenheight()
         width, height = min(1180, screen_w - 60), min(800, screen_h - 110)
         self.window.geometry(f"{width}x{height}+{max(0, (screen_w - width) // 2)}+{max(0, (screen_h - height) // 3)}")
+        self.window.resizable(True, True)
+        # The tabs and buttons stay on screen; every list, table, text and picture grid in it
+        # scrolls both ways with both bars always shown (scroll_both).
         self.window.minsize(min(760, width), min(500, height))
         self.window.bind("<Escape>", lambda _e: self.close())
         self.window.protocol("WM_DELETE_WINDOW", self.close)
@@ -1295,14 +1296,7 @@ class BreedingGuide:
         grid.pack(fill="both", expand=True)
         tree = ttk.Treeview(grid, columns=[f"c{i}" for i in range(len(sheet.columns))], show="headings",
                             selectmode="browse", height=12)
-        ys = ttk.Scrollbar(grid, orient="vertical", command=tree.yview)
-        xs = ttk.Scrollbar(grid, orient="horizontal", command=tree.xview)
-        tree.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)
-        tree.grid(row=0, column=0, sticky="nsew")
-        ys.grid(row=0, column=1, sticky="ns")
-        xs.grid(row=1, column=0, sticky="ew")
-        grid.rowconfigure(0, weight=1)
-        grid.columnconfigure(0, weight=1)
+        scroll_both.bars(tree, grid)
         for i, title in enumerate(sheet.columns):
             tree.heading(f"c{i}", text=title, command=lambda c=i, s=sheet_id: self.sort(s, c))
             width = column_width(title, sheet.kinds[i])
@@ -1315,14 +1309,11 @@ class BreedingGuide:
         self.trees[sheet_id] = tree
         self.sheets[sheet_id] = sheet
         # The details pane, in every tab: long text scrolls, with a scroll bar like the Tools
-        # tab's (a ttk.Scrollbar on the right, filling the height).
+        # tab's (scroll_both.bars: both bars, always shown).
         pane = ttk.Frame(frame)
         pane.pack(fill="x", pady=(6, 0))
         text = tk.Text(pane, height=6, wrap="word", font=("Segoe UI", 9), relief="flat", borderwidth=1)
-        scroll = ttk.Scrollbar(pane, orient="vertical", command=text.yview)
-        text.configure(yscrollcommand=scroll.set)
-        scroll.pack(side="right", fill="y")
-        text.pack(side="left", fill="both", expand=True)
+        scroll, _sideways = scroll_both.bars(text, pane)
         text.configure(state="disabled")
         text.scrollbar = scroll
         self.details[sheet_id] = text
@@ -1360,16 +1351,17 @@ class BreedingGuide:
         style = ttk.Style(self.window)
         canvas = tk.Canvas(area, borderwidth=0, highlightthickness=0,
                            background=style.lookup("TFrame", "background") or "#f0f0f0")
-        scroll = ttk.Scrollbar(area, orient="vertical", command=canvas.yview)
-        canvas.configure(yscrollcommand=scroll.set)
-        scroll.pack(side="right", fill="y")
-        canvas.pack(side="left", fill="both", expand=True)
+        scroll, _sideways = scroll_both.bars(canvas, area)
         inner = ttk.Frame(canvas)
         canvas.create_window((0, 0), window=inner, anchor="nw")
         inner.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
 
         def wheel(event) -> None:
-            canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
+            units = -1 if event.delta > 0 else 1
+            if scroll_both.shifted(event):
+                canvas.xview_scroll(units, "units")
+            else:
+                canvas.yview_scroll(units, "units")
         canvas.bind("<Enter>", lambda _e: canvas.bind_all("<MouseWheel>", wheel))
         canvas.bind("<Leave>", lambda _e: canvas.unbind_all("<MouseWheel>"))
         cache: dict = {}
@@ -1509,10 +1501,7 @@ class BreedingGuide:
         progress_box = ttk.Frame(side)
         progress_box.pack(fill="both", expand=True)
         progress = tk.Text(progress_box, width=34, wrap="word", font=("Segoe UI", 9), relief="flat", borderwidth=1)
-        progress_scroll = ttk.Scrollbar(progress_box, orient="vertical", command=progress.yview)
-        progress.configure(yscrollcommand=progress_scroll.set)
-        progress_scroll.pack(side="right", fill="y")
-        progress.pack(side="left", fill="both", expand=True)
+        scroll_both.bars(progress, progress_box)
         progress.insert("1.0", cp.intro())
         progress.configure(state="disabled")
 
@@ -1522,14 +1511,7 @@ class BreedingGuide:
         style = ttk.Style(self.window)
         canvas = tk.Canvas(grid_frame, borderwidth=0, highlightthickness=0,
                            background=style.lookup("TFrame", "background") or "#f0f0f0")
-        ys = ttk.Scrollbar(grid_frame, orient="vertical", command=canvas.yview)
-        xs = ttk.Scrollbar(grid_frame, orient="horizontal", command=canvas.xview)
-        canvas.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)
-        canvas.grid(row=0, column=0, sticky="nsew")
-        ys.grid(row=0, column=1, sticky="ns")
-        xs.grid(row=1, column=0, sticky="ew")
-        grid_frame.rowconfigure(0, weight=1)
-        grid_frame.columnconfigure(0, weight=1)
+        scroll_both.bars(canvas, grid_frame)
 
         def wheel(event) -> None:
             step = -1 if event.delta > 0 else 1
@@ -1843,10 +1825,7 @@ class BreedingGuide:
         box.pack(fill="both")
         self.have_list = tk.Listbox(box, selectmode="extended", height=6, width=48, exportselection=False,
                                     font=("Segoe UI", 9))
-        scroll = ttk.Scrollbar(box, orient="vertical", command=self.have_list.yview)
-        self.have_list.configure(yscrollcommand=scroll.set)
-        self.have_list.pack(side="left", fill="both")
-        scroll.pack(side="left", fill="y")
+        scroll_both.bars(self.have_list, box)
         for s in choices:
             self.have_list.insert("end", self._species_label(s))
         keep = {tuple(k) for k in have} if have else self.view.discovered

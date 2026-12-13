@@ -17,6 +17,7 @@ import experimental
 from picture_kit import filter_preview
 from picture_kit import styles as picture_styles
 import picture_preview
+import scroll_both
 import tools_tab
 
 from tycoon_fix_patcher import (
@@ -347,7 +348,7 @@ class App(tk.Tk):
         self.title(APP_NAME)
         self._load_brand_images()
         self.geometry("1000x880")
-        self.minsize(860, 620)
+        scroll_both.always_resizable(self)
         self.busy = False
         self.game_choice = tk.StringVar(master=self, value="fish")
         self.output_parent = tk.StringVar(master=self)
@@ -442,30 +443,12 @@ class App(tk.Tk):
         return line
 
     def _build_ui(self) -> None:
-        # The page is taller than most screens, so the whole body scrolls.
-        viewport = ttk.Frame(self)
-        viewport.pack(fill="both", expand=True)
-        style = ttk.Style(self)
-        self.content_canvas = tk.Canvas(
-            viewport,
-            background=style.lookup("TFrame", "background"),
-            borderwidth=0,
-            highlightthickness=0,
-        )
-        scrollbar = ttk.Scrollbar(
-            viewport, orient="vertical", command=self.content_canvas.yview
-        )
-        self.content_canvas.configure(yscrollcommand=scrollbar.set)
-        scrollbar.pack(side="right", fill="y")
-        self.content_canvas.pack(side="left", fill="both", expand=True)
-
-        outer = ttk.Frame(self.content_canvas, padding=18)
-        self.content_window = self.content_canvas.create_window(
-            (0, 0), window=outer, anchor="nw"
-        )
-        outer.bind("<Configure>", self._content_resized)
-        self.content_canvas.bind("<Configure>", self._viewport_resized)
-        self.bind_all("<MouseWheel>", self._scroll_content)
+        # The page is taller than most screens, so the whole body scrolls, both ways, with both
+        # bars always shown (grayed when nothing overflows): scroll_both, the shared LDW helper.
+        self.content_area = scroll_both.ScrollFrame(self, padding=18)
+        self.content_area.pack(fill="both", expand=True)
+        self.content_canvas = self.content_area.canvas
+        outer = self.content_area.inner
 
         heading = ttk.Frame(outer)
         heading.pack(fill="x")
@@ -543,18 +526,8 @@ class App(tk.Tk):
         self._creator_line(outer, small=True).pack(anchor="w", pady=(8, 0))
         ttk.Label(outer, text=FLOWER_NAMES_CREDIT, font=("Segoe UI", 9)).pack(anchor="w")
 
-    def _content_resized(self, _event: tk.Event) -> None:
-        self.content_canvas.configure(scrollregion=self.content_canvas.bbox("all"))
-
-    def _viewport_resized(self, event: tk.Event) -> None:
-        self.content_canvas.itemconfigure(self.content_window, width=event.width)
-
-    def _scroll_content(self, event: tk.Event) -> str | None:
-        bounds = self.content_canvas.bbox("all")
-        if not bounds or bounds[3] <= self.content_canvas.winfo_height():
-            return None
-        self.content_canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
-        return "break"
+    def _content_resized(self, _event: tk.Event | None = None) -> None:
+        self.content_area._fit()
 
     def _build_detect_box(self, outer: tk.Widget) -> None:
         box = ttk.LabelFrame(outer, text="Find your installed games", padding=8)
@@ -662,9 +635,7 @@ class App(tk.Tk):
         window = tk.Toplevel(self)
         window.title(f"How to use: {title}")
         window.transient(self)
-        window.resizable(False, False)
-        frame = ttk.Frame(window, padding=16)
-        frame.pack(fill="both", expand=True)
+        frame = scroll_both.scroll_window(window, padding=16)
         ttk.Label(frame, text=title, font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 8))
         for line in lines:
             ttk.Label(frame, text=line, wraplength=480, justify="left").pack(anchor="w", pady=(0, 6))
@@ -734,8 +705,10 @@ class App(tk.Tk):
         dialog.title(PATCH_SELECTION_TITLE)
         dialog.transient(self)
         self._patch_selection_dialog = dialog
-        frame = ttk.Frame(dialog, padding=16)
-        frame.pack(fill="both", expand=True)
+        # The buttons stay in view under the list, which scrolls both ways.
+        buttons = ttk.Frame(dialog, padding=(16, 0, 16, 16))
+        buttons.pack(side="bottom", fill="x", pady=(14, 0))
+        frame = scroll_both.scroll_window(dialog, padding=16, before=buttons)
         ttk.Label(frame, text=PATCH_SELECTION_HEADING, font=("Segoe UI", 10, "bold")).pack(anchor="w")
         ttk.Label(frame, text=PATCH_SELECTION_TEXT, wraplength=560, justify="left").pack(
             anchor="w", pady=(4, 10)
@@ -748,8 +721,6 @@ class App(tk.Tk):
             )
             choices.append((name, var))
         self._patch_selection_choices = choices
-        buttons = ttk.Frame(frame)
-        buttons.pack(fill="x", pady=(14, 0))
 
         def apply(tick: bool) -> None:
             names = [name for name, var in choices if var.get()]
@@ -1454,10 +1425,8 @@ class App(tk.Tk):
     def _show_success(self, results: list[dict]) -> None:
         win = tk.Toplevel(self)
         win.title(f"{APP_NAME} complete")
+        body = scroll_both.scroll_window(win, padding=14)
         win.geometry("840x420")
-        win.minsize(700, 340)
-        body = ttk.Frame(win, padding=14)
-        body.pack(fill="both", expand=True)
         ttk.Label(
             body, text="Modded game folder(s) created successfully!", font=("Segoe UI", 15, "bold")
         ).pack(anchor="w")
@@ -1575,10 +1544,8 @@ class App(tk.Tk):
             return existing
         dialog = tk.Toplevel(self)
         dialog.transient(self)
-        dialog.resizable(False, False)
         self._settings_windows[setting_id] = dialog
-        frame = ttk.Frame(dialog, padding=16)
-        frame.pack(fill="both", expand=True)
+        frame = scroll_both.scroll_window(dialog, padding=16)
         if setting_id in sliders.BY_ID:
             name = self._slider_settings(dialog, frame, setting_id)
         else:

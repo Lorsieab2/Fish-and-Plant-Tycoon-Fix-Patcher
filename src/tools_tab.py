@@ -30,6 +30,7 @@ import breeding_guide
 import picture_studio
 import save_backup
 import save_tools
+import scroll_both
 import text_maker_window
 import unicode_font_window
 import translations_window
@@ -239,9 +240,7 @@ class ToolsTab:
         window = tk.Toplevel(self.app)
         window.title(f"How to use: {title}")
         window.transient(self.app)
-        window.resizable(False, False)
-        frame = ttk.Frame(window, padding=16)
-        frame.pack(fill="both", expand=True)
+        frame = scroll_both.scroll_window(window, padding=16)
         ttk.Label(frame, text=title, font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 8))
         for line in lines:
             ttk.Label(frame, text=line, wraplength=480, justify="left").pack(anchor="w", pady=(0, 6))
@@ -254,8 +253,9 @@ class ToolsTab:
         dialog = tk.Toplevel(self.app)
         dialog.title(title)
         dialog.transient(self.app)
-        frame = ttk.Frame(dialog, padding=16)
-        frame.pack(fill="both", expand=True)
+        # Both scroll bars, always shown (the owner's rule for every window): one change here covers
+        # Back Up Saves, Restore Saves, Rename Players and Copy Player Slot.
+        frame = scroll_both.scroll_window(dialog, padding=16)
         dialog.bind("<Escape>", lambda _e: dialog.destroy())
         return dialog, frame
 
@@ -837,20 +837,11 @@ class ToolsTab:
             top.title(title)
             top.transient(dialog)
             answer = {"yes": False}
-            box = ttk.Frame(top, padding=16)
-            box.pack(fill="both", expand=True)
+            box = scroll_both.scroll_window(top, padding=16)
             ttk.Label(box, text=message, wraplength=640, justify="left").pack(anchor="w")
-            area = ttk.Frame(box)
+            area, listing = scroll_both.scrolled(box, tk.Text, width=96, height=16, wrap="none",
+                                                 font="TkDefaultFont")
             area.pack(fill="both", expand=True, pady=(8, 0))
-            listing = tk.Text(area, width=96, height=16, wrap="none", font="TkDefaultFont")
-            down = ttk.Scrollbar(area, orient="vertical", command=listing.yview)
-            across = ttk.Scrollbar(area, orient="horizontal", command=listing.xview)
-            listing.configure(yscrollcommand=down.set, xscrollcommand=across.set)
-            listing.grid(row=0, column=0, sticky="nsew")
-            down.grid(row=0, column=1, sticky="ns")
-            across.grid(row=1, column=0, sticky="we")
-            area.rowconfigure(0, weight=1)
-            area.columnconfigure(0, weight=1)
             listing.insert("1.0", "\n".join(lines))
             listing.configure(state="disabled")
             ttk.Label(box, text=question).pack(anchor="w", pady=(8, 0))
