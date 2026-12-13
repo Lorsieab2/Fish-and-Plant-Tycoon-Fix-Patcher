@@ -172,10 +172,11 @@ class SwitchTests(unittest.TestCase):
     def test_files_already_there_are_backed_up_then_replaced(self) -> None:
         _tree(self.destination, {"Fish Tycoon0.ldw": b"slot zero, already there", "other.txt": b"theirs"})
         plan = sf.plan_switch(self.source, self.destination, now=datetime.datetime(2026, 12, 11, 9, 5))
-        self.assertEqual([str(p) for p in plan.clashes], ["Fish Tycoon0.ldw"])
+        self.assertEqual([str(p) for p in plan.clashes], [f"{self.GAME}\\Fish Tycoon0.ldw"])
         self.assertEqual(plan.backup, self.destination.parent / "Save Folder Backups" / f"{self.GAME} 2026-12-11 09-05")
         result = sf.apply_switch(plan, sf.KEEP_COPIED)
-        self.assertEqual((plan.backup / "Fish Tycoon0.ldw").read_bytes(), b"slot zero, already there")
+        # The backup keeps the files as they were laid out under LDW.
+        self.assertEqual((plan.backup / self.GAME / "Fish Tycoon0.ldw").read_bytes(), b"slot zero, already there")
         self.assertEqual((self.destination / "Fish Tycoon0.ldw").read_bytes(), b"slot zero, in use")
         self.assertEqual((self.destination / "other.txt").read_bytes(), b"theirs")
         self.assertEqual(result.backup, plan.backup)
@@ -186,9 +187,9 @@ class SwitchTests(unittest.TestCase):
         plan = sf.plan_switch(self.source, self.destination)
         result = sf.apply_switch(plan, sf.KEEP_EXISTING)
         self.assertEqual((self.destination / "Fish Tycoon0.ldw").read_bytes(), b"slot zero, already there")
-        self.assertEqual((plan.backup / "Fish Tycoon0.ldw").read_bytes(), b"slot zero, already there")
+        self.assertEqual((plan.backup / self.GAME / "Fish Tycoon0.ldw").read_bytes(), b"slot zero, already there")
         self.assertEqual((self.destination / "Fish Tycoon1.ldw").read_bytes(), b"slot one, in use")
-        self.assertEqual([str(p) for p in result.kept], ["Fish Tycoon0.ldw"])
+        self.assertEqual([str(p) for p in result.kept], [f"{self.GAME}\\Fish Tycoon0.ldw"])
 
     def test_a_second_backup_in_the_same_minute_gets_its_own_folder(self) -> None:
         _tree(self.destination, {"Fish Tycoon0.ldw": b"x"})
@@ -235,6 +236,248 @@ class SwitchTests(unittest.TestCase):
         log = exe.parent / FISH_FILES / sf.SWITCH_LOG
         self.assertEqual([line.split("  ", 1)[1] for line in log.read_text(encoding="utf-8").splitlines()],
                          ["one", "two", "three"])
+
+
+class InventoryTests(unittest.TestCase):
+    """A switch copies EVERY file the game and the patcher keep for the copy, wherever it is under the save root's
+    LDW folder, in the same layout (the owner, 2026-12-12: "how about existing files and backups and everythng? i
+    want that too!"; ported from the Virtual Villagers Fun Patcher's f076ac283).  One test per location of
+    docs/wip/save-folder-copy-inventory.md section 1 and gap 1."""
+
+    GAME = "Fish Tycoon"
+    EXE = "Fish Tycoon.v2.exe"          # the engine cuts at the first dot; a companion cutting at the last would not
+    TWIN = "Fish Tycoon.v2"
+    DATA = "Fish Tycoon/Fish Tycoon Fix Patcher Data"
+
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name)
+        self.documents = self.base / "Documents"
+        self.ldw = self.documents / "LDW"
+        self.new_root = self.base / "D" / "My Saves"
+        self.exe = self.base / "Game" / self.EXE
+        self.source = self.ldw / self.GAME
+        self.destination = self.new_root / "LDW" / self.GAME
+        sf.remember_roots([])
+        self.addCleanup(sf.remember_roots, [])
+
+    def plan(self, **kwargs) -> sf.SwitchPlan:
+        return sf.plan_switch(self.source, self.destination, exe=self.exe, **kwargs)
+
+    def assert_copied(self, files: dict[str, bytes]) -> None:
+        """Planned, copied in the same layout under the new LDW, verified, and the originals untouched."""
+        _tree(self.ldw, files)
+        plan = self.plan()
+        wanted = {k.replace("/", "\\").casefold() for k in files}
+        self.assertTrue(wanted <= {str(p).casefold() for p in plan.files}, (wanted, plan.files))
+        sf.apply_switch(plan)
+        for relative, data in files.items():
+            self.assertEqual((self.new_root / "LDW" / relative).read_bytes(), data, relative)
+            self.assertEqual((self.ldw / relative).read_bytes(), data, relative)
+
+    def test_the_saves_their_older_generations_and_the_games_files(self) -> None:
+        self.assert_copied({f"{self.GAME}/Fish Tycoon0.ldw": b"settings and slot names",
+                            f"{self.GAME}/Fish Tycoon1.ldw": b"slot 1",
+                            f"{self.GAME}/Fish Tycoon21.ldw": b"slot 1 (k + 20)",
+                            f"{self.GAME}/Fish Tycoon41.ldw": b"slot 1 (k + 40)",
+                            f"{self.GAME}/ldwLog.txt": b"the game's log",
+                            f"{self.GAME}/VSTray4.vst": b"Plant's tray file"})
+
+    def test_the_patchers_sidecars_and_the_unicode_marker(self) -> None:
+        self.assert_copied({f"{self.DATA}/DS Fish 1.dat": b"sidecar",
+                            f"{self.DATA}/DS Fish 1.previous.dat": b"its previous copy",
+                            f"{self.DATA}/Extra Tanks 1.dat": b"sidecar",
+                            f"{self.DATA}/Names 1.dat": b"names",
+                            f"{self.DATA}/Unicode Text.ini": b"level=2"})
+
+    def test_back_up_saves_backups(self) -> None:
+        self.assert_copied({f"{self.GAME}/Backups/Backup 2026-12-01 12-00-00/Fish Tycoon1.ldw": b"a backup",
+                            f"{self.GAME}/Backups/Backup 2026-12-01 12-00-00/Fish Tycoon Fix Patcher Data/"
+                            "Extra Tanks 1.dat": b"its sidecar"})
+
+    def test_the_folder_a_last_dot_companion_would_have_used(self) -> None:
+        self.assert_copied({f"{self.TWIN}/Fish Tycoon Fix Patcher Data/Extra Tanks 1.dat": b"there"})
+
+    def test_earlier_save_folder_backups_here_and_in_every_known_root(self) -> None:
+        elsewhere = self.base / "E" / "Older Root"
+        _tree(elsewhere / "LDW" / sf.BACKUPS, {f"{self.GAME} 2026-11-01 08-00 (2)/{self.GAME}/Fish Tycoon1.ldw":
+                                               b"older"})
+        self.assert_copied({f"{sf.BACKUPS}/{self.GAME} 2026-12-01 10-00/Fish Tycoon1.ldw": b"earlier"})
+        sf.apply_switch(self.plan(other_roots=[self.documents, elsewhere]))
+        self.assertEqual((self.new_root / "LDW" / sf.BACKUPS / f"{self.GAME} 2026-11-01 08-00 (2)" / self.GAME
+                          / "Fish Tycoon1.ldw").read_bytes(), b"older")
+
+    def test_nothing_of_another_game_and_nothing_beside_the_exe(self) -> None:
+        _tree(self.ldw, {f"{self.GAME}/Fish Tycoon1.ldw": b"ours",
+                         "Fish Tycoon - Modded/Fish Tycoon1.ldw": b"another copy",
+                         "Plant Tycoon/Plant Tycoon1.ldw": b"the other game",
+                         f"{sf.BACKUPS}/Fish Tycoon - Modded 2026-12-01 10-00/x.ldw": b"another copy's",
+                         f"{sf.BACKUPS}/Plant Tycoon 2026-12-01 10-00/x.ldw": b"the other game's",
+                         f"{sf.BACKUPS}/{self.GAME} notes/x.txt": b"not a backup name"})
+        _tree(self.exe.parent, {f"{FISH_FILES}/{sf.CHOICE_FILE}": b"stays",
+                                "patcher_local_settings.json": b"stays"})
+        self.assertEqual([str(p) for p in self.plan().files], [f"{self.GAME}\\Fish Tycoon1.ldw"])
+
+    def test_a_file_found_twice_is_copied_once_from_the_ldw_in_use(self) -> None:
+        name = f"{sf.BACKUPS}/{self.GAME} 2026-12-01 10-00/Fish Tycoon1.ldw"
+        elsewhere = self.base / "E"
+        _tree(self.ldw, {name: b"from the folder in use"})
+        _tree(elsewhere / "LDW", {name: b"from elsewhere"})
+        plan = self.plan(other_roots=[elsewhere])
+        self.assertEqual(len(plan.files), 1)
+        sf.apply_switch(plan)
+        self.assertEqual((self.new_root / "LDW" / name).read_bytes(), b"from the folder in use")
+
+    def test_identical_files_already_there_are_neither_asked_about_nor_copied(self) -> None:
+        self.assert_copied({f"{self.GAME}/Fish Tycoon1.ldw": b"slot 1", f"{self.GAME}/ldwLog.txt": b"log"})
+        again = self.plan()
+        self.assertEqual((again.files, again.clashes), ([], []))
+        self.assertEqual(len(again.same), 2)
+        result = sf.apply_switch(again)
+        self.assertEqual((result.copied, len(result.same)), ([], 2))
+        self.assertFalse((self.new_root / "LDW" / sf.BACKUPS).exists())
+
+    def test_the_new_backup_never_takes_the_name_of_one_being_copied(self) -> None:
+        now = datetime.datetime(2026, 12, 11, 9, 5)
+        _tree(self.ldw, {f"{sf.BACKUPS}/{self.GAME} 2026-12-11 09-05/Fish Tycoon1.ldw": b"earlier",
+                         f"{self.GAME}/Fish Tycoon1.ldw": b"in use"})
+        _tree(self.destination, {"Fish Tycoon1.ldw": b"already there"})
+        plan = self.plan(now=now)
+        self.assertEqual(plan.backup.name, f"{self.GAME} 2026-12-11 09-05 (2)")
+        sf.apply_switch(plan)
+        self.assertEqual((plan.backup / self.GAME / "Fish Tycoon1.ldw").read_bytes(), b"already there")
+        self.assertEqual((self.new_root / "LDW" / sf.BACKUPS / f"{self.GAME} 2026-12-11 09-05"
+                          / "Fish Tycoon1.ldw").read_bytes(), b"earlier")
+
+    def test_a_clash_in_any_location_is_in_the_one_question(self) -> None:
+        _tree(self.ldw, {f"{self.TWIN}/a.dat": b"ours", f"{self.GAME}/Backups/Backup x/Fish Tycoon1.ldw": b"ours"})
+        _tree(self.new_root / "LDW", {f"{self.TWIN}/a.dat": b"theirs",
+                                      f"{self.GAME}/Backups/Backup x/Fish Tycoon1.ldw": b"x"})
+        lines = sf.clash_lines(self.plan())
+        self.assertEqual(sorted(lines), sorted([f"{self.TWIN}\\ (1 file)", "Backups\\ (1 file)"]))
+
+
+class PreviousRootTests(unittest.TestCase):
+    """The choice file remembers the save root used before the last switch (previous=), for Copy Everything Here
+    Now; the companion skips the line (native/vvfp_save_folder/save_root.h ignores unknown keys)."""
+
+    def test_previous_round_trips(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp) / FISH_FILES
+            folder.mkdir()
+            exe = Path(temp) / "Fish Tycoon.exe"
+            sf.write_choice(folder, Path(temp) / "New", previous=str(Path(temp) / "Old"))
+            self.assertEqual(sf.read_choice(exe).previous, str(Path(temp) / "Old"))
+            self.assertEqual(sf.read_choice(exe).root, Path(temp) / "New")
+            sf.write_choice(folder, None, previous="")
+            self.assertEqual(sf.read_choice(exe).previous, "")
+            sf.write_choice(folder, None)
+            self.assertIsNone(sf.read_choice(exe).previous)
+
+    def test_a_previous_line_that_is_not_a_folder_is_not_known(self) -> None:
+        choice = sf.parse_choice(b"version=1\nfolder=\nprevious=relative\\path\n")
+        self.assertIsNone(choice.previous)
+        self.assertTrue(choice.usable)
+
+    def test_the_native_reader_skips_the_line(self) -> None:
+        header = (ROOT / "native" / "vvfp_save_folder" / "save_root.h").read_text(encoding="utf-8", errors="replace")
+        self.assertNotIn("previous", header)        # an unknown key: save_root.h only reads version= and folder=
+
+
+class CopyNowTests(unittest.TestCase):
+    """Copy Everything Here Now: the same copy as a switch, from the earlier save root to the one in use, without
+    switching; the choice file is not touched."""
+
+    GAME = "Fish Tycoon"
+
+    def setUp(self) -> None:
+        import save_folder_window as window
+        self.window = window
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        base = Path(self.temp.name)
+        self.exe = base / "Game" / f"{self.GAME}.exe"
+        self.files = self.exe.parent / FISH_FILES
+        self.files.mkdir(parents=True)
+        self.exe.write_bytes(b"")
+        self.documents = base / "Documents"
+        self.old = self.documents / "LDW" / self.GAME
+        _tree(self.old, {"Fish Tycoon1.ldw": b"in use"})
+        self.root = base / "Picked"
+        self.new = self.root / "LDW" / self.GAME
+        sf.remember_roots([])
+        self.addCleanup(sf.remember_roots, [])
+        self.info = mock.patch.object(window.messagebox, "showinfo").start()
+        for patch in (mock.patch.object(window, "ships_companion", return_value=True),
+                      mock.patch.object(window, "game_running", return_value=False),
+                      mock.patch.object(window, "_folder_in_use", return_value=False),
+                      mock.patch.object(sf, "documents_folder", return_value=self.documents),
+                      mock.patch.object(window.messagebox, "showerror"),
+                      mock.patch.object(window.messagebox, "askokcancel", return_value=True),
+                      mock.patch.object(window.messagebox, "askyesnocancel",
+                                        side_effect=AssertionError("an unexpected question"))):
+            patch.start()
+        self.addCleanup(mock.patch.stopall)
+        self.assertTrue(window.change(None, self.exe, str(self.root), lambda root: None))
+        self.assertEqual(sf.read_choice(self.exe).previous, "")       # it was Documents
+        self.choice = (self.files / sf.CHOICE_FILE).read_bytes()
+
+    def test_files_made_in_the_old_folder_later_are_copied_and_nothing_is_switched(self) -> None:
+        _tree(self.old, {"Fish Tycoon2.ldw": b"made later",
+                         "Fish Tycoon Fix Patcher Data/Extra Tanks 2.dat": b"later"})
+        self.assertTrue(self.window.copy_now(None, self.exe))
+        self.assertEqual((self.new / "Fish Tycoon2.ldw").read_bytes(), b"made later")
+        self.assertEqual((self.new / "Fish Tycoon Fix Patcher Data/Extra Tanks 2.dat").read_bytes(), b"later")
+        self.assertEqual((self.files / sf.CHOICE_FILE).read_bytes(), self.choice)
+        self.assertIn("Copied and checked 2 file(s)", self.info.call_args.args[1])
+        log = (self.files / sf.SWITCH_LOG).read_text(encoding="utf-8")
+        self.assertIn("Copy Everything Here Now: Copied and verified 2 file(s)", log)
+
+    def test_a_second_run_finds_everything_already_here(self) -> None:
+        self.assertFalse(self.window.copy_now(None, self.exe))
+        self.assertIn("already here", self.info.call_args.args[1])
+
+    def test_a_file_here_that_differs_is_the_one_question_and_cancel_copies_nothing(self) -> None:
+        (self.old / "Fish Tycoon1.ldw").write_bytes(b"played on in the old folder")
+        _tree(self.old, {"Fish Tycoon3.ldw": b"new"})
+        with mock.patch.object(self.window.messagebox, "askyesnocancel", return_value=None) as asked:
+            self.assertFalse(self.window.copy_now(None, self.exe))
+        self.assertEqual(asked.call_count, 1)
+        self.assertIn("Cancel: copy nothing.", asked.call_args.args[1])
+        self.assertFalse((self.new / "Fish Tycoon3.ldw").exists())
+        with mock.patch.object(self.window.messagebox, "askyesnocancel", return_value=False):
+            self.assertTrue(self.window.copy_now(None, self.exe))
+        self.assertEqual((self.new / "Fish Tycoon1.ldw").read_bytes(), b"in use")
+        self.assertEqual((self.new / "Fish Tycoon3.ldw").read_bytes(), b"new")
+        backups = list((self.root / "LDW" / sf.BACKUPS).iterdir())
+        self.assertEqual((backups[0] / self.GAME / "Fish Tycoon1.ldw").read_bytes(), b"in use")
+
+    def test_a_choice_made_before_previous_was_recorded_copies_from_documents(self) -> None:
+        sf.write_choice(self.files, self.root)
+        _tree(self.old, {"Fish Tycoon4.ldw": b"later"})
+        self.assertTrue(self.window.copy_now(None, self.exe))
+        self.assertEqual((self.new / "Fish Tycoon4.ldw").read_bytes(), b"later")
+
+    def test_no_earlier_folder_means_nothing_to_copy(self) -> None:
+        sf.write_choice(self.files, None)
+        self.assertFalse(self.window.copy_now(None, self.exe))
+        self.assertIn("No earlier save folder", self.info.call_args.args[1])
+
+    def test_a_running_game_copies_nothing(self) -> None:
+        _tree(self.old, {"Fish Tycoon2.ldw": b"made later"})
+        with mock.patch.object(self.window, "game_running", return_value=True):
+            self.assertFalse(self.window.copy_now(None, self.exe))
+        self.assertFalse((self.new / "Fish Tycoon2.ldw").exists())
+
+    def test_switching_back_records_the_root_it_left(self) -> None:
+        (self.new / "Fish Tycoon1.ldw").write_bytes(b"played on")
+        with mock.patch.object(self.window.messagebox, "askyesnocancel", return_value=True) as asked:
+            self.assertTrue(self.window.change(None, self.exe, None, lambda root: None))
+        self.assertEqual(asked.call_count, 1)
+        self.assertEqual((self.old / "Fish Tycoon1.ldw").read_bytes(), b"played on")
+        self.assertIsNone(sf.read_choice(self.exe).root)
+        self.assertEqual(sf.read_choice(self.exe).previous, str(self.root))
 
 
 class CheckRootTests(unittest.TestCase):
