@@ -35,7 +35,17 @@ class NoRuntimeCodeInData(unittest.TestCase):
         self.assertGreater(len(SOURCES), 20)
 
     def test_no_executable_memory_is_allocated(self) -> None:
+        # The one exception: the HD renderer's trampolines (VV's install_sites.h, shared byte for byte) go in a page
+        # allocated read/write and sealed read/execute before any site points at it; test_hd_renderer runs it.
+        sealed = NATIVE / "common" / "hd" / "install_sites.h"
+        text = sealed.read_text(encoding="utf-8")
+        self.assertIn("PAGE_READWRITE);", text)
+        self.assertIn("VirtualProtect(page, size, PAGE_EXECUTE_READ, &old)", text)
+        render = (NATIVE / "common" / "hd" / "hd_render.h").read_text(encoding="utf-8")
+        self.assertIn("if (!vvfp_code_page_seal(tramps, 4096))", render)
         for path in SOURCES:
+            if path == sealed:
+                continue
             text = path.read_text(encoding="utf-8", errors="replace")
             self.assertNotIn("VirtualAlloc", text, f"{path.name} allocates memory: make it executable and test it")
             self.assertNotIn("HeapCreate", text, f"{path.name} creates an executable heap?")
