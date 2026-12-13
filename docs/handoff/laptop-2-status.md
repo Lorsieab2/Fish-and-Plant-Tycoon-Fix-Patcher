@@ -132,6 +132,16 @@ the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; th
   tests/test_tk_main_thread.py guards the interpreter against any off-thread call and runs every worker path.
   135 passed at -n 2.
 
+- Full suite feat/hd-renderer 42d50a2: 3 failed / 2201 passed (the 2 GUI tests that 028107a fixes, plus the price
+  search speed under load). Laptop 1 counts hd-renderer at 028107a as clean.
+- laptop2/integration 9e94d31: origin/main with feat/save-folder, feat/time-controls, feat/scroll-bars-native,
+  laptop2/tk-main-thread, feat/hd-renderer and five docs branches merged in. No DLL rebuild is forced by the merges,
+  and the census is unchanged (docs/wip/integration-rebuilds.md). 291 light tests passed at -n 2. It waits for laptop
+  1's rebuild commit, then the full suite.
+- laptop2/tk-main-thread 7d46588: the translations GitHub-list thread holds plain values only (VV's Tk main-thread
+  rules: closing the window mid-download freed a StringVar on the worker).
+- laptop2/tc-test-fixes b09f729 + 3dee2d8 and laptop2/unicode-loader-test 4decf78: reported; laptop 1 took them.
+
 ## Queued (not started)
 - Owner request (2026-12-11, via VV and laptop 1): move everything about the picture to the Upscaling tab only: the
   fit, HD art, and the AI 4K Filter with its own on/off switch, which leaves the patches list. The fit has exactly two
