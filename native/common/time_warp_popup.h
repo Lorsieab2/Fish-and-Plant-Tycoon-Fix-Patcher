@@ -14,6 +14,7 @@
 #include <wchar.h>
 #include "setting_file.h"
 #include "translated_count.h"
+#include "scroll_both.h"
 
 #define TW_MIN_HOURS 1
 #define TW_MAX_HOURS 72
@@ -46,6 +47,7 @@ static INT_PTR CALLBACK tw_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_INITDIALOG:
         data = (tw_dialog_data *)lp;
         SetWindowLongPtrW(dlg, DWLP_USER, (LONG_PTR)data);
+        scroll_both_attach(dlg);                       /* both bars, always shown, and resizable */
         SetDlgItemTextW(dlg, 101, data->line2);
         SendDlgItemMessageW(dlg, TW_EDIT, EM_SETLIMITTEXT, 2, 0);
         SetDlgItemInt(dlg, TW_EDIT, 1, FALSE);
@@ -104,7 +106,8 @@ static int tw_ask_hours(const wchar_t *line2) {
     tw_dialog_data data;
     INT_PTR r;
     t.at = 0;
-    tw_dword(&t, DS_MODALFRAME | DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFOREGROUND);
+    tw_dword(&t, DS_MODALFRAME | DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFOREGROUND
+                 | WS_THICKFRAME | WS_HSCROLL | WS_VSCROLL);   /* both bars and a sizing border (scroll_both.h) */
     tw_dword(&t, WS_EX_TOPMOST);
     tw_word(&t, 5);                                    /* five controls */
     tw_word(&t, 0); tw_word(&t, 0); tw_word(&t, 210); tw_word(&t, 86);

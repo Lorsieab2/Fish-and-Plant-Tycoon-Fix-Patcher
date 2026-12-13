@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **New setting: Time Controls, in both games (on by default and in Owner's Defaults).** A Time Controls... button in the Main Menu's Options (Fish Tycoon: under the Game Speed choices, the popup 52 px taller; Plant Tycoon: beside Done) opens a small Windows dialog with Pause, Resume and the speeds: Fish Tycoon's 1/2, Normal and 2x plus new 5x and 10x; Plant Tycoon's Slow, Normal and Fast (5x) plus a new 10x. A save made at a new speed holds Normal and the chosen speed goes on after it; a load always starts at the game's own speed, so time away is never played at 5x or 10x. Time Warp plays its hours at Normal at a new speed. It runs as the loader-tail companion `Time Controls.dll` in each game (chained table slots, all or nothing, a one-line log), so no executable pin changes. Its texts are translatable (mod/time_controls.*); `DS Store Items.dll`, `Store Upgrades and Items.dll` (Time Warp) and `Translations.dll` are rebuilt.
+- **Both scroll bars on the patcher's in-game Windows dialogs** (the owner, 2026-12-12): Time Warp's "How many hours?" dialog (both games) and the Time Controls dialog always show a horizontal and a vertical scroll bar (grayed while everything fits), can be resized, and scroll both ways when made smaller than their content (mouse wheel, Shift+wheel, the bars). Shared with the Virtual Villagers patcher (`native/common/scroll_both.h`). `DS Store Items.dll`, `Store Upgrades and Items.dll` and both `Time Controls.dll` are rebuilt; no executable pin changes.
 
 ## v1.0.33
 
