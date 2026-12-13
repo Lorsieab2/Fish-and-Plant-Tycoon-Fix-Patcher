@@ -787,10 +787,9 @@ class PatcherTests(unittest.TestCase):
             defaults = {sid for sid, s in settings.items() if s.get("default")}
             original = EXES[game].read_bytes()
             key = patcher.settings_key if game == "fish" else (lambda core, m=manifest: plant_patcher.settings_key(core, m))
-            # Translations is a loader tail too (loaded after this one), and Copy and Paste in Text Boxes
-            # ships this same DLL: left out here.
-            tails = {SETTING, "translations", "copy_paste_text_boxes", "greenhouse_click_deselect", "snail_curing_stack", "disable_c_cheat",
-                     "prune_zoom", "big_window", "sharp_picture", "blue_dead", "red_dead"}
+            # Every other loader tail (Translations loads after this one, Copy and Paste in Text Boxes ships this
+            # same DLL, the Save Folder DLL, ...) is left out here: read from the manifest, so a new one is too.
+            tails = {SETTING} | set(fish_patcher.loader_tail_dlls(manifest, set(settings)))
             for others in (defaults - tails, {"fix_vanilla_bugs"}, set()):
                 with self.subTest(game=game, others=sorted(others)):
                     enabled = others | {SETTING}
