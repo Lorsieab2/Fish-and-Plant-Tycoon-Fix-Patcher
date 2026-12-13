@@ -27,7 +27,7 @@ VANILLA = VANILLA_GAMES
 LANGUAGE = "(TEST) - French AI Translation"
 CREDIT = "(TEST) AI translation"
 SPECIES_SOURCES = ("mod/ds_exclusive_fish.", "mod/unused_flowers.")   # names: kept in English on purpose
-SAME_IN_FRENCH = {"OK", "Normal", "Options", "Menu", "Pollen", "Stats", "Version 1.0.3.1"}
+SAME_IN_FRENCH = {"OK", "Normal", "Options", "Menu", "Pause", "Pollen", "Stats", "Version 1.0.3.1"}
 
 
 def path_of(game: str) -> Path:
