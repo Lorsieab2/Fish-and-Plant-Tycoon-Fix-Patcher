@@ -10,7 +10,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUTS = ROOT / "outputs"
-VERSION = "v1.0.33"
+VERSION = "v1.0.34"
 NAME = f"Fish-and-Plant-Tycoon-Fix-Patcher-{VERSION}.zip"
 # GitHub refuses a release asset of 2 GiB or more, and both games' HD art is about 2.4 GiB, so the release is the
 # patcher's ZIP (no HD art) plus one ZIP per game and scale ("Fish HD Art 2x", fp_hd_art.release_label), whose files
@@ -206,7 +206,7 @@ def _hd_modules():
 
 
 def hd_art_name(game: str, scale: int) -> str:
-    """The release asset of one game's HD art at one scale: ...-v1.0.33-Fish-HD-Art-2x.zip."""
+    """The release asset of one game's HD art at one scale: ...-v1.0.34-Fish-HD-Art-2x.zip."""
     fp_hd_art, _ = _hd_modules()
     return f"Fish-and-Plant-Tycoon-Fix-Patcher-{VERSION}-{fp_hd_art.release_label(game, scale).replace(' ', '-')}.zip"
 
