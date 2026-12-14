@@ -20,8 +20,9 @@ import fp_hd_art  # noqa: E402
 import package_hd_art  # noqa: E402
 from ldw_paths import VANILLA_GAMES  # noqa: E402
 
-# VV's src/package_hd_art.py at feat/hd-shadow-renderer-vv1 94ebfaa (git blob 571830c5), line endings as LF.
-VV_PACKAGER_SHA256 = "85ee7c9f121bb2689a95368835e4a67a01913dc8b4f3b7c34d78464fbc6b2d42"
+# VV's src/package_hd_art.py at main bf0bbd524 (PR #1032, the listing-name checks; git blob 71da79e9), line endings
+# as LF.
+VV_PACKAGER_SHA256 = "275ab33909280bc7009a5c21075ee7f44cfb2ab8a379a83b4c9bf7c7e3401500"
 
 
 def _sha(data: bytes) -> str:
