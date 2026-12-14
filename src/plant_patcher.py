@@ -651,6 +651,9 @@ def apply_manifest(args: argparse.Namespace) -> int:
         write_json(staging / "PlantTycoonFixPatchLog.json", report)
 
         refuse_unrecognized_output(output_dir, manifest)
+        # The copy's executables before the patch (a player may have renamed one with a dot) and after it.
+        exe_names = sorted({p.name for p in output_fs.glob("*.exe")} if output_fs.is_dir() else set())
+        exe_names.append(output_exe_name)
         previous = backup_dir / "previous_output"
         if output_fs.exists():
             shutil.move(str(output_fs), str(previous))
@@ -662,6 +665,13 @@ def apply_manifest(args: argparse.Namespace) -> int:
             if previous.exists() and not output_fs.exists():
                 shutil.move(str(previous), str(output_fs))
             raise
+        # A dotted executable name: the earlier companions kept their data under the name up to its LAST dot,
+        # this version's read it under the FIRST (as the game): carried over, copied, never moved or replaced.
+        carried = save_folder.carry_last_dot_data(output_fs, exe_names, "Plant Tycoon")
+        report["last_dot_data_carried_over"] = [carry.report() for carry in carried]
+        for carry in carried:
+            for line in carry.lines():
+                print(line)
         report["base_game_icon_resources_preserved"] = True
         report["windows_shell_icon_refresh_requested"] = notify_windows_shell_file_changed(
             output_dir / output_exe_name
