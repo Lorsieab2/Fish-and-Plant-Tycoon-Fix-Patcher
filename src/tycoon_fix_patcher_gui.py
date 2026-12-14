@@ -1600,6 +1600,9 @@ class App(tk.Tk):
             self._success_link(group, "Modded folder", str(result["output_dir"]))
             if result.get("backup_dir"):
                 self._success_link(group, "Backup folder", str(result["backup_dir"]))
+            for warning in _fp.hd_art_warnings(result):
+                ttk.Label(group, text=warning, wraplength=760, justify="left",
+                          foreground="#a05000").pack(anchor="w", pady=(4, 0))
         ttk.Label(body, text="Have fun! -Lorsieab2 :)").pack(anchor="w", pady=(12, 0))
         ttk.Button(body, text="Close", command=win.destroy).pack(anchor="e")
 

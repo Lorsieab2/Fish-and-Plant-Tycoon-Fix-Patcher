@@ -672,6 +672,8 @@ def apply_manifest(args: argparse.Namespace) -> int:
         raise
 
     print(json.dumps(report, indent=2))
+    for warning in fish_patcher.hd_art_warnings(report):
+        print(f"WARNING: {warning}")
     print(f"PATCH PASS: created separate modded game folder: {output_dir}")
     args.last_apply_summary = report
     return 0

@@ -150,13 +150,31 @@ class TheInstall(unittest.TestCase):
                 index = (target / "index.txt").read_text(encoding="ascii").splitlines()
                 self.assertEqual([line.split("\t")[1] for line in index], names)
 
-    def test_nothing_when_off_or_missing(self) -> None:
+    def test_nothing_when_off_and_a_missing_zip_is_reported(self) -> None:
         (self.staging / "Images" / "a.png").write_bytes(b"a")
         make_art(self.tmp / "art" / "ft" / "2x", [(entry("Images/a.png", b"a", b"p"), b"p")])
         self.assertEqual(self.install(hd=0), [])
-        self.assertEqual(self.install(hd=4), [])                     # no 4x art shipped
         self.assertEqual(self.install(enabled=set()), [])            # Sharp Full Screen Picture off
+        # 4x chosen without its HD art ZIP unzipped here (Owner's Defaults picks 4x): never silent
+        missing = self.install(hd=4)
+        self.assertEqual(missing, [{"setting": "sharp_picture", "path": f"{self.folder}/HD Art/4x",
+                                    "action": "missing", "pictures": 0, "download": "Fish HD Art 4x"}])
         self.assertFalse((self.staging / self.folder / "HD Art").exists())
+        warnings = fish_patcher.hd_art_warnings({"companion_files": missing})
+        self.assertEqual(len(warnings), 1)
+        self.assertIn('HD art 4x was chosen, but "Fish HD Art 4x" is not in the patcher\'s folder', warnings[0])
+        self.assertIn("patch again", warnings[0])
+        self.assertEqual(fish_patcher.hd_art_warnings({"companion_files": self.install(hd=2)}), [])
+        self.assertEqual(fish_patcher.hd_art_warnings({}), [])
+
+    def test_the_warning_reaches_the_log_and_the_success_window(self) -> None:
+        for name, call in (("fish_patcher.py", "hd_art_warnings(report)"),
+                           ("plant_patcher.py", "fish_patcher.hd_art_warnings(report)")):
+            text = (ROOT / "src" / name).read_text("utf-8")
+            self.assertIn(f'    for warning in {call}:\n        print(f"WARNING: {{warning}}")\n'
+                          f'    print(f"PATCH PASS:', text.replace("\r\n", "\n"), name)
+        gui = (ROOT / "src" / "tycoon_fix_patcher_gui.py").read_text("utf-8")
+        self.assertIn("for warning in _fp.hd_art_warnings(result):", gui)
 
     def test_an_older_scale_is_removed(self) -> None:
         old = self.staging / self.folder / "HD Art" / "4x"
