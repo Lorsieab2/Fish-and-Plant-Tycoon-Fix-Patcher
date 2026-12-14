@@ -208,6 +208,11 @@ def release_notes(section: str, manifests: list[dict], commit: str, added: list[
     return "\n".join(lines) + "\n"
 
 
+def release_title(version: str) -> str:
+    """A new release's title (the main PC, 2026-12-13): "Fish & Plant Tycoon Fix Patcher v1.0.34"."""
+    return f"Fish & Plant Tycoon Fix Patcher {version}"
+
+
 # ---- 6-8. GitHub ----------------------------------------------------------------------------------------------------
 
 def publish_commands(version: str, title: str, main_sha: str, notes: Path, assets: list[Path], update: bool,
@@ -288,7 +293,7 @@ def hard_check(head: str, main: str = "origin/main", work: Path | None = None, d
     notes_file = work / "notes.md"
     notes_file.write_text(notes, encoding="utf-8")
     say(f"5. notes written: {notes_file}")
-    for command in publish_commands(release.VERSION, title or f"Fish and Plant Tycoon Fix Patcher {release.VERSION}",
+    for command in publish_commands(release.VERSION, title or release_title(release.VERSION),
                                     main_sha, notes_file, [outputs / m["file"] for m in manifests], update, repo):
         run(command, ROOT, capture=False)
     say(f"6. release {release.VERSION} {'updated' if update else 'created'} at {main_sha[:10]}")
@@ -307,7 +312,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="steps 1-4 and print the notes; never runs gh")
     parser.add_argument("--update", action="store_true", help="update the release in place (upload --clobber)")
     parser.add_argument("--repo", help="OWNER/NAME for gh (default: this checkout's)")
-    parser.add_argument("--title", help="the release title (a new release)")
+    parser.add_argument("--title", help="the release title (default: Fish & Plant Tycoon Fix Patcher <version>)")
     args = parser.parse_args(argv)
     try:
         hard_check(args.head, args.main, args.work, args.dry_run, args.update, args.repo, args.title)

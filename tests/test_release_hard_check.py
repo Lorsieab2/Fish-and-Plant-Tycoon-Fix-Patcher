@@ -136,6 +136,9 @@ class TheGateAndTheNotes(unittest.TestCase):
         updated = hc.release_notes("- one", manifests, "f" * 40, added=["P-Fish-HD-Art-2x.zip"])
         self.assertTrue(updated.endswith(f"{hc.ADDED_HEADING}\n\n- `P-Fish-HD-Art-2x.zip`\n"))
 
+    def test_the_title(self) -> None:
+        self.assertEqual(hc.release_title("v1.0.34"), "Fish & Plant Tycoon Fix Patcher v1.0.34")
+
     def test_create_or_update_in_place(self) -> None:
         create = hc.publish_commands("v1", "T", "abc", Path("n.md"), [Path("a.zip")], update=False, repo="o/r")
         self.assertEqual(create, [["gh", "release", "create", "v1", "a.zip", "--target", "abc", "--title", "T",
