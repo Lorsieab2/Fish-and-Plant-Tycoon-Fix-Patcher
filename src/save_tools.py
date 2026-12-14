@@ -102,17 +102,22 @@ def default_backups_folder(documents: Path | None = None) -> Path:
 
 
 def save_folders(game_id: str, documents: Path | None = None) -> list[Path]:
-    """Every save folder this game has under Documents\\LDW: the original game's
-    and each copy's (a copy saves under its own executable name)."""
+    """Every save folder this game has under Documents\\LDW and under each save root
+    the player chose for a copy (src/save_folder.py, remember_roots): the original
+    game's and each copy's (a copy saves under its own executable name). A
+    "Save Folder Backups" folder is never a save folder."""
+    import save_folder
+
     fmt = FORMATS[game_id]
-    root = ldw_folder(documents)
-    if not root.is_dir():
-        return []
     found = []
-    for child in sorted(root.iterdir(), key=lambda p: p.name.casefold()):
-        if child.is_dir() and child.name.casefold().startswith(fmt.title.casefold()) \
-                and (child / f"{fmt.title}0.ldw").is_file():
-            found.append(child)
+    for root in save_folder.ldw_folders(documents or documents_folder()):
+        if not root.is_dir():
+            continue
+        for child in sorted(root.iterdir(), key=lambda p: p.name.casefold()):
+            if child.is_dir() and child.name.casefold().startswith(fmt.title.casefold()) \
+                    and not save_folder.is_backup_folder(child) \
+                    and (child / f"{fmt.title}0.ldw").is_file():
+                found.append(child)
     return found
 
 

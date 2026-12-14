@@ -331,9 +331,9 @@ more after they reach main.
 A check speaks only for the commit it checked, and its comment names that commit. A newer push
 cancels the older run, and the scripts ask GitHub again which commit the pull request is at after
 fetching, after scanning and just before commenting; when it moved, the older run comments nothing and
-fails. For Share on GitHub... the file committed is exactly the file scanned: the written file (with
-its credit row) is scanned again and committed only when its SHA-256 matches, and the issue is read
-again just before the pull request is pushed (edited, unlabelled or closed: nothing is pushed).
+fails. For Share on GitHub... the file kept is exactly the file scanned: the written file (with
+its credit row) is scanned again and kept only when its SHA-256 matches, and the issue is read
+again just before it is kept (edited, unlabelled or closed: nothing is kept).
 
 Every file sent in (a pull request or Share on GitHub...) is also sent to VirusTotal, where VirusTotal's partners can see it: one more reason never to put private details in a translation.
 
@@ -352,11 +352,13 @@ language filled in: drag the file into the form and press Submit.
 You need a free GitHub account: https://github.com/signup
 
 When the owner accepts it (the `accept-translation` label), a GitHub Action first sends the file to
-VirusTotal (a flagged or unscanned file is refused with a comment naming the engines, and no pull request
-is opened), then downloads it again, checks it is the file that was scanned, checks it as data only with
-the patcher's own validator, and opens a pull request adding it to the public folder as
-`translations/<game>/<code>.tsv` (or `<code>-<credit slug>.tsv`), credited only to the typed credit name;
-if something is wrong it comments the problems instead. Accepted translations ship in the next release
+VirusTotal (a flagged or unscanned file is refused with a comment naming the engines), then downloads it
+again, checks it is the file that was scanned, checks it as data only with the patcher's own validator,
+and keeps the checked file, at its place in the public folder as `translations/<game>/<code>.tsv` (or
+`<code>-<credit slug>.tsv`) and credited only to the typed credit name, as a 30-day download of that run.
+It comments the run's link on the issue, and the owner opens the pull request that adds the file (the
+Action itself pushes and opens nothing). If something is wrong it comments the problems instead and takes
+the label off. Accepted translations ship in the next release
 (except "(TEST)" files: a language or credit starting with "(TEST)", or "test" in the file name) and can
 be downloaded at once with Download from GitHub... Every file sent in (a pull request or Share on GitHub...) is also sent to VirusTotal, where VirusTotal's partners can see it: one more reason never to put private details in a translation.
 
@@ -394,7 +396,8 @@ be downloaded at once with Download from GitHub... Every file sent in (a pull re
   `src/translations_github.py` (Download from GitHub...).
 - Workflows: `.github/workflows/translation-pr.yml` (pull_request_target: base-branch code only, the pull
   request's files fetched through the API as data, never checked out; minimal permissions),
-  `accept-translation.yml` (scan, then accept) and `scan-translations.yml` (push to main).
+  `accept-translation.yml` (scan, then accept: the checked file is kept as a run download, nothing is
+  pushed; it has no contents: write token) and `scan-translations.yml` (push to main).
 - Tests: `tests/test_translation_format.py`, `tests/test_translations_runtime.py` (the DLL in Unicorn
   against the real games), `tests/test_translations_every_patch.py` (every patcher DLL and every counted text
   in Unicorn), `tests/test_translation_coverage.py`, `tests/test_translations_window.py`, `tests/test_translation_sharing.py`.

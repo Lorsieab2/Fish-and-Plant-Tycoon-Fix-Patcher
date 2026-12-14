@@ -13,13 +13,8 @@ $commonRoot = Join-Path $projectRoot "native\common"
 $buildRoot = Join-Path $projectRoot "build\ftfp_sharp_picture"
 $sdkRoot = "C:\Program Files (x86)\Windows Kits\10"
 $sdkVersion = "10.0.26100.0"
-$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231"
-if (-not (Test-Path (Join-Path $vsTools "bin\Hostx64\x86\cl.exe"))) {
-    # a newer MSVC replaced it: the newest one that has the x86 compiler
-    $vsTools = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC" -Directory |
-        Where-Object { Test-Path (Join-Path $_.FullName "bin\Hostx64\x86\cl.exe") } |
-        Sort-Object Name -Descending | Select-Object -First 1 -ExpandProperty FullName
-}
+# MSVC 14.52.37025, the one installed (14.51 is not)
+$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025"
 $fxc = Join-Path $sdkRoot "bin\$sdkVersion\x86\fxc.exe"
 
 New-Item -ItemType Directory -Path $buildRoot -Force | Out-Null
@@ -31,6 +26,17 @@ foreach ($entry in @(@("vs_quad", "vs_3_0"), @("ed_step1", "ps_3_0"), @("ed_step
         (Join-Path $commonRoot "sharp_picture.hlsl") | Out-Null
     if ($LASTEXITCODE -ne 0) {
         throw ("Shader compilation failed (" + $entry[0] + ").")
+    }
+}
+
+# The HD renderer's own shaders (native\common\hd\hd_shaders.hlsl, the Virtual Villagers Fun Patcher's, byte for
+# byte): hd_<entry>.h, g_hd_<entry>.
+foreach ($entry in @(@("vs_draw", "vs_3_0"), @("ps_tex", "ps_3_0"), @("ps_color", "ps_3_0"), @("ps_box", "ps_3_0"),
+                     @("ps_tint", "ps_3_0"), @("ps_sdl", "ps_3_0"), @("ps_ex", "ps_3_0"))) {
+    & $fxc /nologo /T $entry[1] /E $entry[0] /O3 /Vn ("g_hd_" + $entry[0]) /Fh (Join-Path $buildRoot ("hd_" + $entry[0] + ".h")) `
+        (Join-Path $commonRoot "hd\hd_shaders.hlsl") | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw ("Shader compilation failed (hd " + $entry[0] + ").")
     }
 }
 

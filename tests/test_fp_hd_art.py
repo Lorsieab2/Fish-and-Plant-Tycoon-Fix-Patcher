@@ -1,0 +1,185 @@
+"""src/fp_hd_art.py: FP's side of installing the HD art with VV's package_hd_art (copied byte for byte).
+
+Light tests: made-up games and art in a temporary folder, the committed listings, and (when this machine has them)
+the vanilla games' own picture sources. The PNGs themselves are not needed."""
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
+
+import fp_hd_art  # noqa: E402
+import package_hd_art  # noqa: E402
+from ldw_paths import VANILLA_GAMES  # noqa: E402
+
+# VV's src/package_hd_art.py at feat/hd-shadow-renderer-vv1 94ebfaa (git blob 571830c5), line endings as LF.
+VV_PACKAGER_SHA256 = "85ee7c9f121bb2689a95368835e4a67a01913dc8b4f3b7c34d78464fbc6b2d42"
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _entry(key: str, source: bytes, file: str, png: bytes) -> dict:
+    return {"file": file, "source": key, "source_sha256": _sha(source), "kind": "whole", "logical_w": 8,
+            "logical_h": 8, "texture_w": 16, "texture_h": 16, "gutter": 0, "png_sha256": _sha(png)}
+
+
+def _index(dest: Path) -> dict[str, list[str]]:
+    lines = (dest / "index.txt").read_text(encoding="ascii").splitlines()
+    return {f[1]: f for f in (line.split("\t") for line in lines) if f[0] == "P"}
+
+
+class Packager(unittest.TestCase):
+    def test_package_hd_art_is_vvs_byte_for_byte(self) -> None:
+        data = (ROOT / "src" / "package_hd_art.py").read_bytes().replace(b"\r\n", b"\n")
+        self.assertEqual(_sha(data), VV_PACKAGER_SHA256)
+
+
+class MadeUpGame(unittest.TestCase):
+    """A Fish copy (its pictures in Assets\\ft.dat, one loose, one the patcher's) and a Plant copy."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self._tmp.name)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def make(self, game: str, pictures: dict[str, bytes], dat: dict[str, bytes], loose: dict[str, bytes],
+             changed: frozenset = frozenset()) -> tuple[Path, Path]:
+        """pictures: listing key -> the game bytes the art was made from; dat / loose: the copy's files."""
+        copy, art = self.base / game, self.base / f"art-{game}"
+        (copy / "Images").mkdir(parents=True)
+        art.mkdir()
+        for name, data in loose.items():
+            (copy / "Images" / name).write_bytes(data)
+        if dat:
+            (copy / "Assets").mkdir()
+            with zipfile.ZipFile(copy / "Assets" / "ft.dat", "w") as z:
+                z.writestr("__MACOSX/._" + next(iter(dat)), b"junk")
+                for name, data in dat.items():
+                    z.writestr(name, data)
+        entries = []
+        for key, source in pictures.items():
+            file = key.replace("/", "__") + ".png"
+            png = b"hd " + key.encode()
+            (art / file).write_bytes(png)
+            entries.append(_entry(key, source + (b"!" if key in changed else b""), file, png))
+        (art / "listing.json").write_text(json.dumps({"format": package_hd_art.FORMAT, "version": 1,
+                                                      "game": fp_hd_art.CODE[game], "scale": 2,
+                                                      "pictures": entries}), encoding="utf-8")
+        return copy, art
+
+    def fish(self, changed: frozenset = frozenset()) -> tuple[Path, Path]:
+        return self.make(
+            "fish",
+            {"Images/bg.png": b"bg from ft.dat", "Images/FISH_adult_dead_Grid.png": b"dead sheet",
+             "Images/loose.png": b"loose file", "ftfp/Images/DS_EEL_Grid.png": b"patcher eel",
+             "Images/gone.png": b"not in this copy"},
+            dat={"bg.png": b"bg from ft.dat", "fish_adult_dead_grid.png": b"dead sheet", "loose.png": b"old"},
+            loose={"loose.png": b"loose file", "DS_EEL_Grid.png": b"patcher eel"}, changed=changed)
+
+    def test_fish_sources_come_from_ft_dat_a_loose_file_winning(self) -> None:
+        copy, art = self.fish()
+        result = fp_hd_art.install("fish", 2, copy, art=art)
+        dest = fp_hd_art.hd_folder("fish", copy, 2)
+        index = _index(dest)
+        self.assertEqual(set(index), {"bg.png", "fish_adult_dead_grid.png", "loose.png", "ds_eel_grid.png"})
+        self.assertEqual(result["left_out"], ["Images/gone.png"])
+        # the FNV the DLL checks is of the bytes the game's loader reads: the member, or the loose file
+        self.assertEqual(index["bg.png"][13], f"{package_hd_art.fnv1a32(b'bg from ft.dat'):08X}")
+        self.assertEqual(index["loose.png"][13], f"{package_hd_art.fnv1a32(b'loose file'):08X}")
+        self.assertEqual(index["ds_eel_grid.png"][13], f"{package_hd_art.fnv1a32(b'patcher eel'):08X}")
+        self.assertTrue((dest / "Images__bg.png.png").is_file())
+        self.assertEqual(result["blue_dead_left_out"], [])
+
+    def test_a_changed_ft_dat_member_keeps_the_games_own_art(self) -> None:
+        copy, art = self.fish(changed=frozenset({"Images/bg.png"}))
+        result = fp_hd_art.install("fish", 2, copy, art=art)
+        self.assertIn("Images/bg.png", result["left_out"])
+        self.assertNotIn("bg.png", _index(fp_hd_art.hd_folder("fish", copy, 2)))
+
+    def test_blue_dead_leaves_the_dead_sheets_out(self) -> None:
+        copy, art = self.fish()
+        result = fp_hd_art.install("fish", 2, copy, blue_dead=True, art=art)
+        dest = fp_hd_art.hd_folder("fish", copy, 2)
+        self.assertEqual(result["blue_dead_left_out"], ["fish_adult_dead_grid.png"])
+        self.assertEqual(result["pictures"], 3)
+        self.assertNotIn("fish_adult_dead_grid.png", _index(dest))
+        self.assertFalse((dest / "Images__FISH_adult_dead_Grid.png.png").exists())
+        self.assertTrue((dest / "Images__bg.png.png").is_file())
+
+    def test_plant_loose_files_and_its_dead_rule(self) -> None:
+        copy, art = self.make(
+            "plant", {"Images/Ananas.png": b"ananas", "Images/Ananas_dead.png": b"ananas dead",
+                      "ptfp/Images/max_prices_button.png": b"button"},
+            dat={}, loose={"Ananas.png": b"ananas", "Ananas_dead.png": b"ananas dead",
+                           "max_prices_button.png": b"button"})
+        result = fp_hd_art.install("plant", 2, copy, blue_dead=True, art=art)
+        self.assertEqual(result["blue_dead_left_out"], ["ananas_dead.png"])
+        self.assertEqual(set(_index(fp_hd_art.hd_folder("plant", copy, 2))), {"ananas.png", "max_prices_button.png"})
+
+    def test_one_scale_at_a_time_and_disabled_removes_both(self) -> None:
+        copy, art = self.fish()
+        other = fp_hd_art.hd_folder("fish", copy, 4)
+        other.mkdir(parents=True)
+        (other / "stale.png").write_bytes(b"x")
+        fp_hd_art.install("fish", 2, copy, art=art)
+        self.assertFalse(other.exists())
+        self.assertTrue(fp_hd_art.hd_folder("fish", copy, 2).is_dir())
+        fp_hd_art.install("fish", 0, copy)
+        self.assertFalse((copy / fp_hd_art.FILES_FOLDER["fish"] / fp_hd_art.HD_FOLDER / "2x").exists())
+
+    def test_install_writes_nothing_outside_its_folder(self) -> None:
+        copy, art = self.fish()
+        before = sorted(p.relative_to(copy) for p in copy.rglob("*"))
+        fp_hd_art.install("fish", 2, copy, art=art)
+        hd = Path(fp_hd_art.FILES_FOLDER["fish"])
+        after = sorted(p.relative_to(copy) for p in copy.rglob("*") if hd not in p.relative_to(copy).parents
+                       and p.relative_to(copy) != hd)
+        self.assertEqual(after, before)
+
+
+class CommittedListings(unittest.TestCase):
+    def listing(self, game: str, scale: int) -> dict:
+        return json.loads((fp_hd_art.art_folder(game, scale) / "listing.json").read_text(encoding="utf-8"))
+
+    def test_every_key_is_one_the_sources_know(self) -> None:
+        for game in ("fish", "plant"):
+            for scale in fp_hd_art.SCALES:
+                folders = {e["source"].rpartition("/")[0] for e in self.listing(game, scale)["pictures"]}
+                self.assertLessEqual(folders, {"Images", f"{fp_hd_art.PREFIX[game]}/Images"}, (game, scale))
+
+    def test_the_dead_sheets_blue_dead_tints(self) -> None:
+        self.assertEqual(fp_hd_art.dead_sheets("fish", self.listing("fish", 4)),
+                         {"fish_adult_dead_grid.png", "fish_teen_dead_grid.png", "fish_ds_adult_dead_grid.png"})
+        plant = fp_hd_art.dead_sheets("plant", self.listing("plant", 4))
+        self.assertGreater(len(plant), 10)
+        self.assertTrue(all(n.endswith("_dead.png") for n in plant))
+
+
+@unittest.skipUnless((VANILLA_GAMES / "Fish Tycoon" / "Assets" / "ft.dat").is_file()
+                     and (VANILLA_GAMES / "Plant Tycoon" / "Images").is_dir(), "needs the vanilla games")
+class VanillaSources(unittest.TestCase):
+    def test_every_game_picture_is_found_with_the_bytes_the_art_was_made_from(self) -> None:
+        for game, folder in (("fish", "Fish Tycoon"), ("plant", "Plant Tycoon")):
+            listing = json.loads((fp_hd_art.art_folder(game, 2) / "listing.json").read_text(encoding="utf-8"))
+            with tempfile.TemporaryDirectory() as work:
+                found = fp_hd_art.sources(game, listing, VANILLA_GAMES / folder, Path(work))
+                for e in listing["pictures"]:
+                    if e["source"].startswith("Images/"):
+                        self.assertIn(e["source"], found, game)
+                        self.assertEqual(_sha(Path(found[e["source"]]).read_bytes()), e["source_sha256"], e["source"])
+
+
+if __name__ == "__main__":
+    unittest.main()

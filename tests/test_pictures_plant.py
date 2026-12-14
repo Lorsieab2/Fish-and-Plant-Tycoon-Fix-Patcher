@@ -685,7 +685,8 @@ class SaveReaderTests(unittest.TestCase):
         synthetic_save(self.folder, 2, {0: self.plant(14, 13, "bloom"), 7: self.plant(1, 3, "seedling", True)},
                        {(1, 4): self.plant(12, 20, "max"), (5, 14): self.plant(21, 8, "budding", True)})
         before = {p: p.read_bytes() for p in self.folder.rglob("*") if p.is_file()}
-        items = self.renderer.saved_items(self.folder, 2)
+        everything = self.renderer.saved_items(self.folder, 2)
+        items = [i for i in everything if i.kind != "pot"]
         self.assertEqual([(i.id, i.location) for i in items],
                          [("g0p0", "Greenhouse 1"), ("g0p7", "Greenhouse 1"), ("g1p4", "Greenhouse 2"),
                           ("g5p14", "Greenhouse 6"), ("n0p7", "Nursery"), ("n5p14", "Nursery")])
@@ -698,13 +699,28 @@ class SaveReaderTests(unittest.TestCase):
         self.assertEqual(plan, self.renderer.planner.plan(pp.Plant.from_record(self.plant(12, 20, "max")), 0, 0))
         self.assertEqual(before, {p: p.read_bytes() for p in self.folder.rglob("*") if p.is_file()})   # read only
 
+    def test_every_empty_pot_is_listed_and_drawn_as_the_greenhouse_draws_it(self) -> None:
+        synthetic_save(self.folder, 1, {3: self.plant(5, 5, "bloom")})
+        pots = [i for i in self.renderer.saved_items(self.folder, 1) if i.kind == "pot"]
+        self.assertEqual([i.id for i in pots], [f"e0p{k}" for k in range(15) if k != 3])
+        self.assertTrue(all(i.label.startswith("Empty pot (Pot ") and i.location == "Greenhouse 1" for i in pots))
+        for item in pots:
+            self.assertTrue(self.renderer.plan_saved(self.folder, 1, item.id))
+            self.assertIsNotNone(self.renderer.render_saved(self.folder, 1, item.id).bbox())
+        with self.assertRaises(pp.PictureError):
+            self.renderer.plan_saved(self.folder, 1, "e0p3")             # that pot has a plant
+
     def test_no_sidecar_and_an_unreadable_sidecar(self) -> None:
         synthetic_save(self.folder, 1, {3: self.plant(5, 5, "bloom")})
-        self.assertEqual([i.id for i in self.renderer.saved_items(self.folder, 1)], ["g0p3"])
+
+        def plants() -> list:
+            return [i.id for i in self.renderer.saved_items(self.folder, 1) if i.kind != "pot"]
+
+        self.assertEqual(plants(), ["g0p3"])
         side = self.folder / "Plant Tycoon Fix Patcher Data"
         side.mkdir()
         (side / "Extra Greenhouses 1.dat").write_bytes(b"PTXG" + bytes(100))
-        self.assertEqual([i.id for i in self.renderer.saved_items(self.folder, 1)], ["g0p3"])
+        self.assertEqual(plants(), ["g0p3"])
         self.assertTrue((side / "Extra Greenhouses 1.dat").is_file())       # never set aside or touched
 
     def test_formula_flowers_sit_on_the_plant(self) -> None:

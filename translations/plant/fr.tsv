@@ -506,6 +506,23 @@ mod/extra_seed_boxes.boxes_7_9~445449c2	Boxes 7-9	Boîtes 7-9	Patch: Add new sto
 mod/prune_zoom.undo~a8283ade	Undo	Annuler	Patch: Zoom in when pruning; Prune Zoom.dll; a button's name in the pruning zoom
 mod/prune_zoom.redo~74273989	Redo	Rétablir	Patch: Zoom in when pruning; Prune Zoom.dll; a button's name in the pruning zoom
 mod/prune_zoom.close~7d9eb7ac	Close	Fermer	Patch: Zoom in when pruning; Prune Zoom.dll; a button's name in the pruning zoom
+mod/time_controls.time_controls~41b3394e	Time Controls...	Contrôle du temps...	Patch: Time Controls; Time Controls.dll; a button's label on the Options screen
+mod/time_controls.w.time_controls~75d73c4b	Time Controls	Contrôle du temps	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.pause~858e4ba7	Pause	Pause	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.resume~d640c742	Resume	Reprendre	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.speed~6b23717a	Speed:	Vitesse :	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.close~7d9eb7ac	Close	Fermer	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.normal~a7248eeb	Normal	Normal	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.normal_speed~17744a8c	Normal speed	vitesse normale	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.a_speed_of_its_own~0825dd01	a speed of its own	une vitesse à part	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.slow~4b2bebbf	Slow	Lent	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.fast_5x~8f57ad54	Fast (5x)	Rapide (x5)	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.10x_new~7e97483e	10x (new)	x10 (nouveau)	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.slow_speed~0463adbd	Slow speed	vitesse lente	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.fast_speed_5x~0fabda59	Fast speed (5x)	vitesse rapide (x5)	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.10x_speed~0e6351f0	10x speed	vitesse x10	Patch: Time Controls; Time Controls.dll (Windows popup)
+mod/time_controls.w.time_runs_at_s~bc836881	Time runs at %s.	Le temps avance à %s.	Patch: Time Controls; Time Controls.dll (Windows popup); %1 (%s) = text; the dialog's status line; %1 = a speed's name; at most 100 letters; choices here always take o / other; a format: a % that is not a placeholder is written %% for it (counts in the limit)
+mod/time_controls.w.time_is_paused_resume_goes_on_at_s~aef4a939	Time is paused. Resume goes on at %s.	Le temps est en pause. Reprendre repart à %s.	Patch: Time Controls; Time Controls.dll (Windows popup); %1 (%s) = text; the dialog's status line; %1 = a speed's name; at most 100 letters; choices here always take o / other; a format: a % that is not a placeholder is written %% for it (counts in the limit)
 mod/store_upgrades_and_items.legendary_seeds~1947d9ae	Legendary Seeds\n	Graines légendaires\n	Patch: Add new store upgrades and items; Store Upgrades and Items.dll; the store's title line; at most 40 letters (accented letters count 2)
 mod/store_upgrades_and_items.radioactive_plant_formula~fd6533ba	Radioactive Plant Formula\n	Formule radioactive\n	Patch: Add new store upgrades and items; Store Upgrades and Items.dll; the store's title line; at most 40 letters (accented letters count 2)
 mod/store_upgrades_and_items.revival_potion~7d851ec7	Revival Potion\n	Potion de résurrection\n	Patch: Add new store upgrades and items; Store Upgrades and Items.dll; the store's title line; at most 40 letters (accented letters count 2)
@@ -566,7 +583,7 @@ mod/store_upgrades_and_items.w.please_type_a_whole_number_of_hours_from~8ebaf352
 mod/store_upgrades_and_items.w.how_many_hours_should_pass_1_72~25012881	How many hours should pass? (1-72)	Combien d'heures doivent passer ? (1-72)	Patch: Time Warp; Store Upgrades and Items.dll (Windows popup)
 mod/store_upgrades_and_items.w.ok~565339bc	OK	OK	Patch: Time Warp; Store Upgrades and Items.dll (Windows popup)
 mod/store_upgrades_and_items.w.cancel~19766ed6	Cancel	Annuler	Patch: Time Warp; Store Upgrades and Items.dll (Windows popup)
-mod/store_upgrades_and_items.w.time_is_stopped_turn_time_back_on_in_opt~eb90f3b7	Time is stopped. Turn time back on in Options, then warp.	Le temps est arrêté. Réactivez-le dans les Options, puis sautez.	Patch: Time Warp; Store Upgrades and Items.dll (Windows popup)
+mod/store_upgrades_and_items.w.time_is_stopped_resume_it_in_time_contro~3ac8e38d	Time is stopped. Resume it in Time Controls or Options, then warp.	Le temps est arrêté. Reprenez-le dans Time Controls ou les Options, puis sautez.	Patch: Time Warp; Store Upgrades and Items.dll (Windows popup)
 mod/store_upgrades_and_items.w.you_can_t_afford_to_buy_this_yet_a_time~2d2b7374	You can't afford to buy this yet! A Time Warp costs $500.	Vous n'avez pas encore les moyens ! Un saut dans le temps coûte 500 $.	Patch: Time Warp; Store Upgrades and Items.dll (Windows popup)
 mod/store_upgrades_and_items.w.costs_n_your_plants_grow_ripen_seeds_and~d0be17fa	Costs $%d. Your plants grow, ripen seeds and need water, and the seed shop restocks if due, as if you had been away.	Coût : %d $. Vos plantes poussent, leurs graines mûrissent, elles ont soif, et la boutique se réapprovisionne si c'est l'heure, comme si vous étiez parti.	Patch: Time Warp; Store Upgrades and Items.dll (Windows popup); %1 (%d) = number; the question above the hours; at most 220 letters; choices use the real numbers
 mod/store_upgrades_and_items.w.warp_n_hours_for_n_your_plants_will_age~44d17261	Warp %d {%1: one=hour | other=hours} for $%d?\n\nYour plants will age %d {%3: one=hour | other=hours}, as if you had been away that long. This cannot be undone.	Avancer de %d {%1: one=heure | many=d'heures | other=heures} pour %d $ ?\n\nVos plantes vieilliront de %d {%3: one=heure | many=d'heures | other=heures}, comme si vous étiez parti tout ce temps. C'est irréversible.	Patch: Time Warp; Store Upgrades and Items.dll (Windows popup); %1 (%d) = number; %2 (%d) = number; %3 (%d) = number; %1 and %3 = hours, %2 = the price; at most 220 letters; choices use the real numbers

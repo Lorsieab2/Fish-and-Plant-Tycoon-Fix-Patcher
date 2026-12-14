@@ -10,8 +10,8 @@ only ever parsed as text by src/translation_format.py -- nothing in it is execut
 * accepted: the file goes to the public folder, translations/<fish|plant>/<language code>.tsv
   (src/translation_public.py; <code>-<credit slug>.tsv when that language is already there, so
   nobody's file is overwritten), with its @translator row set to the typed credit name (and nothing
-  else personal), and <work>/pr_body.md is written; the workflow commits it as github-actions[bot]
-  and opens a pull request;
+  else personal), and <work>/pr_body.md is written; the workflow keeps both as a download of its
+  run (it pushes and opens nothing) and the owner opens the pull request;
 * refused: <work>/comment.md says why (the validator's report, with line numbers), and the
   workflow posts it on the issue.
 
@@ -20,8 +20,8 @@ Before this runs, the workflow's "scan" job has sent the same attachment to Viru
 download that differs from what was scanned is refused.
 
 The file written here is not the attachment byte for byte (the @translator row becomes the typed
-credit name), so the workflow scans the WRITTEN file too (virustotal_scan.py --file) and commits it
-only when its SHA-256 is the one that scan reported. Just before pushing, it reads the issue again:
+credit name), so the workflow scans the WRITTEN file too (virustotal_scan.py --file) and keeps it
+only when its SHA-256 is the one that scan reported. Just before keeping it, it reads the issue again:
 
     python -I scripts/accept_translation.py --recheck <event.json> <current issue.json>
 
@@ -184,7 +184,7 @@ RECHECK_FIELDS = ("game", "credit name", "translation file", "licence")
 
 
 def still_current(event: dict, current: dict) -> str:
-    """"" when the issue, read again from GitHub just before the pull request is pushed, still asks
+    """"" when the issue, read again from GitHub just before the checked file is kept, still asks
     for exactly what this run scanned and checked (same form answers, still labelled
     accept-translation, still open); otherwise why not. A stale run never acts on a changed issue."""
     then = form_fields(str((event.get("issue") or {}).get("body") or ""))

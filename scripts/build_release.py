@@ -4,6 +4,7 @@ import ast
 import hashlib
 import json
 from pathlib import Path
+import sys
 import zipfile
 
 
@@ -11,6 +12,12 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUTS = ROOT / "outputs"
 VERSION = "v1.0.33"
 NAME = f"Fish-and-Plant-Tycoon-Fix-Patcher-{VERSION}.zip"
+# GitHub refuses a release asset of 2 GiB or more, and both games' HD art is about 2.4 GiB, so the release is the
+# patcher's ZIP (no HD art) plus one ZIP per game and scale ("Fish HD Art 2x", fp_hd_art.release_label), whose files
+# keep their assets/hd_art/<ft|pt>/<k>x paths so they unzip into the patcher's folder. A hard gate: the build fails
+# when any asset is ASSET_LIMIT bytes or more (and --dry-run when its upper bound is).
+ASSET_LIMIT = 1_900_000_000
+HD_ART_ROOT = "assets/hd_art/"
 FILES = [
     "LICENSE",
     "README.md",
@@ -104,6 +111,9 @@ FILES = [
     "src/long_paths.py",
     "src/save_backup.py",
     "src/save_tools.py",
+    "src/save_folder.py",
+    "src/save_folder_window.py",
+    "src/scroll_both.py",
     "src/tools_tab.py",
     "src/breeding_guide.py",
     "src/breeding_fish.py",
@@ -113,7 +123,8 @@ FILES = [
     "src/picture_formats.py",
     "src/pictures_screens.py",
     "src/picture_studio.py",
-    "src/upscaled_art.py",
+    "src/fp_hd_art.py",
+    "src/package_hd_art.py",
     "src/waifu2x_upscale.py",
     "src/picture_kit/__init__.py",
     "src/picture_kit/__main__.py",
@@ -122,6 +133,7 @@ FILES = [
     "src/picture_kit/studio.py",
     "src/picture_kit/styles.py",
     "src/picture_kit/filter_preview.py",
+    "src/picture_kit/hd_art.py",
     "src/picture_kit/SHA256SUMS",
     "src/picture_preview.py",
     "src/pictures_fish.py",
@@ -185,25 +197,83 @@ def bundled_asset_files() -> list[str]:
     return list(dict.fromkeys(relative for relative, _size, _digest in pinned_assets()))
 
 
-def upscaled_art_files() -> list[str]:
-    """The Picture tab's Upscaled Art: the bundled 4x art of both games (assets/<game>_tycoon_upscaled_art, its
-    listing and every picture it names)."""
-    found = []
-    for which in ("fish", "plant"):
-        folder = f"assets/{which}_tycoon_upscaled_art"
-        listing = json.loads((ROOT / folder / "upscaled_art.json").read_text(encoding="utf-8"))
-        found.append(f"{folder}/upscaled_art.json")
-        found += sorted(f"{folder}/{entry['file']}" for entry in listing.values())
-    return found
-
-
-def fish_patcher_hides_upscaled_art() -> bool:
-    """Upscaled Art hidden in this release (src/fish_patcher.py UPSCALED_ART_HIDDEN): its art is not shipped."""
-    import sys
+def _hd_modules():
     if str(ROOT / "src") not in sys.path:
         sys.path.insert(0, str(ROOT / "src"))
-    import fish_patcher
-    return fish_patcher.UPSCALED_ART_HIDDEN
+    import fp_hd_art
+    import package_hd_art
+    return fp_hd_art, package_hd_art
+
+
+def hd_art_name(game: str, scale: int) -> str:
+    """The release asset of one game's HD art at one scale: ...-v1.0.33-Fish-HD-Art-2x.zip."""
+    fp_hd_art, _ = _hd_modules()
+    return f"Fish-and-Plant-Tycoon-Fix-Patcher-{VERSION}-{fp_hd_art.release_label(game, scale).replace(' ', '-')}.zip"
+
+
+def hd_art_sets(make: bool = True) -> dict[tuple[str, int], list[str]]:
+    """Each game's HD art at each scale (assets/hd_art/<ft|pt>/<k>x), one release asset each: listing.json, every PNG
+    and the BC3 .dds of each big picture, made here first when `make` (package_hd_art.make_bc3; one made from the
+    same PNG is kept), as the Virtual Villagers build does before it packs."""
+    fp_hd_art, package_hd_art = _hd_modules()
+    sets = {}
+    for game in ("fish", "plant"):
+        for scale in fp_hd_art.SCALES:
+            art = fp_hd_art.art_folder(game, scale)
+            if make:
+                package_hd_art.make_bc3(art)
+            sets[(game, scale)] = [p.relative_to(ROOT).as_posix() for p in package_hd_art.shipped_files(art)]
+    return sets
+
+
+def dds_sizes() -> dict[str, int]:
+    """The exact size of every .dds a build makes (a 128-byte header and 16 bytes per 4x4 block), so a dry run can
+    size the HD art ZIPs before make_bc3 has run."""
+    fp_hd_art, package_hd_art = _hd_modules()
+    sizes = {}
+    for game in ("fish", "plant"):
+        for scale in fp_hd_art.SCALES:
+            art = fp_hd_art.art_folder(game, scale)
+            for e in package_hd_art.read_listing(art)["pictures"]:
+                if package_hd_art.uses_bc3(e):
+                    blocks = ((e["texture_w"] + 3) // 4) * ((e["texture_h"] + 3) // 4)
+                    sizes[(art / package_hd_art.bc3_name(e)).relative_to(ROOT).as_posix()] = 128 + 16 * blocks
+    return sizes
+
+
+def zip_upper_bound(files: list[str], known: dict[str, int] | None = None) -> int:
+    """At most how many bytes a ZIP of these files can take: each file's bytes (a .dds not made yet: `known`), plus
+    0.1% for deflate's worst case on data that will not compress, its two headers and the end record."""
+    known = known or {}
+    total = 22
+    for relative in files:
+        size = known[relative] if relative in known else (ROOT / relative).stat().st_size
+        total += size + size // 1000 + 64 + 30 + 46 + 2 * len(relative.encode("utf-8"))
+    return total
+
+
+def check_asset_size(name: str, size: int) -> None:
+    """The hard gate: GitHub refuses a release asset of 2 GiB or more; every one stays under ASSET_LIMIT bytes."""
+    if size >= ASSET_LIMIT:
+        raise RuntimeError(f"release asset {name} is {size:,} bytes; every asset must stay under {ASSET_LIMIT:,} "
+                           f"(GitHub refuses 2 GiB or more): split it further")
+
+
+def check_split(plan: list[tuple[str, list[str]]]) -> None:
+    """The patcher's ZIP holds no HD art, each HD art ZIP only its own game and scale, and no file is in two assets."""
+    (patcher_name, patcher), *art = plan
+    if patcher_name != NAME:
+        raise RuntimeError(f"the patcher's ZIP must come first: {patcher_name}")
+    if any(f.startswith(HD_ART_ROOT) for f in patcher):
+        raise RuntimeError("the patcher's ZIP must not carry HD art (it goes in the HD art ZIPs)")
+    fp_hd_art, _ = _hd_modules()
+    for (game, scale), (name, files) in zip(((g, s) for g in ("fish", "plant") for s in fp_hd_art.SCALES), art):
+        folder = fp_hd_art.art_folder(game, scale).relative_to(ROOT).as_posix() + "/"
+        if name != hd_art_name(game, scale) or not files or any(not f.startswith(folder) for f in files):
+            raise RuntimeError(f"{name} must hold only {folder}")
+    everything = [f for _name, files in plan for f in files]
+    if len(set(everything)) != len(everything):
+        raise RuntimeError("a file is in two release assets")
 
 
 def shipped_translations(root: Path | None = None) -> list[str]:
@@ -254,50 +324,90 @@ def missing_modules(files: list[str]) -> list[str]:
     return sorted(f"src/{name}.py" for name in imported_modules() if f"src/{name}.py" not in files)
 
 
-def main() -> int:
-    global FILES
+def release_plan(make: bool = True) -> list[tuple[str, list[str]]]:
+    """Every release asset as (ZIP name, its files): the patcher's ZIP first, then each game's HD art per scale."""
     missing = missing_modules(FILES)
     if missing:
         raise RuntimeError(f"release list is missing modules the patcher imports: {missing}")
-    FILES = FILES + bundled_asset_files() + shipped_translations()
-    if not fish_patcher_hides_upscaled_art():
-        FILES += upscaled_art_files()
-    OUTPUTS.mkdir(exist_ok=True)
-    target = OUTPUTS / NAME
-    temp = OUTPUTS / (NAME + ".tmp")
+    patcher = FILES + bundled_asset_files() + shipped_translations()
+    plan = [(NAME, patcher)] + [(hd_art_name(g, s), files) for (g, s), files in hd_art_sets(make).items()]
+    check_split(plan)
+    return plan
+
+
+def dry_run() -> list[dict]:
+    """Each asset's file count and the most bytes its ZIP can take, made and written nowhere; gated like a build."""
+    known = dds_sizes()
+    rows = []
+    for name, files in release_plan(make=False):
+        bound = zip_upper_bound(files, known)
+        check_asset_size(name, bound)
+        rows.append({"file": name, "entries": len(files), "at_most": bound})
+    return rows
+
+
+def build_zip(name: str, files: list[str], pinned: bool) -> dict:
+    """One release asset, checked as packaged (`pinned`: the patcher's ZIP, whose bundled assets match their pins)."""
+    target = OUTPUTS / name
+    temp = OUTPUTS / (name + ".tmp")
     temp.unlink(missing_ok=True)
     with zipfile.ZipFile(
         temp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
     ) as archive:
-        for relative in FILES:
+        for relative in files:
             archive.write(ROOT / relative, relative)
+    try:
+        check_asset_size(name, temp.stat().st_size)
+    except RuntimeError:
+        temp.unlink(missing_ok=True)
+        raise
     temp.replace(target)
     with zipfile.ZipFile(target) as archive:
-        if sorted(archive.namelist()) != sorted(FILES):
-            raise RuntimeError("release archive manifest mismatch")
+        if sorted(archive.namelist()) != sorted(files):
+            raise RuntimeError(f"release archive manifest mismatch: {name}")
         if len(set(archive.namelist())) != len(archive.namelist()):
-            raise RuntimeError("release archive has a duplicate entry")
+            raise RuntimeError(f"release archive has a duplicate entry: {name}")
         bad = archive.testzip()
         if bad:
-            raise RuntimeError(f"release archive CRC failure: {bad}")
-        if any(name.lower().endswith(".exe") for name in archive.namelist()):
+            raise RuntimeError(f"release archive CRC failure: {name}: {bad}")
+        if any(entry.lower().endswith(".exe") for entry in archive.namelist()):
             raise RuntimeError("release must not contain game executables")
-        # Check the bundled assets as packaged, not as they sit on disk.
-        for relative, size, digest in pinned_assets():
-            data = archive.read(relative)
-            if len(data) != size or hashlib.sha256(data).hexdigest().upper() != digest:
-                raise RuntimeError(f"release asset does not match its pin: {relative}")
-    digest = hashlib.sha256(target.read_bytes()).hexdigest().upper()
+        if pinned:
+            # Check the bundled assets as packaged, not as they sit on disk.
+            for relative, size, digest in pinned_assets():
+                data = archive.read(relative)
+                if len(data) != size or hashlib.sha256(data).hexdigest().upper() != digest:
+                    raise RuntimeError(f"release asset does not match its pin: {relative}")
+    h = hashlib.sha256()
+    with open(target, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
     manifest = {
         "file": target.name,
         "size": target.stat().st_size,
-        "sha256": digest,
-        "entries": FILES,
+        "sha256": h.hexdigest().upper(),
+        "entries": files,
     }
     (OUTPUTS / f"{target.stem}.manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
     )
-    print(json.dumps(manifest, indent=2))
+    return manifest
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv == ["--dry-run"]:
+        rows = dry_run()
+        for row in rows:
+            print(f"{row['file']}: {row['entries']} files, at most {row['at_most']:,} bytes")
+        print(json.dumps(rows, indent=2))
+        return 0
+    if argv:
+        raise SystemExit("python scripts/build_release.py [--dry-run]")
+    OUTPUTS.mkdir(exist_ok=True)
+    built = [build_zip(name, files, pinned=(name == NAME)) for name, files in release_plan()]
+    for manifest in built:
+        print(f"{manifest['file']}: {len(manifest['entries'])} files, {manifest['size']:,} bytes, {manifest['sha256']}")
     return 0
 
 

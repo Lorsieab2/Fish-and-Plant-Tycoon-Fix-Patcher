@@ -502,6 +502,24 @@ class SaveReaderTests(unittest.TestCase):
         after = {p: p.read_bytes() for p in self.folder.rglob("*") if p.is_file()}
         self.assertEqual(before, after, "the save is only read")
 
+    def test_the_eel_in_its_rock_out_of_it_and_the_rock_alone(self) -> None:
+        """A tank with the eel's rock offers all three pictures, wherever the eel is now (the owner,
+        2026-12-12): in its rock (with its back and front layers), the rock empty, and the eel swimming."""
+        r = pf.FishRenderer(None)
+        for sprite in (pf.SPR_ROCK_HOME, pf.SPR_ROCK):
+            with self.subTest(home=sprite == pf.SPR_ROCK_HOME):
+                make_save(self.folder, 1, ornaments=[(1, 2, sprite, 80, 300, pf.ROCK_H - pf.ROCK_SINK)])
+                items = {i.label: i for i in r.saved_items(self.folder, 1) if i.location == "Tank 2"}
+                self.assertEqual(sorted(items), ["Moray Eel in its rock", "Moray Eel's rock (empty)",
+                                                 "Moray Eel, out of its rock"])
+                h = pf.ROCK_H - pf.ROCK_SINK
+                self.assertEqual(r._items[items["Moray Eel in its rock"].id], ("ornament", pf.SPR_ROCK_HOME, h, False))
+                self.assertEqual(r._items[items["Moray Eel's rock (empty)"].id], ("ornament", pf.SPR_ROCK, h, False))
+                self.assertEqual(r._items[items["Moray Eel, out of its rock"].id],
+                                 ("fish", pf.Fish(pf.SEAHORSE, pf.FIN_EEL, 21)))
+                self.assertEqual(r.plan_saved(self.folder, 1, items["Moray Eel, out of its rock"].id),
+                                 r.plan_for(pf.Fish(pf.SEAHORSE, pf.FIN_EEL, 21), pf.MODE_LEFT, 0))
+
     def test_young_fish_unnamed_without_spoilers(self) -> None:
         """The game names a fish only from age 20 (0x41D9ED): babies and teens (dead or sick too)
         are "Baby fish" / "Teen fish" unless spoilers are on; adults and creatures keep their names."""

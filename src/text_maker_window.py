@@ -9,6 +9,7 @@ import tkinter as tk
 from tkinter import colorchooser, filedialog, messagebox, ttk
 
 from picture_image import Image
+import scroll_both
 import text_maker as tm
 
 HELP = (
@@ -77,9 +78,8 @@ class TextMakerWindow:
         win = self.window = tk.Toplevel(master)
         win.title("Game Text")
         win.geometry("1000x800")
-        win.minsize(760, 560)
-        frame = ttk.Frame(win, padding=10)
-        frame.pack(fill="both", expand=True)
+        # Both bars on the whole window too (fill: the page grows with the window until the window is smaller).
+        frame = scroll_both.scroll_window(win, padding=10, fill=True)
 
         # ---- game and font
         row = ttk.Frame(frame)
@@ -146,8 +146,9 @@ class TextMakerWindow:
         middle.pack(fill="x", pady=(8, 0))
         text_box = ttk.LabelFrame(middle, text="Text (Enter starts a new line)", padding=4)
         text_box.pack(side="left", fill="both", expand=True)
-        self.text = tk.Text(text_box, height=6, width=50, wrap="none", font=("Segoe UI", 11), undo=True)
-        self.text.pack(fill="both", expand=True)
+        text_holder, self.text = scroll_both.scrolled(text_box, tk.Text, height=6, width=50, wrap="none",
+                                                      font=("Segoe UI", 11), undo=True)
+        text_holder.pack(fill="both", expand=True)
         self.text.insert("1.0", SAMPLE)
         self.text.bind("<<Modified>>", self._modified)
 
@@ -182,12 +183,7 @@ class TextMakerWindow:
         preview = ttk.LabelFrame(frame, text="Preview (as the game draws it)", padding=4)
         preview.pack(fill="both", expand=True, pady=(8, 0))
         self.canvas = tk.Canvas(preview, background="#cccccc", highlightthickness=0, height=170)
-        ys = ttk.Scrollbar(preview, orient="vertical", command=self.canvas.yview)
-        xs = ttk.Scrollbar(preview, orient="horizontal", command=self.canvas.xview)
-        self.canvas.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)
-        ys.pack(side="right", fill="y")
-        xs.pack(side="bottom", fill="x")
-        self.canvas.pack(fill="both", expand=True)
+        scroll_both.bars(self.canvas, preview)
 
         bottom = ttk.Frame(frame)
         bottom.pack(fill="x", pady=(6, 0))
@@ -200,7 +196,7 @@ class TextMakerWindow:
                                      ("how", "How it was made", 330)):
             self.made.heading(column, text=title)
             self.made.column(column, width=width, anchor="w")
-        self.made.pack(side="left", fill="x", expand=True)
+        scroll_both.bars(self.made, made)
 
         buttons = ttk.Frame(frame)
         buttons.pack(fill="x", pady=(8, 0))
@@ -332,14 +328,15 @@ class TextMakerWindow:
         """Every block of Unicode 18.0, a page of its letters at a time: a click inserts one."""
         win = tk.Toplevel(self.text.winfo_toplevel())
         win.title("Unicode 18.0 blocks")
+        body = scroll_both.scroll_window(win, padding=8)
         blocks = tm.picker_blocks()
         block_var = tk.StringVar(master=win, value=blocks[0][0])
-        box = ttk.Combobox(win, textvariable=block_var, state="readonly", width=70, values=[b[0] for b in blocks])
-        box.pack(fill="x", padx=8, pady=(8, 4))
-        grid = ttk.Frame(win)
-        grid.pack(padx=8)
-        nav = ttk.Frame(win)
-        nav.pack(fill="x", padx=8, pady=4)
+        box = ttk.Combobox(body, textvariable=block_var, state="readonly", width=70, values=[b[0] for b in blocks])
+        box.pack(fill="x", pady=(0, 4))
+        grid = ttk.Frame(body)
+        grid.pack()
+        nav = ttk.Frame(body)
+        nav.pack(fill="x", pady=4)
         page_var = tk.StringVar(master=win)
         note = tk.StringVar(master=win, value="Click a letter to insert it; it is drawn as the game draws it.")
         state = {"page": 0}
@@ -374,7 +371,7 @@ class TextMakerWindow:
         ttk.Button(nav, text="< Previous", command=lambda: turn(-1)).pack(side="left")
         ttk.Label(nav, textvariable=page_var).pack(side="left", padx=8)
         ttk.Button(nav, text="Next >", command=lambda: turn(1)).pack(side="left")
-        ttk.Label(win, textvariable=note, wraplength=520, foreground="#555555").pack(anchor="w", padx=8, pady=(0, 8))
+        ttk.Label(body, textvariable=note, wraplength=520, foreground="#555555").pack(anchor="w")
         box.bind("<<ComboboxSelected>>", lambda _e: (state.update(page=0), show()))
         show()
 

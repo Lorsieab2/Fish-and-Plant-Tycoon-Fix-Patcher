@@ -17,6 +17,12 @@
    The picture always keeps its shape here (no stretch): Maximizable Window's mouse mapping is for its bars.  The
    style is the Picture tab's ("Style=pixel-sharp" in "Sharp Picture.ini" for Pixel-Sharp, else the AI 4K Filter).
 
+   HD ART (HDScale=2 or 4 in "Sharp Picture.ini"; the Upscaling tab's HD art): the HD renderer (../common/hd/
+   hd_render.h, the Virtual Villagers Fun Patcher's, forked for these games) records the game's drawing and draws it
+   again on the GPU at 2x or 4x with the packaged HD art, then shows it through the filter as set -- whenever the
+   filter would draw.  It hooks six of the game's drawing routines and four SDL import slots, all or none, after the
+   filter installed; if any part of it fails the filter draws the game's own picture as before.
+
    ALL OR NONE.  Installed only when the thunk holds its stock bytes and the slot holds SDL.dll's SDL_Flip or
    Maximizable Window's wrapper; nothing else of the game or of SDL.dll is written.  The result is in
    "Fish Tycoon Fix Patcher DLLs\Sharp Picture.log".  Game files, art and saves are untouched. */
@@ -70,6 +76,10 @@ static HWND game_window;
 static WNDPROC next_window_proc;
 static sdl_surface *last_surface;   /* the picture we drew last (for WM_PAINT) */
 
+#define HD_FISH
+#define HD_WINDOW game_window
+#include "../common/hd/hd_render.h"
+
 /* The window's client size when the filter should draw `surface`: a windowed 800x600 picture of 32 bits a pixel
    (x8r8g8b8), shown at another size, not minimised. */
 static int scaled(const sdl_surface *surface, int *cw, int *ch) {
@@ -116,7 +126,12 @@ static int draw(sdl_surface *surface) {
 }
 
 static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
-    if (message == WM_PAINT && last_surface != NULL && sp_dev != NULL) {
+    if (message == WM_PAINT && hd_shown) {
+        PAINTSTRUCT paint;
+        if (BeginPaint(window, &paint) != NULL) EndPaint(window, &paint);
+        if (hd_repaint()) return 0;
+        InvalidateRect(window, NULL, FALSE);
+    } else if (message == WM_PAINT && last_surface != NULL && sp_dev != NULL) {
         PAINTSTRUCT paint;
         if (BeginPaint(window, &paint) != NULL) EndPaint(window, &paint);
         if (draw(last_surface)) return 0;
@@ -142,10 +157,19 @@ static void attach_window(void) {
 }
 
 static int __cdecl hook_flip(sdl_surface *surface) {
+    int cw, ch, now = 0;
     if (!sp_failed) {
         __try {
             attach_window();
+            now = scaled(surface, &cw, &ch);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
+            now = 0;
+        }
+        /* HD art: HD draws the frame when the filter would (the filter's own device then goes) */
+        if (hd_frame(now)) {
+            last_surface = NULL;
+            if (sp_dev != NULL) sp_free_device();
+            return 0;
         }
         if (draw(surface)) return 0;
     }
@@ -190,6 +214,8 @@ static int install(void) {
     return 1;
 }
 
+static const char *hd_status = "";
+
 static void write_install_log(void) {
     wchar_t path[1024];
     const char *line = installed ? "Sharp Picture: installed\r\n"
@@ -204,6 +230,7 @@ static void write_install_log(void) {
     file = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (file == INVALID_HANDLE_VALUE) return;
     WriteFile(file, line, (DWORD)strlen(line), &written, NULL);
+    WriteFile(file, hd_status, (DWORD)strlen(hd_status), &written, NULL);
     CloseHandle(file);
 }
 
@@ -212,7 +239,6 @@ int __stdcall FtfpStartup(void) {
     wchar_t ini[1024];
     DWORD n;
     wchar_t *slash;
-    int sp_style_ini_found = 0;
     if (installed) return 1;
     sp_stretch = 0;   /* Maximizable Window's bars, always */
     sp_round = 0;     /* its rectangle, rounded down as it rounds it */
@@ -222,13 +248,19 @@ int __stdcall FtfpStartup(void) {
         slash[1] = L'\0';
         wcscat_s(ini, 1024, L"Sharp Picture.ini");
         sp_style = sp_read_style(ini);
-        sp_style_ini_found = 1;
+        hd_read_settings(ini);   /* HD art: HDScale=, HDBudgetMB= */
     }
     __try {
         installed = install();
-        if (installed && sp_style_ini_found) sp_start_upscaled_art(ini);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         installed = 0;
+    }
+    if (installed) {
+        __try {
+            hd_status = hd_start();
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            hd_status = "HD Graphics: not started (an exception)\r\n";
+        }
     }
     write_install_log();
     return installed;

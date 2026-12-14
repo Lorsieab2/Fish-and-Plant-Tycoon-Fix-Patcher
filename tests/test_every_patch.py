@@ -46,6 +46,7 @@ from __future__ import annotations
 
 import atexit
 import contextlib
+import datetime
 import hashlib
 import io
 import json
@@ -250,7 +251,7 @@ PROJECTS = {
         "Difficulty Sliders.dll": "ftfp_fish_sliders",
         "Blue Dead Fish.dll": "ftfp_blue_dead_fish",
         "Big Window.dll": "ftfp_fish_big_window",
-        "Upscaled Art.dll": "ftfp_fish_upscaled_art",
+        "Time Controls.dll": "ftfp_fish_time_controls",
     },
     "plant": {
         "Unused Flowers.dll": "ftfp_new_flowers", "Store Upgrades and Items.dll": "ftfp_plant_upgrades",
@@ -263,7 +264,7 @@ PROJECTS = {
         "Difficulty Sliders.dll": "ftfp_plant_sliders",
         "Blue Dead Plants.dll": "ftfp_blue_dead_plant",
         "Big Window.dll": "ftfp_plant_big_window",
-        "Upscaled Art.dll": "ftfp_plant_upscaled_art",
+        "Time Controls.dll": "ftfp_plant_time_controls",
     },
 }
 
@@ -287,17 +288,18 @@ SOURCE_SITES = {
     "ftfp_greenhouse_counts": (("HELD_SITE_VA", 9), ("MOUSE_SLOT_VA", 4)),
     "ftfp_greenhouse_deselect": (("PRESS_SITE_VA", 10), ("SELECT_SITE_VA", 5)),
     "ftfp_prune_zoom": (("DRAW_SITE_VA", 5), ("MOUSE_SLOT_VA", 4), ("ACTIVATE_SLOT_VA", 4), ("SAVE_SLOT_VA", 4)),
+    # Time Controls: the table slots it chains, the quit save's call and the Options popup's seven sizes
+    "ftfp_fish_time_controls": (("TICK_SLOT_VA", 4), ("SAVE_SLOT_VA", 4), ("LOAD_SLOT_VA", 4), ("COMMAND_SLOT_VA", 4),
+                                ("MOUSE_SLOT_VA", 4), ("OVERLAY_SLOT_VA", 4), ("SAVE_CALL_SITE_VA", 5),
+                                ("HEIGHT_SITE_VA", 5), ("BOTTOM_SITE_VA", 5), ("FULLSCREEN_SITE_VA", 5),
+                                ("WINDOWED_SITE_VA", 5), ("FULL_SITE_VA", 5), ("WINDOWED_POS_SITE_VA", 5),
+                                ("FULL_POS_SITE_VA", 5)),
+    "ftfp_plant_time_controls": (("TICK_SLOT_VA", 4), ("SAVE_SLOT_VA", 4), ("LOAD_SLOT_VA", 4), ("DRAW_SLOT_VA", 4),
+                                 ("CLICK_SLOT_VA", 4)),
     "ftfp_fish_window": (("SET_VIDEO_MODE_SLOT", 4), ("FLIP_SLOT", 4),
                          ("SCREENSAVER_FULLSCREEN_SITE", 5), ("SCREENSAVER_END_SITE", 5)),
     "ftfp_fish_sharp_picture": (("FLIP_SLOT", 4),),
     "ftfp_fish_big_window": (("SET_VIDEO_MODE_SLOT", 4),),
-    # Upscaled Art.dll (started by Sharp Picture.dll): the picture loader's and the blitter's entries, the
-    # text's font recolor call, and the UpperBlit, FreeSurface and Flip / present import slots
-    "ftfp_fish_upscaled_art": (("LOADER_VA", 6), ("EX_VA", 5), ("RECOLOR_CALL_VA", 5), ("BLIT_SLOT", 4),
-                               ("FREE_SLOT", 4), ("FLIP_SLOT", 4)),
-    "ftfp_plant_upscaled_art": (("LOADER_VA", 6), ("EX_VA", 5), ("RECOLOR_CALL_VA", 5), ("BLIT_SLOT", 4),
-                                ("FREE_SLOT", 4), ("CREATE_WINDOW_SLOT", 4), ("UPDATE_TEXTURE_SLOT", 4),
-                                ("RENDER_CLEAR_SLOT", 4), ("RENDER_COPY_SLOT", 4), ("RENDER_PRESENT_SLOT", 4)),
     "ftfp_plant_big_window": (("MIN_SIZE_SLOT", 4), ("MOUSE_STATE_SLOT", 4), ("WARP_SLOT", 4)),
     "ftfp_plant_sharp_picture": (("CREATE_WINDOW_SLOT", 4), ("UPDATE_TEXTURE_SLOT", 4), ("RENDER_CLEAR_SLOT", 4),
                                  ("RENDER_COPY_SLOT", 4), ("RENDER_PRESENT_SLOT", 4)),
@@ -453,9 +455,11 @@ class Module:
 TEB, GDT = 0x7FFD0000, 0x7FFE0000
 KERNEL32 = 0x77000000                    # the handle GetModuleHandleA("KERNEL32.dll") gives (never mapped)
 COMPANION_BASE, GAME_MODULE_BASE = 0x50000000, 0x68000000
+COMPANION_SLOTS = (GAME_MODULE_BASE - COMPANION_BASE) >> 24   # 16 MB each, below the game's own DLLs
 INVALID = 0xFFFFFFFF
 GENERIC_WRITE = 0x40000000
-STARTUPS = {"FtfpStartup": 0, "FtfpStoreStartup": 4, "FtfpUpgradesStartup": 0, "FtfpSeedBoxesStartup": 0}
+STARTUPS = {"FtfpStartup": 0, "FtfpStoreStartup": 4, "FtfpUpgradesStartup": 0, "FtfpSeedBoxesStartup": 0,
+            "VvfpStartup": 8}                     # the save folder's VvfpStartup(int game, unsigned shipped)
 
 
 class Crash(AssertionError):
@@ -473,7 +477,7 @@ class Machine(E.Emulator if E else object):
         world = self.world
         world.recent[world.cursor & 15] = world.last = address
         world.cursor += 1
-        if COMPANION_BASE <= address < COMPANION_BASE + 0x10000000:
+        if COMPANION_BASE <= address < GAME_MODULE_BASE:
             world.ran[(address - COMPANION_BASE) >> 24] += 1
         if address in world.entries:
             world.on_entry(address)
@@ -493,7 +497,7 @@ class World:
         self.uc = uc = emu.uc
         self.last = 0
         self.recent, self.cursor = [0] * 16, 0             # the last 16 instructions run
-        self.ran = [0] * 16                                 # instructions each companion ran (by its slot)
+        self.ran = [0] * COMPANION_SLOTS                    # instructions each companion ran (by its slot)
         self.top_level: list[str] = []                      # the startups the loader itself called
         self.entries: dict[int, tuple[str, str, int]] = {}
         self.frames: list[tuple[str, int, int, str]] = []
@@ -531,7 +535,9 @@ class World:
         for module in list(self.modules):
             self._map(module)
         self._resolve(0x400000, exe_imports, "the game", None)
-        for i, path in enumerate(sorted(b.dll_folder.glob("*.dll")) if b.dll_folder.is_dir() else []):
+        companions = sorted(b.dll_folder.glob("*.dll")) if b.dll_folder.is_dir() else []
+        assert len(companions) <= COMPANION_SLOTS, f"{len(companions)} companions, {COMPANION_SLOTS} slots"
+        for i, path in enumerate(companions):
             module = Module(path, COMPANION_BASE + 0x1000000 * i, companion=True)
             self.modules.append(module)
             self._map(module)
@@ -766,6 +772,18 @@ class World:
             "lstrcmpiW": (lambda e: self._compare(e.wstring(e.arg(0)).lower(), e.wstring(e.arg(1)).lower()), 8),
             "lstrcmpiA": (lambda e: self._compare(e.cstring(e.arg(0)).lower(), e.cstring(e.arg(1)).lower()), 8),
             "lstrcmpA": (lambda e: self._compare(e.cstring(e.arg(0)), e.cstring(e.arg(1))), 8),
+            # lstrlen/lstrcpy/lstrcpyn/lstrcat as kernel32's: lengths in characters (UTF-16 units for W) before
+            # the NUL, 0 for NULL; lstrcpyn copies at most n - 1 and always ends with a NUL when n > 0
+            "lstrlenW": (lambda e: len(self._units(e.arg(0), 2)) // 2 if e.arg(0) else 0, 4),
+            "lstrlenA": (lambda e: len(self._units(e.arg(0), 1)) if e.arg(0) else 0, 4),
+            "lstrcpyW": (lambda e: self._copy(e.arg(0), e.arg(1), INVALID, 2), 8),
+            "lstrcpynW": (lambda e: self._copy(e.arg(0), e.arg(1), e.arg(2), 2), 12),
+            "lstrcpynA": (lambda e: self._copy(e.arg(0), e.arg(1), e.arg(2), 1), 12),
+            "lstrcatW": (self._concat, 8),
+            "CompareStringA": (self._compare_string, 24),
+            "GetLocalTime": (self._local_time, 4),
+            "SetEndOfFile": (self._end_of_file, 4),
+            "GetShortPathNameW": (self._short_path, 12),
             "MultiByteToWideChar": (self._to_wide, 24),
             "WideCharToMultiByte": (self._to_narrow, 32),
             "GetProcessHeap": ok(0, 0x00A00000),
@@ -788,6 +806,79 @@ class World:
     @staticmethod
     def _compare(a, b) -> int:
         return 0 if a == b else (-1 if a < b else 1)
+
+    def _units(self, address: int, width: int) -> bytes:
+        """The raw characters (1 byte for A, one UTF-16 unit for W) at `address` before the NUL."""
+        out, zero = bytearray(), bytes(width)
+        while True:
+            unit = bytes(self.uc.mem_read(address + len(out), width))
+            if unit == zero:
+                return bytes(out)
+            out += unit
+
+    def _copy(self, target: int, source: int, room: int, width: int) -> int:
+        """lstrcpynA/W (lstrcpyA/W with room INVALID): at most room - 1 characters, then a NUL when room
+        is not 0; the target is returned (NULL, as kernel32's caught fault, for a NULL pointer)."""
+        if not target or not source:
+            return 0
+        if room == 0:
+            return target
+        text = self._units(source, width)[:width * (room - 1)]
+        self.uc.mem_write(target, text + bytes(width))
+        return target
+
+    def _concat(self, e) -> int:                    # lstrcatW
+        target, source = e.arg(0), e.arg(1)
+        if not target or not source:
+            return 0
+        self.uc.mem_write(target + len(self._units(target, 2)), self._units(source, 2) + bytes(2))
+        return target
+
+    def _compare_string(self, e) -> int:
+        """CompareStringA: CSTR_LESS_THAN 1, CSTR_EQUAL 2, CSTR_GREATER_THAN 3; a count of -1 is up to the
+        NUL. Equality is exact (NORM_IGNORECASE folds case); the order of unequal strings is ordinal."""
+        flags = e.arg(1)
+        if flags & ~1:
+            raise Crash(f"CompareStringA(flags 0x{flags:X}): only NORM_IGNORECASE is provided")
+
+        def text(at: int, count: int) -> bytes:
+            data = e.cstring(at) if count == INVALID else bytes(e.uc.mem_read(at, count))
+            return data.decode("latin-1").lower().encode("latin-1") if flags & 1 else data
+        return 2 + self._compare(text(e.arg(2), e.arg(3)), text(e.arg(4), e.arg(5)))
+
+    def _local_time(self, e) -> int:                # GetLocalTime: a SYSTEMTIME, Sunday = 0
+        now = datetime.datetime.now()
+        e.uc.mem_write(e.arg(0), struct.pack("<8H", now.year, now.month, now.isoweekday() % 7, now.day,
+                                             now.hour, now.minute, now.second, now.microsecond // 1000))
+        return 0
+
+    def _end_of_file(self, e) -> int:               # SetEndOfFile: the file ends at the file pointer
+        h = self._handle(e)
+        at = h["at"]
+        if at < len(h["data"]):
+            del h["data"][at:]
+        else:
+            h["data"].extend(bytes(at - len(h["data"])))
+        self.files[h["path"].lower()] = (h["path"], h["data"])
+        return 1
+
+    def _short_path(self, e) -> int:
+        """GetShortPathNameW: the emulated volume has no 8.3 names, so (as Windows with 8.3 names off) the
+        path comes back as given; 0 with ERROR_FILE_NOT_FOUND for a path that does not exist."""
+        source, target, room = e.arg(0), e.arg(1), e.arg(2)
+        if not source:
+            self.last_error = 87                    # ERROR_INVALID_PARAMETER
+            return 0
+        path = e.wstring(source)
+        real = self._real(path)
+        if path.lower() not in self.files and (real is None or not real.exists()):
+            self.last_error = 2
+            return 0
+        units = self._units(source, 2)
+        if room <= len(units) // 2:
+            return len(units) // 2 + 1
+        e.uc.mem_write(target, units + bytes(2))
+        return len(units) // 2
 
     def _alloc(self, size: int) -> int:
         address = self.emu.alloc(max(size, 4) + 16)
@@ -1457,14 +1548,16 @@ class Chain(tuple):
 UNIVERSAL_SLOTS_PAYLOAD = "manifest:install_universal_slots_payload"   # either Unknown Chemical variant
 CHAINS = {
     "fish": (
-        Chain(0x41A663, 5, ("DS Store Items.dll", "Extra Tanks.dll", "Extra Supply Slots.dll"),
+        Chain(0x41A663, 5, ("DS Store Items.dll", "Extra Tanks.dll", "Extra Supply Slots.dll", "Time Controls.dll"),
               "the save on quitting (call 0x419100): DS Store saves its state there; Extra Tanks puts the "
               "stock tanks back and writes its sidecar, then Extra Supply Slots writes its own, each calling "
-              "what was there before (tank_sites.h / slot_sites.h SAVE_QUIT, store_sites.h SAVE_CALL_GAME)"),
-        Chain(0x4424D0, 4, ("DS Store Items.dll", "Extra Tanks.dll", "Extra Supply Slots.dll"),
+              "what was there before (tank_sites.h / slot_sites.h SAVE_QUIT, store_sites.h SAVE_CALL_GAME); "
+              "Time Controls (a loader tail, after them) saves 5x / 10x as Normal around all of them"),
+        Chain(0x4424D0, 4, ("DS Store Items.dll", "Extra Tanks.dll", "Extra Supply Slots.dll", "Time Controls.dll"),
               "the game state's Load slot (the shared save/load table): each wraps the slot after checking "
-              "it holds the stock Load or another companion's wrapper (SITE_SLOT_LOAD, SITE_STATE_LOAD)"),
-        Chain(0x4424D4, 4, ("DS Store Items.dll", "Extra Tanks.dll", "Extra Supply Slots.dll"),
+              "it holds the stock Load or another companion's wrapper (SITE_SLOT_LOAD, SITE_STATE_LOAD); "
+              "Time Controls makes a loaded speed one of the game's own"),
+        Chain(0x4424D4, 4, ("DS Store Items.dll", "Extra Tanks.dll", "Extra Supply Slots.dll", "Time Controls.dll"),
               "the game state's Save slot, as the Load slot (SITE_SLOT_SAVE, SITE_STATE_SAVE)"),
         Chain(0x421AAA, 5, ("DS Store Items.dll", "Extra Tanks.dll"),
               "the tank screen's activation update (call 0x41FE70): DS Store remembers the tank screen, "
@@ -1483,10 +1576,9 @@ CHAINS = {
         Chain(0x422062, 5, ("Multiple Ornaments.dll", "Extra Tanks.dll"),
               "the tank draw's equipment and ornaments (call 0x41EE60): Multiple Ornaments draws the "
               "ornament copies, Extra Tanks lends the extra tank's number for the draw"),
-        Chain(0x4401C8, 4, ("Maximizable Window.dll", "Sharp Picture.dll", "Upscaled Art.dll"),
+        Chain(0x4401C8, 4, ("Maximizable Window.dll", "Sharp Picture.dll"),
               "SDL_Flip's import slot: Maximizable Window draws the picture scaled with GDI, Sharp Picture (a "
-              "loader tail, which needs it) draws it with the 4K filter in the same rectangle, else calls it; "
-              "Upscaled Art (started by Sharp Picture) shows its 4x picture there, else calls the one before"),
+              "loader tail, which needs it) draws it with the 4K filter in the same rectangle, else calls it"),
         Chain(0x440190, 4, ("Maximizable Window.dll", "Big Window.dll"),
               "SDL_SetVideoMode's import slot: Maximizable Window makes the window resizable, Big Window (a loader "
               "tail, which needs it) calls it, then makes a windowed 800x600 window's client area 1024x768"),
@@ -1502,6 +1594,12 @@ CHAINS = {
         Chain(0x469244, 4, ("Extra Greenhouses.dll", "Extra Chemical Slots.dll", "Prune Zoom.dll"),
               "the greenhouse screen's activation slot: Extra Greenhouses, then Extra Chemical Slots, then the "
               "prune zoom (leaving saves its prunes)"),
+        Chain(0x469240, 4, ("Extra Greenhouses.dll", "Time Controls.dll"),
+              "the greenhouse screen's tick slot: Extra Greenhouses' extra greenhouses, then Time Controls "
+              "(a loader tail), which keeps the speed one the age tick can use"),
+        Chain(0x467D6C, 4, ("Prune Zoom.dll", "Time Controls.dll"),
+              "the game state's Save slot: the prune zoom saves its prunes, then Time Controls saves 10x as "
+              "Normal around everything before it (both loader tails, each wrapping what was there)"),
         Chain(0x46973C, 4, ("Optimize Prices.dll", "Extra Greenhouses.dll"),
               "the Nursery's command slot: the Optimize Prices button, then the extra nurseries"),
         Chain(0x469754, 4, ("Optimize Prices.dll", "Extra Greenhouses.dll"),
@@ -1510,12 +1608,6 @@ CHAINS = {
               "the Seed Storage screen's command slot: the extra seed boxes, then the Sort Seeds button"),
         Chain(0x469724, 4, ("Extra Seed Boxes.dll", "Sort Seeds.dll"),
               "the Seed Storage screen's activation slot: the extra seed boxes, then the Sort Seeds button"),
-        *(Chain(slot, 4, ("Sharp Picture.dll", "Upscaled Art.dll"),
-                f"SDL2's {name} import slot: Sharp Picture's 4K filter, then Upscaled Art (started by it), which "
-                "shows its 4x picture in the same rectangle or calls the one before")
-          for slot, name in ((0x4651B8, "SDL_CreateWindow"), (0x4651F8, "SDL_UpdateTexture"),
-                             (0x4651FC, "SDL_RenderClear"), (0x465200, "SDL_RenderCopy"),
-                             (0x465204, "SDL_RenderPresent"))),
         Chain(0x44CA70, 5, ("Store Upgrades and Items.dll", "Translations.dll"),
               "the string lookup's head (0x44CA70): Store Upgrades and Items jumps to its own texts, then "
               "Translations.dll jumps to itself and calls that jump"),
@@ -1524,6 +1616,10 @@ CHAINS = {
 
 # How each companion shows it installed: the line its log starts with, its own "installed" export;
 # a DLL with neither (the counts, the Maximizable window) returns 1 from its FtfpStartup.
+# DLLs that never write the game: the save folder DLL (VV's, byte for byte) hot-patches shell32's
+# Documents lookups, so it declares no game sites; its startup is VvfpStartup(0, 0), which returns nothing.
+NO_GAME_SITES = {"FTFP Save Folder.dll": "VvfpStartup"}
+
 EVIDENCE = {
     "fish": {
         "DS Exclusive Fish.dll": ("DS Fish: installed (all sites)", "FtfpDsFishInstalled"),
@@ -1543,7 +1639,7 @@ EVIDENCE = {
         "Difficulty Sliders.dll": ("Difficulty Sliders: installed (", "FtfpFishSlidersInstalled"),
         "Blue Dead Fish.dll": ("Blue Dead: installed", "FtfpBlueDeadInstalled"),
         "Big Window.dll": ("Big Window: installed", "FtfpBigWindowInstalled"),
-        "Upscaled Art.dll": (None, None),
+        "Time Controls.dll": ("Time Controls: installed", "FtfpTimeControlsInstalled"),
     },
     "plant": {
         "Unused Flowers.dll": ("New Flowers: installed (all sites)", "FtfpNewFlowersInstalled"),
@@ -1562,7 +1658,7 @@ EVIDENCE = {
         "Difficulty Sliders.dll": ("Difficulty Sliders: installed (", "FtfpPlantSlidersInstalled"),
         "Blue Dead Plants.dll": ("Blue Dead: installed", "FtfpBlueDeadInstalled"),
         "Big Window.dll": ("Big Window: installed", "FtfpBigWindowInstalled"),
-        "Upscaled Art.dll": (None, None),
+        "Time Controls.dll": ("Time Controls: installed", "FtfpTimeControlsInstalled"),
     },
 }
 
@@ -1598,6 +1694,8 @@ def declared_bytes(game: str, dlls: list[str]) -> dict[str, set[int]]:
     out = {}
     for dll in dlls:
         out[dll] = set()
+        if dll in NO_GAME_SITES:
+            continue
         for va, (length, _name) in declared_sites(PROJECTS[game][dll]).items():
             if dll == "Translations.dll" and va not in TRANSLATIONS_SITES[game]:
                 continue
@@ -1622,7 +1720,7 @@ class DeclaredSitesTests(unittest.TestCase):
 
     def test_every_dll_has_its_sites_and_evidence(self) -> None:
         for game in ("fish", "plant"):
-            dlls = set(shipped_dlls(game, {s["id"] for s in manifest(game)["settings"]}))
+            dlls = set(shipped_dlls(game, {s["id"] for s in manifest(game)["settings"]})) - set(NO_GAME_SITES)
             self.assertEqual(dlls, set(PROJECTS[game]), game)
             self.assertEqual(dlls, set(EVIDENCE[game]), game)
             for dll in dlls:
@@ -1645,10 +1743,10 @@ class DeclaredSitesTests(unittest.TestCase):
                             self.assertTrue(set(range(chain.va, chain.va + chain.length)) <= declared[party], party)
 
 
-# Companions another DLL starts, not the startup loader: Sharp Picture.dll loads Upscaled Art.dll only when
-# "Sharp Picture.ini" says Style=upscaled-art. They ship with the configuration; their sites are declared
+# Companions another DLL starts, not the startup loader (none since the old Upscaled Art.dll, which Sharp
+# Picture.dll started, was retired). They ship with the configuration; their sites are declared
 # (DeclaredSitesTests) and checked against everyone's, but a run that does not choose them does not load them.
-STARTED_BY = {"Upscaled Art.dll": "Sharp Picture.dll"}
+STARTED_BY: dict[str, str] = {}
 
 RESULTS: dict[tuple[str, str], dict] = {}        # what each configuration did, for a reader of the run
 
@@ -1690,6 +1788,11 @@ class EveryPatch:
         # Installed: every DLL says so; none refuses.
         installed = []
         for dll in started:
+            if dll in NO_GAME_SITES:
+                self.assertTrue(any(d == dll and x == NO_GAME_SITES[dll] for d, x, _r in w.startups),
+                                f"{dll}: its {NO_GAME_SITES[dll]} ran")
+                installed.append(dll)
+                continue
             line, export = EVIDENCE[game][dll]
             if line is not None:
                 log = w.log(dll)
@@ -1735,7 +1838,7 @@ class EveryPatch:
 
         # Runs: ticks and frames of the main screens, every DLL hook on their path included.
         w.phase = "run"
-        w.ran = [0] * 16
+        w.ran = [0] * COMPANION_SLOTS
         ran = result["ran"] = {}
         for screen_class in SCREENS[game]:
             screen = screen_class(w)

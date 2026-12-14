@@ -10165,8 +10165,8 @@
           {
             "path": "Store Upgrades and Items.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Store Upgrades and Items.dll",
-            "size": 172032,
-            "sha256": "0013684F7B1159DC80B49BD36979E0533359E933D19B10FB480D16729E14C989"
+            "size": 177152,
+            "sha256": "CE62D378330D91BA627586C693A123DD747D83C43C3F29FE387F0B53DB1E5CCE"
           },
           {
             "path": "Extra Seed Boxes.dll",
@@ -10540,8 +10540,8 @@
           {
             "path": "Translations.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Translations.dll",
-            "size": 156160,
-            "sha256": "A286B71A5DDA057B61CF9E29D0D92642297CC06A9E95A1DFE8547D51799424C0"
+            "size": 158208,
+            "sha256": "8B6E9E86D8CF9212F610BCBF1718BB751F2C967AE8928108F48E107AE9FEF35E"
           },
           {
             "path": "word-lists/burmesedict.txt",
@@ -10776,14 +10776,8 @@
           {
             "path": "Sharp Picture.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Sharp Picture.dll",
-            "size": 111616,
-            "sha256": "F477AC0CBBC39798D8A271175F1924644271F4925B4DB581A2A1AE25D049966B"
-          },
-          {
-            "path": "Upscaled Art.dll",
-            "destination": "Plant Tycoon Fix Patcher DLLs/Upscaled Art.dll",
-            "size": 124928,
-            "sha256": "8A502F20A3177D7870ADF384CACC99E8D3D112A778750CA5C4323DFF19C75DA6"
+            "size": 158208,
+            "sha256": "DE6D19C440389E89C5CA5CA9D0128F151E517AE6A65EF0F596EEFB13B6723662"
           }
         ]
       }
@@ -10937,6 +10931,48 @@
             "destination": "Plant Tycoon Fix Patcher DLLs/Blue Dead Plants.dll",
             "size": 89600,
             "sha256": "E8563B31B0326F1FA723CEB700049F0B2FC5CAADF28B21C5ABD3BC5FDF63F899"
+          }
+        ]
+      }
+    },
+    {
+      "id": "custom_save_folder",
+      "name": "Custom save folder",
+      "summary": "Lets this copy keep its saves in a folder you choose on the Tools tab (Save Folder...). Documents until you choose one.",
+      "description": "Lets this copy of Plant Tycoon save somewhere other than Documents: choose the folder on the Tools tab, Save Folder..., with the game closed; it applies from the next game start, with no patching again. The game still makes its own LDW save folder inside the one you choose. Everything in the save folder in use is copied there first and checked; your saves in Documents are never moved or deleted. If the chosen folder can't be used when the game starts, the game saves in Documents as usual and tells you once. Runs as a companion DLL the game loads at start, before the others; with no folder chosen it changes nothing.",
+      "category": "main",
+      "default": true,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/save_folder",
+        "loader_tail": "FTFP Save Folder.dll",
+        "files": [
+          {
+            "path": "FTFP Save Folder.dll",
+            "destination": "Plant Tycoon Fix Patcher DLLs/FTFP Save Folder.dll",
+            "size": 95232,
+            "sha256": "30D1AAEB3EBAC1CCBBAEC1F8FAE4A99BE5EB3EB6A8A70E05C799806EFE4B9617"
+          }
+        ]
+      }
+    },
+    {
+      "id": "time_controls",
+      "name": "Time Controls",
+      "summary": "A Time Controls... button in Options opens a small window to pause, resume and pick a speed: Slow, Normal and Fast (5x), plus a new 10x. Saves always hold Normal.",
+      "description": "The Main Menu's Options screen gets a Time Controls... button beside Done. It opens a small window with Pause and Resume and the speeds: the game's own Slow, Normal and Fast (5x), and a new 10x (the fastest the game can run). The Space key still pauses and unpauses in the greenhouse, at any speed. A save made at 10x holds Normal, and 10x goes on after the save; loading a game always starts at the game's own speed, so time away from the game is never played at 10x. Time Warp plays its hours at Normal. Runs as a companion DLL the game loads at start.",
+      "category": "main",
+      "default": true,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/plant_tycoon_time_controls",
+        "loader_tail": "Time Controls.dll",
+        "files": [
+          {
+            "path": "Time Controls.dll",
+            "destination": "Plant Tycoon Fix Patcher DLLs/Time Controls.dll",
+            "size": 126976,
+            "sha256": "7FBE05F5708E37C64A5F9C7D0B9F8D1CC768793BB5BA18791DB8D4D398122DB0"
           }
         ]
       }

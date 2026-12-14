@@ -30,9 +30,12 @@ import breeding_guide
 import picture_studio
 import save_backup
 import save_tools
+import scroll_both
 import text_maker_window
 import unicode_font_window
 import translations_window
+import save_folder
+import save_folder_window
 
 GAMES = {"fish": "Fish Tycoon", "plant": "Plant Tycoon"}
 LIMIT = save_tools.NAME_BOX_BYTES          # every name box's limit, bytes as stored
@@ -131,6 +134,14 @@ HELP = {
     "text_maker": text_maker_window.HELP,
     "unicode_font": unicode_font_window.HELP,
     "translations": translations_window.HELP,
+    "save_folder": ("Save Folder", [
+        "Where a patched copy of the game saves. The folder you choose stands in for Documents: the game makes "
+        "its LDW save folder inside it. Each patched copy has its own choice; nothing chosen means Documents.",
+        "Switching (with the game closed) copies everything in the save folder in use to the new one and checks "
+        "every file; the originals stay where they are. If the new folder already has files with the same names, "
+        "you are asked once, and those files are backed up first to LDW\\Save Folder Backups.",
+        "Needs a copy patched with the Custom save folder setting (on by default).",
+    ]),
 }
 
 
@@ -170,6 +181,7 @@ class ToolsTab:
             ("Game Text...", "text_maker", lambda: self.text_maker(self.app.game_choice.get())),
             ("Unicode Font...", "unicode_font", self.unicode_font),
             ("Translations...", "translations", lambda: self.translations(self.app.game_choice.get())),
+            ("Save Folder...", "save_folder", lambda: self.save_folder(self.app.game_choice.get())),
         )):
             self._link(links, text, command).pack(side="left", padx=(0 if index == 0 else 18, 0))
             self._help(links, key).pack(side="left", padx=(3, 0))
@@ -188,6 +200,7 @@ class ToolsTab:
             ("picture_studio", "Picture studio...", self.studio),
             ("text_maker", "Game text...", self.text_maker),
             ("translations", "Translations...", self.translations),
+            ("save_folder", "Save folder...", self.save_folder),
         )
         for column, (key, _text, _command) in enumerate(columns, start=1):
             self._help(grid, key).grid(row=0, column=column, padx=(12, 0), pady=(0, 2))
@@ -227,9 +240,7 @@ class ToolsTab:
         window = tk.Toplevel(self.app)
         window.title(f"How to use: {title}")
         window.transient(self.app)
-        window.resizable(False, False)
-        frame = ttk.Frame(window, padding=16)
-        frame.pack(fill="both", expand=True)
+        frame = scroll_both.scroll_window(window, padding=16)
         ttk.Label(frame, text=title, font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 8))
         for line in lines:
             ttk.Label(frame, text=line, wraplength=480, justify="left").pack(anchor="w", pady=(0, 6))
@@ -242,8 +253,9 @@ class ToolsTab:
         dialog = tk.Toplevel(self.app)
         dialog.title(title)
         dialog.transient(self.app)
-        frame = ttk.Frame(dialog, padding=16)
-        frame.pack(fill="both", expand=True)
+        # Both scroll bars, always shown (the owner's rule for every window): one change here covers
+        # Back Up Saves, Restore Saves, Rename Players and Copy Player Slot.
+        frame = scroll_both.scroll_window(dialog, padding=16)
         dialog.bind("<Escape>", lambda _e: dialog.destroy())
         return dialog, frame
 
@@ -825,20 +837,11 @@ class ToolsTab:
             top.title(title)
             top.transient(dialog)
             answer = {"yes": False}
-            box = ttk.Frame(top, padding=16)
-            box.pack(fill="both", expand=True)
+            box = scroll_both.scroll_window(top, padding=16)
             ttk.Label(box, text=message, wraplength=640, justify="left").pack(anchor="w")
-            area = ttk.Frame(box)
+            area, listing = scroll_both.scrolled(box, tk.Text, width=96, height=16, wrap="none",
+                                                 font="TkDefaultFont")
             area.pack(fill="both", expand=True, pady=(8, 0))
-            listing = tk.Text(area, width=96, height=16, wrap="none", font="TkDefaultFont")
-            down = ttk.Scrollbar(area, orient="vertical", command=listing.yview)
-            across = ttk.Scrollbar(area, orient="horizontal", command=listing.xview)
-            listing.configure(yscrollcommand=down.set, xscrollcommand=across.set)
-            listing.grid(row=0, column=0, sticky="nsew")
-            down.grid(row=0, column=1, sticky="ns")
-            across.grid(row=1, column=0, sticky="we")
-            area.rowconfigure(0, weight=1)
-            area.columnconfigure(0, weight=1)
             listing.insert("1.0", "\n".join(lines))
             listing.configure(state="disabled")
             ttk.Label(box, text=question).pack(anchor="w", pady=(8, 0))
@@ -1062,6 +1065,30 @@ class ToolsTab:
         app = self.app
         folders = {game: [app.path_vars[game][key].get() for key in ("vanilla", "output")] for game in GAMES}
         unicode_font_window.open_window(app, folders)
+
+    # ------------------------------------------------------------ save folder
+
+    def save_folder(self, game_id: str | None) -> None:
+        """The Save Folder window (src/save_folder_window.py) for the game's patched copy, when there is one."""
+        app = self.app
+        exe = None
+        if game_id is not None:
+            output = app.path_vars[game_id]["output"].get().strip()
+            folder = Path(output) if output else None
+            if folder is not None and folder.is_dir():
+                exes = sorted((p for p in folder.glob("*.exe")
+                               if p.name.casefold().startswith(GAMES[game_id].casefold())),
+                              key=lambda p: (not save_folder_window.ships_companion(p), p.name.casefold()))
+                exe = exes[0] if exes else None
+        save_folder_window.open_save_folder(app, exe, remember=self._remember_save_root)
+
+    def _remember_save_root(self, root: Path) -> None:
+        app = self.app
+        roots = [*save_folder.remembered_roots(), root]
+        app.save_roots = [str(path) for path in save_folder.remember_roots(roots)]
+        saver = getattr(app, "_save_settings", None)
+        if callable(saver):
+            saver()
 
     # ------------------------------------------------------------ translations
 

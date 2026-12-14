@@ -70015,8 +70015,8 @@
           {
             "path": "DS Store Items.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/DS Store Items.dll",
-            "size": 161280,
-            "sha256": "5A133E89E6F8E69E7523F288360C25FA33A09DCC8A5FA5CE2E32980B72A0943C"
+            "size": 166400,
+            "sha256": "D4A569C5361031DCF4E26406658C6DF76E7D46437A34B57861D7051219AC4D63"
           },
           {
             "path": "Images/DS_EEL_Grid.png",
@@ -70671,8 +70671,8 @@
           {
             "path": "Translations.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Translations.dll",
-            "size": 156160,
-            "sha256": "A286B71A5DDA057B61CF9E29D0D92642297CC06A9E95A1DFE8547D51799424C0"
+            "size": 158208,
+            "sha256": "8B6E9E86D8CF9212F610BCBF1718BB751F2C967AE8928108F48E107AE9FEF35E"
           },
           {
             "path": "word-lists/burmesedict.txt",
@@ -70913,14 +70913,8 @@
           {
             "path": "Sharp Picture.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Sharp Picture.dll",
-            "size": 110080,
-            "sha256": "8F61527AB09758E9C93D3159F74D56A350CF2ACA82782F35F4B3CDB66387CA70"
-          },
-          {
-            "path": "Upscaled Art.dll",
-            "destination": "Fish Tycoon Fix Patcher DLLs/Upscaled Art.dll",
-            "size": 124416,
-            "sha256": "314D3B67C7F98F0527A243927486E97666FCE3F8EC4F2CE1EA741C7B76A4FB0A"
+            "size": 158720,
+            "sha256": "5BC49D3F17D69906408C5662402CB40BADBECBBB8A1371DF4622E1D15B44BB4E"
           }
         ]
       }
@@ -71074,6 +71068,48 @@
             "destination": "Fish Tycoon Fix Patcher DLLs/Blue Dead Fish.dll",
             "size": 89600,
             "sha256": "4A419CEEE2D890F65720FBB60FE5657677A718FFECE791E21C1842A87E1F37A8"
+          }
+        ]
+      }
+    },
+    {
+      "id": "custom_save_folder",
+      "name": "Custom save folder",
+      "summary": "Lets this copy keep its saves in a folder you choose on the Tools tab (Save Folder...). Documents until you choose one.",
+      "description": "Lets this copy of Fish Tycoon save somewhere other than Documents: choose the folder on the Tools tab, Save Folder..., with the game closed; it applies from the next game start, with no patching again. The game still makes its own LDW save folder inside the one you choose. Everything in the save folder in use is copied there first and checked; your saves in Documents are never moved or deleted. If the chosen folder can't be used when the game starts, the game saves in Documents as usual and tells you once. Runs as a companion DLL the game loads at start, before the others; with no folder chosen it changes nothing.",
+      "category": "main",
+      "default": true,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/save_folder",
+        "loader_tail": "FTFP Save Folder.dll",
+        "files": [
+          {
+            "path": "FTFP Save Folder.dll",
+            "destination": "Fish Tycoon Fix Patcher DLLs/FTFP Save Folder.dll",
+            "size": 95232,
+            "sha256": "30D1AAEB3EBAC1CCBBAEC1F8FAE4A99BE5EB3EB6A8A70E05C799806EFE4B9617"
+          }
+        ]
+      }
+    },
+    {
+      "id": "time_controls",
+      "name": "Time Controls",
+      "summary": "A Time Controls... button in Options opens a small window to pause, resume and pick a speed: 1/2, Normal and 2x, plus new 5x and 10x. Saves always hold Normal.",
+      "description": "The Main Menu's Options popup is a little taller, with a Time Controls... button under the Game Speed choices. It opens a small window with Pause and Resume and the speeds: the game's own 1/2, Normal and 2x, and two new ones, 5x and 10x (10x is the fastest the game can run). Research speeds up with the fish, as at 2x; customers and sales stay on real time. A save made at 5x or 10x holds Normal, and the speed you chose goes on after the save; loading a game always starts at Normal or the game's own speed, so time away from the game is never played at 5x or 10x. Time Warp plays its hours at Normal. Runs as a companion DLL the game loads at start.",
+      "category": "main",
+      "default": true,
+      "separate_output": true,
+      "companion": {
+        "source": "assets/fish_tycoon_time_controls",
+        "loader_tail": "Time Controls.dll",
+        "files": [
+          {
+            "path": "Time Controls.dll",
+            "destination": "Fish Tycoon Fix Patcher DLLs/Time Controls.dll",
+            "size": 128512,
+            "sha256": "A755BCAC57A4BDBDE3AC7F04C283D95DC9AB11324A06C1600EF377D317CD54DB"
           }
         ]
       }

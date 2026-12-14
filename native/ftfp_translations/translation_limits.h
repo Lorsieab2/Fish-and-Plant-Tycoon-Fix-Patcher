@@ -787,6 +787,7 @@ static const tl_mod TL_MODS[] = {
     { 1, 0, 185, "ds_store_items.extra_supply_slots" },
     { 1, 1, 393, "ds_store_items.seven_more_supply_slots_for_medicine_che" },
     { 1, 0, 416, "extra_supply_slots.you_don_t_own_the_extra_supply_slots_yet" },
+    { 1, 0, 163, "time_controls.time_controls" },
     { 2, 4, 240, "plant_tycoon_exe.collected_i_out_of_48" },
     { 2, 4, 143, "plant_tycoon_exe.blue_butterfly" },
     { 2, 4, 226, "plant_tycoon_exe.mission_blue_butterfly" },
@@ -941,7 +942,8 @@ static const tl_mod TL_MODS[] = {
     { 2, 0, 59, "prune_zoom.undo" },
     { 2, 0, 59, "prune_zoom.redo" },
     { 2, 0, 60, "prune_zoom.close" },
+    { 2, 0, 160, "time_controls.time_controls" },
 };
-#define TL_MODS_N 270
+#define TL_MODS_N 272
 
 #endif

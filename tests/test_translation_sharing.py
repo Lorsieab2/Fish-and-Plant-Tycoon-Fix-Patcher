@@ -48,9 +48,14 @@ class Workflow(unittest.TestCase):
         self.text = WORKFLOW.read_text(encoding="utf-8")
 
     def test_minimal_permissions(self) -> None:
-        self.assertEqual(self.flow["permissions"], {"contents": "write", "pull-requests": "write", "issues": "write"})
-        job = self.flow["jobs"]["accept"]
-        self.assertNotIn("permissions", job)
+        # It pushes nothing (the owner's choice: the checked file is a run download), so it never writes contents.
+        self.assertEqual(self.flow["permissions"], {"contents": "read", "issues": "write"})
+        for job in self.flow["jobs"].values():
+            self.assertNotIn("permissions", job)                 # no job widens them
+        self.assertEqual(set(__import__("re").findall(r"secrets\.(\w+)", self.text)), {"VT_API_KEY", "GITHUB_TOKEN"})
+
+    def test_never_runs_for_a_pull_request(self) -> None:
+        self.assertIn("github.event.issue.pull_request == null", self.flow["jobs"]["scan"]["if"])
 
     def test_runs_only_on_the_owners_label(self) -> None:
         on = self.flow[True] if True in self.flow else self.flow["on"]          # YAML 1.1 reads "on" as True
@@ -69,12 +74,70 @@ class Workflow(unittest.TestCase):
         for field in ("issue.body", "issue.title", "comment.body", "issue.user"):
             self.assertNotIn(field, self.text)
 
-    def test_checks_as_data_and_commits_as_the_bot_without_an_email(self) -> None:
+    def test_checks_as_data_without_an_email(self) -> None:
         self.assertIn("python -I scripts/accept_translation.py \"$GITHUB_EVENT_PATH\"", self.text)
-        self.assertIn('git config user.name "github-actions[bot]"', self.text)
-        self.assertIn('git config user.email ""', self.text)
         self.assertNotRegex(self.text, r"[\w.+-]+@[\w-]+\.[\w.]+")
         self.assertEqual(at.MAX_BYTES, 2 * 1024 * 1024)
+
+    def test_pushes_commits_and_opens_nothing(self) -> None:
+        """The owner's choice (2026-12-13, as in the Virtual Villagers and Virtual Families patchers): the
+        workflow keeps the checked file as a download; the owner opens the pull request."""
+        import re
+        body = "\n".join(line for line in self.text.splitlines() if not line.lstrip().startswith("#"))
+        for forbidden in ("git push", "git commit", "git config", "git checkout -b", "gh pr", "--author",
+                          "contents: write", "pull-requests:", "persist-credentials: true"):
+            self.assertNotIn(forbidden, body)
+        for call in re.findall(r"gh api[^\n]*", body):                 # only reading the issue again
+            self.assertNotRegex(call, r"\s(-X|--method|-f|-F|--field|--raw-field|--input)\b", call)
+        for job in self.flow["jobs"].values():
+            for step in job["steps"]:
+                if str(step.get("uses", "")).startswith("actions/checkout"):
+                    self.assertIs(step["with"]["persist-credentials"], False)
+                    self.assertNotIn("ref", step["with"])
+                uses = str(step.get("uses", "")).split("@")[0]
+                if uses:
+                    self.assertIn(uses, ("actions/checkout", "actions/setup-python", "actions/upload-artifact"))
+
+    def test_keeps_the_checked_file_as_a_download_and_comments_the_run(self) -> None:
+        steps = self.flow["jobs"]["accept"]["steps"]
+        upload = next(s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact"))
+        self.assertEqual(upload["with"], {"name": "translation-issue-${{ github.event.issue.number }}",
+                                          "path": "${{ runner.temp }}/translation/checked",
+                                          "retention-days": 30, "if-no-files-found": "error"})
+        self.assertEqual(upload["if"], "steps.prepare.outputs.verdict == 'accepted'")
+        tests_yml = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+        import re
+        for action in ("actions/checkout", "actions/setup-python", "actions/upload-artifact"):
+            self.assertEqual(re.search(re.escape(action) + r"@(\S+)", self.text).group(1),
+                             re.search(re.escape(action) + r"@(\S+)", tests_yml).group(1), action)
+        keep = next(s for s in steps if s.get("id") == "keep")["run"]
+        self.assertIn('cp -- "$target" "$work/checked/$target"', keep)
+        self.assertIn('cp -- "$work/pr_body.md" "$work/checked/pr_body.md"', keep)
+        for kept in ('"$work/checked/pr_title.txt"', '"$work/checked/commit_message.txt"', '"$work/checked/scan.md"'):
+            self.assertIn(kept, keep)                       # everything the owner needs for the pull request
+        self.assertIn("grep -qE '^translations/(fish|plant)/[a-z0-9-]+\\.tsv$'", keep)
+        env = self.flow["jobs"]["accept"]["env"]
+        self.assertEqual(env["RUN_URL"],
+                         "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}")
+        comment = next(s for s in steps if "accepted.md" in s.get("run", ""))["run"]
+        self.assertIn('"$RUN_URL"', comment)
+        self.assertIn("The owner will open the pull request", comment)
+        self.assertIn('gh issue comment "$ISSUE_NUMBER" --body-file "$work/accepted.md"', comment)
+
+    def test_a_refusal_or_a_failure_comments_and_takes_the_label_off(self) -> None:
+        steps = self.flow["jobs"]["accept"]["steps"]
+        report = next(s for s in steps if "report.md" in s.get("run", ""))
+        self.assertEqual(report["if"], "failure() || steps.prepare.outputs.verdict == 'refused'")
+        # A refusal still ends the run red, after the comment (as in the Virtual Villagers patcher).
+        self.assertEqual(steps[-1], {"name": "Mark the run as refused",
+                                     "if": "steps.prepare.outputs.verdict == 'refused'", "run": "exit 1"})
+        self.assertLess(steps.index(report), len(steps) - 1)
+        self.assertIn('gh issue comment "$ISSUE_NUMBER" --body-file "$work/report.md"', report["run"])
+        self.assertIn('gh issue edit "$ISSUE_NUMBER" --remove-label accept-translation', report["run"])
+        self.assertIn('"$RUN_URL"', report["run"])
+        scan_off = self.flow["jobs"]["scan"]["steps"][-1]
+        self.assertEqual(scan_off["if"], "failure()")
+        self.assertIn('gh issue edit "$ISSUE_NUMBER" --remove-label accept-translation', scan_off["run"])
 
     def test_issue_form(self) -> None:
         form = yaml.safe_load(TEMPLATE.read_text(encoding="utf-8"))

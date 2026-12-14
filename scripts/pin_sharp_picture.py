@@ -20,7 +20,6 @@ ROOT = Path(__file__).resolve().parents[1]
 
 SETTING_ID = "sharp_picture"
 DLL_NAME = "Sharp Picture.dll"
-UPSCALED_ART_DLL = "Upscaled Art.dll"
 NAME = "Sharp Full Screen Picture (AI 4K Filter)"
 
 COMMON = (
@@ -76,9 +75,8 @@ def companion(game: str) -> dict:
     source = f"assets/{game}_tycoon_sharp_picture"
     folder = f"{'Fish' if game == 'fish' else 'Plant'} Tycoon Fix Patcher DLLs"
     files = []
-    # "Upscaled Art.dll" (the Picture tab's Upscaled Art) ships beside it; Sharp Picture.dll starts it only for
-    # "Style=upscaled-art" (native/common/sharp_picture.h, sp_start_upscaled_art)
-    for name in (DLL_NAME, UPSCALED_ART_DLL):
+    # (the old "Upscaled Art.dll" is retired: the HD renderer inside Sharp Picture.dll draws the HD art)
+    for name in (DLL_NAME,):
         data = (ROOT / source / name).read_bytes()
         files.append({"path": name, "destination": f"{folder}/{name}", "size": len(data), "sha256": sha256(data)})
     return {"source": source, "loader_tail": DLL_NAME, "files": files}

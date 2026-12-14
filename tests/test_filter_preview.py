@@ -147,7 +147,7 @@ class HandChecked(unittest.TestCase):
             labels = [w.cget("text") for w in pane.frame.winfo_children() if w.winfo_class() == "TLabel"]
             self.assertIn("<label>", labels)
             row = [w for w in pane.frame.winfo_children() if w.winfo_class() == "TFrame"][0]
-            self.assertEqual([b.cget("text") for b in row.winfo_children()], ["<zoom_1x>", "<zoom_2x>"])
+            self.assertEqual([b.cget("text") for b in row.winfo_children()], ["<zoom_label>", "<zoom_1x>", "<zoom_2x>"])
             pane.draw()
             self._wait(root, pane)
             self.assertIn("<note_fallback>", pane.note.cget("text"))
@@ -159,7 +159,7 @@ class HandChecked(unittest.TestCase):
             self.assertEqual(plain.note.cget("text"), "The preview could not be drawn: boom")
         finally:
             root.destroy()
-        self.assertEqual(set(fp.TEXTS), {"label", "zoom_1x", "zoom_2x", "note_fallback", "note_upscaled",
+        self.assertEqual(set(fp.TEXTS), {"label", "zoom_label", "zoom_1x", "zoom_2x", "note_fallback", "note_upscaled",
                                          "note_slow", "error"})
 
     def test_the_worker_never_holds_the_pane(self) -> None:

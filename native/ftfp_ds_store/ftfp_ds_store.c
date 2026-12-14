@@ -2206,9 +2206,9 @@ static void time_warp(char *impl, char *state) {
     wchar_t text[256];
     unsigned int left;
     int numbers[3];
-    int hours, price = price_of(&ITEM[ITEM_WARP]);
+    int hours, live, speed, price = price_of(&ITEM[ITEM_WARP]);
     if (*I(state, S_SPEED_FISH) > 100) {
-        tw_tell(L"Time is stopped. Turn time back on in Options, then warp.");
+        tw_tell(L"Time is stopped. Resume it in Time Controls or Options, then warp.");
         return;
     }
     if (*I(state, S_MONEY) < price) {
@@ -2241,6 +2241,11 @@ static void time_warp(char *impl, char *state) {
     charge(state, price);
     fish_update(tank_scene, 0);                         /* the real time so far, by the stock rules */
     update_held_tanks(tank_scene);
+    /* Time Controls' 5x and 10x (2 and 1) are no stock speed: the hours play at Normal, as time away
+       does after a load, and the chosen speed goes on after them. */
+    live = *I(state, S_SPEED_FISH);
+    speed = live == 5 || live == 15 ? live : 10;
+    *I(state, S_SPEED_FISH) = speed;
     for (left = (unsigned int)hours * 3600u; left > 0;) {
         unsigned int c = left > WARP_CHUNK ? WARP_CHUNK : left;
         left -= c;
@@ -2248,9 +2253,10 @@ static void time_warp(char *impl, char *state) {
         fish_update(tank_scene, 0);
         update_held_tanks(tank_scene);
     }
+    *I(state, S_SPEED_FISH) = live;
     /* What the update made of those seconds: one age step per 60 x speed seconds (0x41FFE9); a
        chunk plus a fish's banked part of a step stays under every cap, so none of it was cut. */
-    tw_done(hours, (unsigned int)hours * 3600u / (60u * (unsigned int)*I(state, S_SPEED_FISH)), L"age step", price,
+    tw_done(hours, (unsigned int)hours * 3600u / (60u * (unsigned int)speed), L"age step", price,
             L"Time Warp done: %d {%1: one=hour | other=hours} played (%d {%2: one=age step | other=age steps}). "
             L"$%d paid.");
 }

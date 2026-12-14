@@ -622,17 +622,21 @@ def apply_manifest(args: argparse.Namespace) -> int:
             translations.write_choice_into(staging, "plant")
         report["companion_files"] += fish_patcher.install_unicode_ini(
             manifest, enabled, staging, getattr(args, "unicode_font", None), getattr(args, "unicode_font_file", None))
-        # Sharp Full Screen Picture (AI 4K Filter): black bars or stretch (its Settings window)
+        # Sharp Full Screen Picture (AI 4K Filter): black bars or stretch (the Upscaling tab's Picture size)
         report["companion_files"] += fish_patcher.install_sharp_picture_ini(
             manifest, enabled, staging, getattr(args, "sharp_picture_fit", None),
-            getattr(args, "sharp_picture_style", None), getattr(args, "sharp_picture_strength", None))
-        report["companion_files"] += fish_patcher.install_upscaled_art(
-            manifest, enabled, staging, getattr(args, "sharp_picture_style", None), game_dir, "plant")
+            getattr(args, "sharp_picture_style", None), getattr(args, "sharp_picture_strength", None),
+            getattr(args, "sharp_picture_hd", None))
+        report["companion_files"] += fish_patcher.install_hd_art(
+            manifest, enabled, staging, getattr(args, "sharp_picture_hd", None), "plant")
         report["companion_files"] += fish_patcher.install_dead_colour_ini(manifest, enabled, staging)
         report["companion_files"] += difficulty_sliders.install_ini("plant", manifest, enabled, staging,
                                                                     getattr(args, "sliders", None))
         report["backup_dir"] = str(long_paths.plain(backup_dir))
         report["output_exe"] = str(output_dir / output_exe_name)
+        # A re-patch rebuilds the copy: the save folder's choice and logs come along (src/save_folder.py).
+        import save_folder
+        report["save_folder_files_carried_over"] = save_folder.carry_over(output_fs, staging)
         write_json(staging / ".plant_tycoon_fix_output.json", {
             "manifest_id": manifest.get("id"),
             "manifest_version": manifest.get("version"),
@@ -668,6 +672,8 @@ def apply_manifest(args: argparse.Namespace) -> int:
         raise
 
     print(json.dumps(report, indent=2))
+    for warning in fish_patcher.hd_art_warnings(report):
+        print(f"WARNING: {warning}")
     print(f"PATCH PASS: created separate modded game folder: {output_dir}")
     args.last_apply_summary = report
     return 0
