@@ -29,6 +29,9 @@
    "Fish Tycoon Fix Patcher DLLs\Sharp Picture.log".  Game files, art and saves are untouched. */
 #define SP_FRAME_W 800
 #define SP_FRAME_H 600
+/* SDL 1.2's window class has its own DC (CS_OWNDC), which clips a blt-model present to the part of the window on
+   the monitor: the flip model instead (sharp_picture.h, SP_FLIP_MODEL). */
+#define SP_FLIP_MODEL
 #include "../common/sharp_picture.h"
 #include <wchar.h>
 
@@ -172,6 +175,9 @@ static int __cdecl hook_flip(sdl_surface *surface) {
             if (sp_dev != NULL) sp_free_device();
             return 0;
         }
+        /* HD's device holds the window's one flip-model swap chain (HD draws from the next frame): the filter
+           could not make its own, so this frame goes on as the game's */
+        if (now && hd_dev != NULL) return next_flip(surface);
         if (draw(surface)) return 0;
     }
     return next_flip(surface);
