@@ -237,5 +237,136 @@ class SplitPictureTests(unittest.TestCase):
         self.assertEqual(result["pictures"], 1)
 
 
+class ListingNameTests(unittest.TestCase):
+    """Ported from the Virtual Villagers patcher's tests/test_package_hd_art.py at bf0bbd524 (PR #1032), with FP's
+    game name and FP's four committed listings.
+An HD art pack may come from someone else: every name its listing gives a file must be one plain file name
+    (a source key a relative "/" path of them), or the listing is refused whole before anything is written, and every
+    file written must resolve directly in its folder."""
+
+    BAD_FILES = ("..\\x.png", "../x.png", "C:x.png", "C:\\x.png", "\\\\server\\s\\x.png", "sub\\x.png", "sub/x.png",
+                 "", ".", "..", " x.png", "x.png ", "x.png.", "x.png:stream", "a\tb.png", "a\nb.png", "a\0b.png",
+                 "x*.png", "CON", "con.png", "NUL.tile00_00.png", "COM1.png", "lpt9 .png", "caf\u00e9.png", None, 7)
+    BAD_SOURCES = ("..\\..\\x", "C:\\x", "C:x", "\\\\server\\x", "/Images/x.png", "Images/../x.png", "Images//x.png",
+                   "Images/x.png/", "Images\\x.png", "", "Images/.")
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self._tmp.name)
+        self.art, self.game, self.dest = self.base / "art", self.base / "game", self.base / "dest"
+        self.outside = self.base / "outside"     # a sibling folder: must stay empty
+        for folder in (self.game / "Images", self.art, self.outside):
+            folder.mkdir(parents=True)
+        original = b"original face.png"
+        (self.game / "Images" / "face.png").write_bytes(original)
+        self.file = "Images__face.png.png"
+        Image.frombytes("RGBA", (32, 32), os.urandom(32 * 32 * 4)).save(self.art / self.file)
+        self.entry = {"file": self.file, "source": "Images/face.png", "source_sha256": _sha(original), "scale": 2,
+                      "kind": "whole", "logical_w": 16, "logical_h": 16, "texture_w": 32, "texture_h": 32,
+                      "gutter": 0, "png_sha256": _sha((self.art / self.file).read_bytes())}
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _write(self, *pictures: dict) -> None:
+        listing = {"format": package_hd_art.FORMAT, "version": 1, "game": "ft", "scale": 2, "pictures": list(pictures)}
+        (self.art / "listing.json").write_text(json.dumps(listing), encoding="utf-8")
+
+    def _everything(self) -> set[str]:
+        return {p.relative_to(self.base).as_posix() for p in self.base.rglob("*")}
+
+    def _assert_refused(self, *pictures: dict) -> None:
+        """The listing is refused, and nothing is written: not outside dest, and not in dest either (an earlier
+        install is left as it was)."""
+        self._write(*pictures)
+        self.dest.mkdir(exist_ok=True)
+        (self.dest / "index.txt").write_text("an earlier install\n", encoding="ascii")
+        before = self._everything()
+        with self.assertRaisesRegex(ValueError, "listing refused"):
+            package_hd_art.install(self.art, self.game, self.dest)
+        with self.assertRaisesRegex(ValueError, "listing refused"):
+            package_hd_art.read_listing(self.art)
+        self.assertEqual(self._everything(), before)
+        self.assertEqual(list(self.outside.iterdir()), [])
+        self.assertEqual((self.dest / "index.txt").read_text(encoding="ascii"), "an earlier install\n")
+
+    def test_a_forged_file_is_refused_before_anything_is_written(self) -> None:
+        for file in self.BAD_FILES:
+            with self.subTest(file=file):
+                self._assert_refused(dict(self.entry, file=file), dict(self.entry, source="Images/other.png"))
+
+    def test_a_forged_part_file_is_refused(self) -> None:
+        for file in self.BAD_FILES:
+            with self.subTest(file=file):
+                split = {k: v for k, v in self.entry.items() if k not in ("file", "png_sha256")}
+                split.update(rgba_sha256="0" * 64, parts=[
+                    {"file": "Images__face.png.part1.png", "y": 0, "height": 16, "png_sha256": "0" * 64},
+                    {"file": file, "y": 16, "height": 16, "png_sha256": "0" * 64}])
+                self._assert_refused(split)
+
+    def test_a_forged_source_is_refused_not_mapped(self) -> None:
+        split = {k: v for k, v in self.entry.items() if k not in ("file", "png_sha256")}
+        split.update(rgba_sha256="0" * 64, parts=[
+            {"file": "Images__face.png.part1.png", "y": 0, "height": 32, "png_sha256": "0" * 64}])
+        for source in self.BAD_SOURCES:
+            with self.subTest(source=source):
+                self._assert_refused(dict(split, source=source))           # whole_name would come from it
+                self._assert_refused(dict(self.entry, source=source))      # and it names a file in the game
+        self._assert_refused(dict(split, source=None))
+        self._assert_refused("not a picture")
+
+    def test_a_forged_derived_name_is_refused_before_anything_is_written(self) -> None:
+        self._write(self.entry)
+        before = self._everything()
+        with self.assertRaisesRegex(ValueError, "derived picture"):
+            package_hd_art.install(self.art, self.game, self.dest, cache=self.base / "cache", derived={
+                "Images/..\\..\\outside\\x": ("Images/face.png", self.game / "Images" / "face.png")})
+        self.assertEqual(self._everything(), before)
+
+    def test_a_good_listing_still_installs(self) -> None:
+        self._write(self.entry)
+        result = package_hd_art.install(self.art, self.game, self.dest)
+        self.assertEqual((result["pictures"], result["left_out"], result["damaged"]), (1, [], []))
+        self.assertEqual(sorted(p.name for p in self.dest.iterdir()), ["Images__face.png.png", "index.txt",
+                                                                        "listing.json"])
+        self.assertEqual(list(self.outside.iterdir()), [])
+
+    def test_plain_names(self) -> None:
+        for name in ("Images__bg.png.png", "Images__cloud variations1.png.png", "Images__bg.png.dds", ".png",
+                     "Images__Top-Waterfall.png.tile00_01.png", "vvfp__icon.png.png", "console.png", "com10.png"):
+            with self.subTest(name=name):
+                self.assertEqual(package_hd_art.plain_name(name), name)
+        for name in self.BAD_FILES:
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    package_hd_art.plain_name(name)
+
+    def test_every_write_resolves_directly_in_its_folder(self) -> None:
+        self.assertEqual(package_hd_art._inside(self.dest, "x.png"), self.dest.resolve() / "x.png")
+        for name in ("..", "../x.png", "..\\x.png", "sub/x.png", "C:\\x.png"):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    package_hd_art._inside(self.dest, name)
+        if sys.platform == "win32":   # Windows' paths compare without regard to case
+            upper = Path(str(self.dest.resolve()).upper())
+            self.assertEqual(package_hd_art._inside(upper, "x.png").parent, self.dest.resolve())
+
+    def test_every_committed_listing_passes(self) -> None:
+        """The shipped art: each listing's every name (file, part files, installed name, .dds name, source key)."""
+        listings = sorted((ROOT / "assets" / "hd_art").glob("*/*/listing.json"))
+        self.assertEqual([p.relative_to(ROOT / "assets" / "hd_art").parent.as_posix() for p in listings],
+                         [f"{game}/{k}x" for game in ("ft", "pt") for k in (2, 4)])
+        for path in listings:
+            with self.subTest(listing=path.parent.relative_to(ROOT).as_posix()):
+                listing = package_hd_art.read_listing(path.parent)      # refuses any name check_names refuses
+                self.assertTrue(listing["pictures"])
+                for e in listing["pictures"]:
+                    package_hd_art.check_names(e)
+                    for part in e.get("parts", []):
+                        package_hd_art.plain_name(part["file"])
+                    package_hd_art.plain_name(package_hd_art.whole_name(e))
+                    package_hd_art.plain_name(Path(package_hd_art.bc3_name(e)).name)
+
+
 if __name__ == "__main__":
     unittest.main()
