@@ -641,7 +641,8 @@ def install_sharp_picture_ini(manifest: dict[str, Any], enabled: set[str], stagi
 
 
 def install_hd_art(manifest: dict[str, Any], enabled: set[str], staging: Path, hd, which: str,
-                   art: Path | None = None) -> list[dict[str, Any]]:
+                   art: Path | None = None, previous: Path | None = None,
+                   state: dict | None = None) -> list[dict[str, Any]]:
     """The HD art at the chosen scale installed into "<companion folder>/HD Art/<k>x" of the staged copy by the HD
     art packager (src/fp_hd_art.py, VV's package_hd_art): listing.json, the checked PNGs, the BC3 .dds copies the
     build made, and the index.txt the HD renderer in Sharp Picture.dll reads. A picture is installed only when the
@@ -650,7 +651,12 @@ def install_hd_art(manifest: dict[str, Any], enabled: set[str], staging: Path, h
     (Blue Dead, Red Dead) on, the dead sheets are left out of index.txt, so they draw from their own tinted pixels.
     HD art Disabled removes both scales' folders. A chosen scale whose art is not in the patcher's folder (its HD art
     ZIP, a separate release download, not unzipped there) installs nothing and is reported as "missing", naming the
-    ZIP to download (hd_art_warnings), so it is never silent."""
+    ZIP to download (hd_art_warnings), so it is never silent.
+
+    `previous`, the modded copy this patch replaces: its installed art is reused when its record shows the same
+    inputs and its files are unchanged, byte for byte what a full install writes (src/fast_repatch.py); `state` is
+    filled with the record the new copy keeps in its marker file."""
+    import fast_repatch
     import fp_hd_art
     k = hd_scale_or_default(hd)
     found = sharp_picture_ini(manifest, enabled)
@@ -668,10 +674,17 @@ def install_hd_art(manifest: dict[str, Any], enabled: set[str], staging: Path, h
         return [{"setting": SHARP_PICTURE_SETTING, "path": f"{folder}/{HD_ART_FOLDER}/{k}x", "action": "missing",
                  "pictures": 0, "download": fp_hd_art.release_label(which, k)}]
     dead = any(sid in enabled for sid in DEAD_COLOUR_SETTINGS)
-    done = fp_hd_art.install(which, k, staging, blue_dead=dead, art=source)
-    return [{"setting": SHARP_PICTURE_SETTING, "path": f"{folder}/{HD_ART_FOLDER}/{k}x", "action": "added",
+    done_state: dict = {}
+    done = fast_repatch.install_hd(which, k, staging, dead, source, previous, done_state)
+    reused = done_state.pop("reused", False)    # in the report only: the marker file is the same either way
+    if state is not None:
+        state.update(done_state)
+    entry = {"setting": SHARP_PICTURE_SETTING, "path": f"{folder}/{HD_ART_FOLDER}/{k}x", "action": "added",
              "pictures": done["pictures"], "kept_original": len(done["left_out"]) + len(done["blue_dead_left_out"]),
-             "damaged": done["damaged"]}]
+             "damaged": done["damaged"]}
+    if reused:
+        entry["reused"] = True                  # unchanged since the last patch: taken from the copy it replaces
+    return [entry]
 
 
 def hd_art_warnings(report: dict[str, Any]) -> list[str]:
@@ -965,8 +978,10 @@ def apply_manifest(args: argparse.Namespace) -> int:
                                                                getattr(args, "sharp_picture_style", None),
                                                                getattr(args, "sharp_picture_strength", None),
                                                                getattr(args, "sharp_picture_hd", None))
+        hd_state: dict = {}
         report["companion_files"] += install_hd_art(manifest, enabled, staging, getattr(args, "sharp_picture_hd", None),
-                                                    "fish")
+                                                    "fish", previous=output_fs if output_fs.is_dir() else None,
+                                                    state=hd_state)
         report["companion_files"] += install_dead_colour_ini(manifest, enabled, staging)
         report["companion_files"] += difficulty_sliders.install_ini("fish", manifest, enabled, staging,
                                                                     getattr(args, "sliders", None))
@@ -981,6 +996,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
             "created_utc": utc_now(),
             "vanilla_game_dir": str(game_dir),
             "backup_dir": str(long_paths.plain(backup_dir)),
+            **({"hd_art_install": hd_state} if hd_state else {}),   # what the next patch may reuse (fast_repatch)
         })
         write_json(staging / "FishTycoonBugFixPatchLog.json", report)
 

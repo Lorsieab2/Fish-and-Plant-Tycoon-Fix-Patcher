@@ -631,8 +631,10 @@ def apply_manifest(args: argparse.Namespace) -> int:
             manifest, enabled, staging, getattr(args, "sharp_picture_fit", None),
             getattr(args, "sharp_picture_style", None), getattr(args, "sharp_picture_strength", None),
             getattr(args, "sharp_picture_hd", None))
+        hd_state: dict = {}
         report["companion_files"] += fish_patcher.install_hd_art(
-            manifest, enabled, staging, getattr(args, "sharp_picture_hd", None), "plant")
+            manifest, enabled, staging, getattr(args, "sharp_picture_hd", None), "plant",
+            previous=output_fs if output_fs.is_dir() else None, state=hd_state)
         report["companion_files"] += fish_patcher.install_dead_colour_ini(manifest, enabled, staging)
         report["companion_files"] += difficulty_sliders.install_ini("plant", manifest, enabled, staging,
                                                                     getattr(args, "sliders", None))
@@ -647,6 +649,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
             "created_utc": utc_now(),
             "vanilla_game_dir": str(game_dir),
             "backup_dir": str(long_paths.plain(backup_dir)),
+            **({"hd_art_install": hd_state} if hd_state else {}),   # what the next patch may reuse (fast_repatch)
         })
         write_json(staging / "PlantTycoonFixPatchLog.json", report)
 
