@@ -7,6 +7,9 @@ FISH & PLANT TYCOON FIX PATCHER
    refused, not patched.
 1. Close Fish Tycoon, Plant Tycoon, and any trainer before patching.
 2. Double-click "Launch Fish and Plant Tycoon Fix Patcher.bat".
+   HD art is a separate download on the release page, one ZIP per game and
+   scale ("...-Fish-HD-Art-2x.zip" and so on). Download the ones you want
+   and extract each into this folder (beside the Launch .bat file).
 3. Click "Find Both in Parent Folder..." and choose the folder your game
    folders sit in. Use "Find Fish Tycoon..." or "Find Plant Tycoon..." for
    one game. You can also fill in the folders yourself.

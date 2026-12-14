@@ -52,6 +52,32 @@ def art_folder(game: str, scale: int) -> Path:
     return ART / CODE[game] / f"{scale}x"
 
 
+def release_label(game: str, scale: int) -> str:
+    """One game's HD art at one scale on the release page, "Fish HD Art 2x": its own ZIP, beside the patcher's,
+    because GitHub refuses a release asset of 2 GiB or more and both games' art is about 2.4 GiB
+    (scripts/build_release.py). Its files sit at assets/hd_art/<ft|pt>/<k>x, so it unzips into the patcher's folder."""
+    if game not in CODE or scale not in SCALES:
+        raise ValueError(f"no HD art for {game} at {scale}x")
+    return f"{game.title()} HD Art {scale}x"
+
+
+def missing_scales(game: str) -> list[int]:
+    """The scales whose art is not in this patcher's folder (its HD art ZIP not unzipped here yet)."""
+    return [s for s in SCALES if not (art_folder(game, s) / "listing.json").is_file()]
+
+
+def missing_note(game: str) -> str:
+    """The Upscaling tab's line about the HD art ZIPs this patcher's folder lacks ("" when it has every scale)."""
+    missing = missing_scales(game)
+    if not missing:
+        return ""
+    names = " and ".join(f'"{release_label(game, s)}"' for s in missing)
+    scales = " and ".join(f"{s}x" for s in missing)
+    return (f"{scales} not downloaded yet: get {names} from the release page, unzip it into this patcher's folder "
+            f"(the one with the Launch .bat file), then start the patcher again. Without it, that scale draws the "
+            f"game's own pictures.")
+
+
 def hd_folder(game: str, game_folder: Path, scale: int) -> Path:
     """The game copy's folder for one scale's art, beside the renderer's DLL."""
     return Path(game_folder) / FILES_FOLDER[game] / HD_FOLDER / f"{scale}x"
