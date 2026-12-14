@@ -49,6 +49,7 @@ from pathlib import Path
 import re
 import zlib
 
+import long_paths
 import unicode_data
 
 
@@ -785,10 +786,9 @@ def slot_files(game_id: str, folder: Path, slot: int) -> list[Path]:
     fmt = FORMATS[game_id]
     found = [folder / f"{fmt.title}{slot + extra}.ldw" for extra in fmt.slot_file_offsets]
     data = _data_folder(fmt, folder)
-    if data.is_dir():
-        found += [path for path in data.rglob("*")
-                  if path.is_file() and not _is_picture(path)
-                  and save_backup.file_slot(game_id, path.relative_to(folder)) == slot]
+    if data.is_dir():                       # never through a link: these files are moved and deleted
+        found += [path for path in long_paths.files_under(data)
+                  if not _is_picture(path) and save_backup.file_slot(game_id, path.relative_to(folder)) == slot]
     return sorted((path for path in found if path.is_file()), key=lambda p: str(p).casefold())
 
 
@@ -947,13 +947,10 @@ def backup_files(game_id: str, folder: Path, slot: int) -> list[Path]:
     import save_backup
     root = folder / save_backup.BACKUPS_FOLDER
     found: list[Path] = []
-    if root.is_dir():
-        for path in root.rglob("*"):
-            try:
-                inside = path.relative_to(root)
-            except ValueError:
-                continue
-            if len(inside.parts) < 2 or not path.is_file() or _is_picture(path) or save_backup._is_link(path):
+    if root.is_dir():                       # never through a link: these files are moved and deleted
+        for path in long_paths.files_under(root):
+            inside = path.relative_to(root)
+            if len(inside.parts) < 2 or _is_picture(path) or long_paths.inside_link(path, root):
                 continue
             if save_backup.file_slot(game_id, inside.relative_to(inside.parts[0])) == slot:
                 found.append(path)
