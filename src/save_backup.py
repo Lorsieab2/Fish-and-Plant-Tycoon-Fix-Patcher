@@ -91,17 +91,13 @@ def game_exe_name(save_folder: Path) -> str:
 
 # --------------------------------------------------------------------- copying
 
-_IO_REPARSE_TAG_MOUNT_POINT = 0xA0000003
-
-
 def _is_link(path: Path) -> bool:
-    """A symbolic link or junction, which the copy never follows."""
-    if path.is_symlink():
-        return True
+    """A symbolic link, junction or other name-surrogate reparse point (long_paths.is_link), which the copy never
+    follows; one that cannot be read counts as a link."""
     try:
-        return getattr(path.lstat(), "st_reparse_tag", 0) == _IO_REPARSE_TAG_MOUNT_POINT
+        return long_paths.is_link(path)
     except OSError:
-        return False
+        return True
 
 
 def files_to_back_up(save_folder: Path) -> list[Path]:

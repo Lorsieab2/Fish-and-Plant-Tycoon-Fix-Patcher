@@ -16,6 +16,7 @@
 
 ### Added after first upload
 
+- **Fixed: save tools could reach files through a folder shortcut.** Copy Player Slot's Move and Delete, the backups list and the save backup no longer go into a folder shortcut (junction or link) inside the save folder, so they never move or delete files kept somewhere else. Making a modded copy still copies through shortcuts in the game folder, but stops with a clear message, before copying anything, when a shortcut points back at the game folder or a folder above it, or when the modded copy would land inside a folder it is copying.
 - **New: Stretch to Screen for Fish Tycoon too.** The picture fills the window, a maximized window or the screensaver's whole monitor, and every click still lands where you point. The AI 4K Filter, Pixel-Sharp and the HD art all stretch the same way. It needs Maximizable window: without it the choice is greyed out with a short note, and the patch is made with Picture size Off (the patcher never turns Maximizable window on by itself).
 - **Fixed: a game copy whose exe name has a dot in it** (for example "Fish Tycoon v1.2.exe") kept the patcher's own data (DS Fish, Tank Animals, Auto Upgrades, Extra Tanks, Ornaments, Supply Slots, Extra Greenhouses, Unused Flowers, Seed Boxes, Chemical Slots, Store Upgrades and the Unicode Text marker) in another folder than the game's saves. The patcher now cuts the name at its first dot, as the games do, so they share the game's folder.
 

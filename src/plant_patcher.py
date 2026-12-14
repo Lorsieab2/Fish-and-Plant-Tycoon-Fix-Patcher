@@ -604,6 +604,10 @@ def apply_manifest(args: argparse.Namespace) -> int:
     }
     write_json(backup_dir / "plant_tycoon_patch_backup_manifest.json", backup_manifest)
 
+    loop = long_paths.copy_loop(game_fs, output_parent)    # the copy goes through links; only a loop is refused
+    if loop:
+        raise PatchError(f"The game folder cannot be copied: {loop}. Remove or change that link, or choose another "
+                         "folder for the modded copy.")
     staging = Path(tempfile.mkdtemp(prefix=".ftfp-staging-", dir=output_parent))
     try:
         shutil.rmtree(staging)
