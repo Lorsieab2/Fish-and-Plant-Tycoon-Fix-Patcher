@@ -2,9 +2,13 @@
 
     python -I scripts/check_translation_pr.py <work folder>
 
-Run by .github/workflows/translation-pr.yml (pull_request_target) AFTER its VirusTotal job
-(scripts/virustotal_scan.py --pr) has passed. This script comes from the BASE branch; the pull
-request's code is never checked out or run. Everything about the pull request is untrusted DATA:
+validate() is the patcher's validator for a pull request's files: scripts/translation_submissions.py
+validate (run by .github/workflows/translation-pr.yml on the plain pull_request event) calls it on
+the files it fetched as data. The command line below, which reads a pull_request_target event and
+comments itself, is no longer run by any workflow: GitHub refuses pull_request_target on public
+repositories by default (from 2026-12-02). It is kept for a maintainer with a token. As written for
+that event, this script comes from the BASE branch; the pull request's code is never checked out
+or run. Everything about the pull request is untrusted DATA:
 
 * the pull request's number and head commit are read from the event file ($GITHUB_EVENT_PATH),
   never through a shell;

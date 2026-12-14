@@ -12,7 +12,10 @@ Shared by every LDW patcher (the spec agreed between the patcher repos):
   archive, a script, another extension or folder) is refused before anything else looks at it;
 * then it is checked as DATA ONLY by src/translation_format.py (``check_file``): it must read, be for
   the folder's game, have no email address and at least one translated line; row errors (keys,
-  placeholders, person and number choices) are listed with their line numbers.
+  placeholders, person and number choices) are listed with their line numbers;
+* a file counts only once translations/manifest.json (MANIFEST, written by the translation-record
+  workflow) records its SHA-256 as scanned clean by VirusTotal (``recorded_clean``): the release ships,
+  and Download from GitHub... offers, nothing else.
 
 Pure Python with no game or GUI imports: the GitHub Actions (scripts/check_translation_pr.py,
 scripts/virustotal_scan.py, scripts/accept_translation.py) and the patcher's "Download from GitHub..."
@@ -23,6 +26,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import hashlib
+import json
 import re
 import unicodedata
 
@@ -37,8 +41,12 @@ MAX_BYTES = 2 * 1024 * 1024
 CODE_RE = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 # A file name GitHub may list: no folder parts, nothing hidden, nothing Windows cannot store.
 _SAFE_NAME_RE = re.compile(r'^[^<>:"/\\|?*\x00-\x1f]{1,120}$')
+# The record of scanned files (.github/workflows/translation-record.yml writes it; a pull request commits it).
+MANIFEST = f"{FOLDER}/manifest.json"
+CLEAN = "clean"
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 # Repository files that live in the folder but are not translations (only the owner changes them).
-REPOSITORY_FILES = ("translations/README.md", "translations/fish/.gitkeep", "translations/plant/.gitkeep")
+REPOSITORY_FILES = ("translations/README.md", "translations/fish/.gitkeep", "translations/plant/.gitkeep", MANIFEST)
 
 
 class NotATranslation(ValueError):
@@ -157,6 +165,32 @@ def blob_sha(data: bytes) -> str:
 
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def manifest_files(data: bytes | str) -> dict:
+    """The recorded files of a translations/manifest.json, {"translations/<game>/<name>": entry}; {} when it
+    cannot be read (then nothing counts as scanned)."""
+    try:
+        text = data.decode("utf-8") if isinstance(data, bytes) else data
+        files = json.loads(text).get("files", {})
+    except (UnicodeDecodeError, ValueError, AttributeError):
+        return {}
+    return {str(k): v for k, v in files.items() if isinstance(v, dict)} if isinstance(files, dict) else {}
+
+
+def recorded_sha256(manifest: dict, path: str) -> str:
+    """The SHA-256 the record lists clean for this path ("" when it is not listed clean)."""
+    entry = manifest.get(path)
+    if not isinstance(entry, dict) or entry.get("verdict") != CLEAN:
+        return ""
+    digest = str(entry.get("sha256", ""))
+    return digest if _SHA256_RE.match(digest) else ""
+
+
+def recorded_clean(manifest: dict, path: str, data: bytes) -> bool:
+    """These bytes are the ones the record lists as scanned clean at that path."""
+    digest = recorded_sha256(manifest, path)
+    return bool(digest) and digest == sha256(data)
 
 
 @dataclass

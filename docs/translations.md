@@ -26,15 +26,17 @@ Translations that came with the patcher (accepted on GitHub) are in its `transla
 
 Every shared translation is in the patcher's public folder on GitHub, `translations/fish/` and
 `translations/plant/` ([translations/README.md](../translations/README.md)). Accepted translations come
-with the patcher too; files marked "(TEST)" never do, and come only from the public folder.
+with the patcher too; files marked "(TEST)" never do, and come only from the public folder. Only files
+that `translations/manifest.json` (the record of VirusTotal scans, below) lists as scanned clean are
+offered or shipped.
 
 **Download from GitHub...** (in the Share box) lists the folder for the chosen game: each file's language
 and credit (read from the file once you have it, "(not downloaded yet)" before that; when one language
 has several files, the credit in the file name tells them apart), the date it last changed on GitHub, and
 its status: **Not installed**, **Installed**, or **Update available** when the GitHub copy's content
 differs from yours (compared by the git blob SHA of the file). Choose one or more and press **Download**:
-each file is checked as data (format, game, placeholders, choices, no email address) before it is saved
-into `translations\<game>`. It uses GitHub's public, read-only API with no login and sends nothing about
+a download whose SHA-256 is not the one the record lists is refused, then each file is checked as data
+(format, game, placeholders, choices, no email address) before it is saved into `translations\<game>`. It uses GitHub's public, read-only API with no login and sends nothing about
 you; it only ever contacts api.github.com and raw.githubusercontent.com, and lists only the default
 branch. Without an account GitHub allows 60 requests an hour, and the window says when that runs out.
 
@@ -315,27 +317,49 @@ read everywhere.
 
 Anyone can add one with GitHub's **Add file**, **Upload files** (without write access GitHub opens a pull
 request automatically); [translations/README.md](../translations/README.md) walks through it. Each pull
-request touching the folder is checked in two steps, and both comment their result on it:
+request touching the folder is checked in two steps (`translation-pr.yml`, `scripts/translation_submissions.py`),
+and the result is commented on it (`translation-pr-comment.yml`):
 
-1. **VirusTotal** (`scripts/virustotal_scan.py`): each file must be a UTF-8 `.tsv` (or `.txt`) of at most
-   2 MB in `fish/` or `plant/`; anything else is refused. Then its SHA-256 is looked up on VirusTotal, or
-   the file is uploaded and the analysis awaited. Any engine reporting it malicious or suspicious fails
-   the check and is named; no answer, a timeout or no key also fails ("not scanned").
-2. **The translation check** (`scripts/check_translation_pr.py`): format, keys, placeholders, person
-   and number choices, email addresses, and that the name matches the `@code` row, each problem with
-   its line.
+1. **The file check** (`shape`): each file must be a UTF-8 `.tsv` (or `.txt`) of at most 2 MB in `fish/`
+   or `plant/`; anything else is refused, and so is a pull request that also changes files outside
+   `translations/`. `README.md`, `manifest.json` and the `.gitkeep` files are the owner's.
+2. **The translation check** (`validate`, the patcher's own validator in `scripts/check_translation_pr.py`):
+   format, keys, placeholders, person and number choices, email addresses, and that the name matches the
+   `@code` row, each problem with its line.
 
-The owner accepts by merging (the `accept-translation` label runs both again). Files are scanned once
-more after they reach main.
+GitHub refuses `pull_request_target` on public repositories by default (from 2026-12-02), so the check
+runs on the plain `pull_request` event: a read-only token and no secrets. It checks out the default
+branch, never the pull request, and reads the pull request's files through the API as data (by blob SHA).
+It cannot comment, so it keeps its result as a run download, and `translation-pr-comment.yml`
+(`workflow_run`, from the default branch, allowed to write comments and nothing else) reads that result as
+data (`scripts/translation_pr_comment.py`): every field checked, the commit it names must be the run's and
+the pull request's current head, the report shown only inside a code block, one comment per pull request.
 
-A check speaks only for the commit it checked, and its comment names that commit. A newer push
-cancels the older run, and the scripts ask GitHub again which commit the pull request is at after
-fetching, after scanning and just before commenting; when it moved, the older run comments nothing and
-fails. For Share on GitHub... the file kept is exactly the file scanned: the written file (with
+**VirusTotal after the merge.** The owner accepts by merging. The scan needs the `VT_API_KEY` secret, so it
+runs in `translation-record.yml` (push to main, and on demand): every translation file whose SHA-256 is not
+already recorded clean is looked up on VirusTotal, or uploaded and the analysis awaited
+(`scripts/virustotal_scan.py`); any engine reporting it malicious or suspicious leaves it out, as does no
+answer, a timeout or no key ("not scanned"), and fails the run naming it. The clean, valid files are written
+to `translations/manifest.json` (path, sha256, scan date, verdict, game, language, code, credit). The
+workflow pushes nothing: it compares the regenerated record with the committed one, fails when they differ,
+and keeps the regenerated record as its `translation-manifest` download, which the owner commits through a
+pull request. `scripts/build_release.py` ships only files the record lists clean with these exact bytes (and
+that pass the validator), and warns about every other one; Download from GitHub... offers only those too.
+
+**The first record.** Translations were on main before there was a record. Until
+`translations/manifest.json` is committed, a release ships no translation and Download from GitHub...
+offers none. To make it: Actions, **translation-record**, **Run workflow** (on main); the run fails
+because no record is committed yet and keeps the `translation-manifest` download; commit that file as
+`translations/manifest.json` through a pull request. The next run then passes.
+
+A check speaks only for the commit it checked, and its comment names that commit. The pull request's head
+is read before and after its files are fetched (when it moved, nothing is checked: the newer commit's own
+run checks it), and the comment is posted only while the commit the run checked is still the pull
+request's head. For Share on GitHub... the file kept is exactly the file scanned: the written file (with
 its credit row) is scanned again and kept only when its SHA-256 matches, and the issue is read
 again just before it is kept (edited, unlabelled or closed: nothing is kept).
 
-Every file sent in (a pull request or Share on GitHub...) is also sent to VirusTotal, where VirusTotal's partners can see it: one more reason never to put private details in a translation.
+Every file sent in (a pull request once it is merged, or Share on GitHub...) is also sent to VirusTotal, where VirusTotal's partners can see it: one more reason never to put private details in a translation.
 
 ### Share on GitHub...
 
@@ -358,7 +382,7 @@ and keeps the checked file, at its place in the public folder as `translations/<
 `<code>-<credit slug>.tsv`) and credited only to the typed credit name, as a 30-day download of that run.
 It comments the run's link on the issue, and the owner opens the pull request that adds the file (the
 Action itself pushes and opens nothing). If something is wrong it comments the problems instead and takes
-the label off. Accepted translations ship in the next release
+the label off. Accepted translations ship in the next release once the translation record lists them
 (except "(TEST)" files: a language or credit starting with "(TEST)", or "test" in the file name) and can
 be downloaded at once with Download from GitHub... Every file sent in (a pull request or Share on GitHub...) is also sent to VirusTotal, where VirusTotal's partners can see it: one more reason never to put private details in a translation.
 
@@ -391,13 +415,18 @@ be downloaded at once with Download from GitHub... Every file sent in (a pull re
   lines, file names, ini keys, function names, fonts, German-mode texts).
 - `scripts/pin_translations.py` pins the setting; `scripts/accept_translation.py` is the issue Action's
   check; `src/translation_public.py` holds the public folder's rules (names, pre-check, the data-only
-  check), shared by `scripts/check_translation_pr.py` (the pull-request validator),
-  `scripts/virustotal_scan.py` (the scan; its key only from the `VT_API_KEY` secret) and
+  check, the record's `manifest_files` and `recorded_clean`), shared by `scripts/check_translation_pr.py`
+  (the validator), `scripts/translation_submissions.py` (the pull request's checks and the record),
+  `scripts/translation_pr_comment.py` (the comment), `scripts/virustotal_scan.py` (the scan; its key only
+  from the `VT_API_KEY` secret), `scripts/build_release.py` (`shipped_translations`) and
   `src/translations_github.py` (Download from GitHub...).
-- Workflows: `.github/workflows/translation-pr.yml` (pull_request_target: base-branch code only, the pull
-  request's files fetched through the API as data, never checked out; minimal permissions),
-  `accept-translation.yml` (scan, then accept: the checked file is kept as a run download, nothing is
-  pushed; it has no contents: write token) and `scan-translations.yml` (push to main).
+- Workflows: `.github/workflows/translation-pr.yml` (pull_request: default-branch code only, the pull
+  request's files fetched through the API as data, never checked out; read-only, no secrets),
+  `translation-pr-comment.yml` (workflow_run: comments the result, which it reads as data),
+  `translation-record.yml` (push to main and workflow_dispatch: scans, regenerates and compares
+  `translations/manifest.json`, keeps it as a download, pushes nothing) and `accept-translation.yml` (issues
+  only: scan, then accept: the checked file is kept as a run download, nothing is pushed; it has no
+  contents: write token). No workflow pushes or holds a contents: write token.
 - Tests: `tests/test_translation_format.py`, `tests/test_translations_runtime.py` (the DLL in Unicorn
   against the real games), `tests/test_translations_every_patch.py` (every patcher DLL and every counted text
   in Unicorn), `tests/test_translation_coverage.py`, `tests/test_translations_window.py`, `tests/test_translation_sharing.py`.

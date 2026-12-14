@@ -166,7 +166,8 @@ jobs:
             printf 'Thank you! This translation passed the checks (VirusTotal, then the patcher'"'"'s own validator).\n\n'
             printf 'The checked file, `%s`, and the pull request text are kept for 30 days as the download\n' "$target"
             printf '`translation-issue-%s` of this run: %s\n\n' "$ISSUE_NUMBER" "$RUN_URL"
-            printf 'The owner will open the pull request that adds it; it ships in the next release.\n'
+            printf 'The owner will open the pull request that adds it; once it is merged and the translation record\n'
+            printf 'lists it as scanned, it ships in the next release.\n'
           } > "$work/accepted.md"
           gh issue comment "$ISSUE_NUMBER" --body-file "$work/accepted.md"
 

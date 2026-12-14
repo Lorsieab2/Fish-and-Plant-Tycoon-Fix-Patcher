@@ -276,24 +276,58 @@ def check_split(plan: list[tuple[str, list[str]]]) -> None:
         raise RuntimeError("a file is in two release assets")
 
 
-def shipped_translations(root: Path | None = None) -> list[str]:
-    """Every accepted community translation in the public folder (translations/<game>/<code>.tsv, and
-    the older *.txt names): shipped in the ZIP, so it is in every player's language list, credited
-    from its @translator row. A "(TEST)" file is never shipped (the owner): one whose language or
-    credit starts with "(TEST)" (the header, the main rule) or whose file name contains "test" (a
-    backstop); players get those only through Download from GitHub... translations/README.md and
-    the .gitkeep files are not shipped either."""
-    import sys
+def _translation_public():
     if str(ROOT / "src") not in sys.path:
         sys.path.insert(0, str(ROOT / "src"))
-    import translation_public as tp
-    root = root or ROOT
+    import translation_public
+    return translation_public
+
+
+def _translation_candidates(root: Path) -> list[tuple[str, bytes]]:
+    """Every non-"(TEST)" translation file in the public folder, as (repository path, bytes)."""
+    tp = _translation_public()
     found = []
     for game in tp.GAMES:
         for path in sorted((root / tp.FOLDER / game).glob("*")):
-            if path.is_file() and tp.is_translation_name(path.name) and not tp.is_test_translation(path.name, path.read_bytes()):
-                found.append(path.relative_to(root).as_posix())
-    return sorted(found)
+            if path.is_file() and tp.is_translation_name(path.name):
+                data = path.read_bytes()
+                if not tp.is_test_translation(path.name, data):
+                    found.append((path.relative_to(root).as_posix(), data))
+    return found
+
+
+def shipped_translations(root: Path | None = None) -> list[str]:
+    """Every accepted community translation in the public folder (translations/<game>/<code>.tsv, and
+    the older *.txt names) that translations/manifest.json records as scanned clean by VirusTotal (the
+    same SHA-256) and that passes the patcher's validator: shipped in the ZIP, so it is in every
+    player's language list, credited from its @translator row. A file the record does not list clean
+    is never shipped, nor one whose bytes changed since its scan (translation-record.yml writes the
+    record; a pull request commits it). A "(TEST)" file is never shipped (the owner): one whose
+    language or credit starts with "(TEST)" (the header, the main rule) or whose file name contains
+    "test" (a backstop); players get those only through Download from GitHub...
+    translations/README.md, manifest.json and the .gitkeep files are not shipped either."""
+    return _sort_translations(root or ROOT)[0]
+
+
+def _sort_translations(root: Path) -> tuple[list[str], list[str]]:
+    tp = _translation_public()
+    try:
+        manifest = tp.manifest_files((root / tp.MANIFEST).read_bytes())
+    except OSError:
+        manifest = {}
+    shipped, left_out = [], []
+    for path, data in _translation_candidates(root):
+        if tp.recorded_clean(manifest, path, data) and tp.check_file(path, data).ok:
+            shipped.append(path)
+        else:
+            left_out.append(path)
+    return sorted(shipped), sorted(left_out)
+
+
+def translations_left_out(root: Path | None = None) -> list[str]:
+    """The non-"(TEST)" translations the release leaves out: not recorded clean (or changed since), or
+    refused by the validator. A release build warns about each."""
+    return _sort_translations(root or ROOT)[1]
 
 
 def imported_modules(entry: str = "tycoon_fix_patcher_gui") -> set[str]:
@@ -330,6 +364,10 @@ def release_plan(make: bool = True) -> list[tuple[str, list[str]]]:
     if missing:
         raise RuntimeError(f"release list is missing modules the patcher imports: {missing}")
     patcher = FILES + bundled_asset_files() + shipped_translations()
+    for path in translations_left_out():
+        print(f"WARNING: {path} is not in the release: translations/manifest.json does not record it as scanned "
+              "clean (run the translation-record workflow and commit its translation-manifest download through a "
+              "pull request).", file=sys.stderr)
     plan = [(NAME, patcher)] + [(hd_art_name(g, s), files) for (g, s), files in hd_art_sets(make).items()]
     check_split(plan)
     return plan

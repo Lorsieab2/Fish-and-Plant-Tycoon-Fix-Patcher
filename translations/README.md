@@ -12,8 +12,9 @@ language is already here, a new file is named `<code>-<your credit name>.tsv` (f
 still work.
 
 Accepted translations come with the patcher, and you can also download them with **Download from
-GitHub...** in the patcher's Translations window. Files marked "(TEST)" are never put in the patcher;
-you can get them only from this folder.
+GitHub...** in the patcher's Translations window, once VirusTotal has scanned them after the merge
+(`manifest.json`, below). Files marked "(TEST)" are never put in the patcher; you can get them only
+from GitHub.
 
 ## Before you share
 
@@ -27,8 +28,8 @@ The patcher's Share on GitHub... button shows this, and it applies here too:
 >
 > You will need a Github account to proceed. Continue?
 
-Every file you send in is also sent to VirusTotal to be checked for viruses, and VirusTotal's partners
-can see it. That is one more reason never to put private details in a translation.
+Every file you send in is also sent to VirusTotal to be checked for viruses (once it is accepted), and
+VirusTotal's partners can see it. That is one more reason never to put private details in a translation.
 
 ## The easy way in
 
@@ -52,14 +53,22 @@ Or skip all of that: the patcher's **Share on GitHub...** button opens a ready-m
 Every pull request that changes this folder is checked automatically, and the result is posted as a
 comment on it:
 
-1. **VirusTotal.** Each file has to be a UTF-8 `.tsv` file of at most 2 MB in `fish/` or `plant/`.
-   Anything else is refused. Then it is sent to VirusTotal, and the check fails if any engine flags it,
-   or if it could not be scanned at all.
+1. **The file check.** Each file has to be a UTF-8 `.tsv` file (or an older `.txt` one) of at most 2 MB
+   in `fish/` or `plant/`. Anything else is refused, and so is a pull request that changes files outside
+   this folder.
 2. **The translation check.** The format, the keys, the placeholders (`%d`, `%s`, `{name}`), the
    person and number choices, and email addresses. Each problem names its line.
 
-The owner accepts a translation by merging the pull request. The "accept-translation" label runs the
-checks again first. Accepted files are scanned again once they are in the repository.
+The owner accepts a translation by merging the pull request. A pull request's checks get no secrets, so
+the **VirusTotal** scan comes after the merge: the translation-record workflow scans every file here
+whose exact bytes are not scanned yet (it fails if any engine flags one, or if it could not be scanned
+at all) and regenerates `manifest.json`, the record of every file scanned clean. Nothing is pushed by a
+workflow: the owner commits the regenerated record through a pull request. The patcher's release ships,
+and Download from GitHub... offers, only files that record lists clean, with exactly the bytes that were
+scanned.
+
+`README.md`, `manifest.json` and the `.gitkeep` files belong to the owner; a pull request from anyone
+else that changes them is refused.
 
 ## Your credit name
 
