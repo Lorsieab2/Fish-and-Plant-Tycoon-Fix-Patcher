@@ -142,6 +142,37 @@ the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; th
   rules: closing the window mid-download freed a StringVar on the worker).
 - laptop2/tc-test-fixes b09f729 + 3dee2d8 and laptop2/unicode-loader-test 4decf78: reported; laptop 1 took them.
 
+### 2026-12-13 (later)
+- Integration suites: 7414bc2 (2h12m) 8 failed / 2036 passed, all explained: the price-search speed; a transient
+  %TEMP% rename lock in test_time_controls (passes alone); 6 SUBFAILED French subtests (subtest failures show as
+  SUBFAILED, not FAILED: grep both). The (TEST) French files never had the 17 Time Controls texts per game:
+  laptop2/time-controls-french 26b9423, merged into integration (b9909ed).
+- laptop2/scroll-bars-coverage 4714618 (scroll_both.h's window property and message names in the coverage
+  allow-list) and laptop2/tk-main-thread 08c4168 (VV #1020's scroll_both.py), both in integration.
+- Accept translation: laptop2/accept-translation-artifacts 2723758 (push nothing; the checked file is the run's
+  download, as VV) and laptop2/accept-translation-vv-final 69bcba5 (compared with VV #1029, aa1581a4: the PR guard,
+  title/commit/scan files in the download, a refusal ends red). FP keeps no translations manifest, so VV's
+  translation_submissions.py (stage, dating) isn't needed; .gitattributes already keeps *.tsv byte for byte.
+- Integration full suite on 69bcba5 (2h52m): 1 failed (price-search speed) / 2041 passed / 845 skipped / 17368
+  subtests, no SUBFAILED. The access-violation dumps are Unicorn store_emulator faulthandler noise.
+- laptop2/release-split (from 69bcba5): c99d253 the patcher ZIP plus Fish/Plant HD Art 2x/4x ZIPs (art paths kept,
+  so they unzip into the patcher's folder), a 1.9e9-byte gate and --dry-run; the Upscaling tab names a missing
+  scale. Real sizes: patcher 149 MB, art 118/395/148/501 MB (the 2.4 GiB was decoded GPU size). 518a2a2 a chosen
+  scale without its ZIP is reported (log WARNING, success window). 807c967 scripts/release_hard_check.py (8 steps,
+  stops at the first failure, --dry-run = steps 1-4 + the notes; 15 offline tests). 49e7451 + b9c9a82 the title
+  "Fish & Plant Tycoon Fix Patcher <version>". Integration fast-forwarded to 807c967; b9c9a82 follows the queued
+  dry run. 635 passed for the 33 GUI/HD/release test files.
+- PR Lorsieab2/Fish-and-Plant-Tycoon-Fix-Patcher#129 (laptop2/integration -> main), opened by laptop 1 with my body
+  (gh and the browser pane are not signed in on this laptop); laptop 1 merges after CI. Close the superseded drafts
+  (#126, #127, #128) only after #129 is merged.
+- laptop2/first-dot-stretch-merged 8f0fb7e (feat/first-dot-stretch 65df9b7 + integration, no conflicts): full suite
+  9 failed / 1611 passed; 8 are the Time Warp tests whose WARP_DLLS pins 65df9b7 did not update (laptop 1 re-pins).
+- Security: FP has no long-paths index; restores walk the disk and zip import refuses unsafe names. VV's shared
+  package_hd_art trusted listing.json names as write paths; VV is fixing it (laptop/hd-art-listing-safety) and FP
+  recopies it byte for byte.
+- Merges: the owner allowed merges from this chat (2026-12-13); laptop 1 does them for now, so two machines never
+  merge at once.
+
 ## Queued (not started)
 - Owner request (2026-12-11, via VV and laptop 1): move everything about the picture to the Upscaling tab only: the
   fit, HD art, and the AI 4K Filter with its own on/off switch, which leaves the patches list. The fit has exactly two
