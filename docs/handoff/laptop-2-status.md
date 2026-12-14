@@ -172,6 +172,13 @@ the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; th
   recopies it byte for byte.
 - Merges: the owner allowed merges from this chat (2026-12-13); laptop 1 does them for now, so two machines never
   merge at once.
+- PR #129 (laptop2/integration) CI: 5317002 installs pillow and numpy; 63dca5f skips the warp-symbol test
+  without Unicorn (Tests #857/#858 green); 287c1ee fixes the two Codex P2s on save_folder.files_in: an unreadable
+  folder stops the switch before anything is written, and junctions/links (reparse point + name-surrogate tag) are
+  never entered but reported. VV's main fixed the first gap (b6761e8c7) but still misses junctions. The review
+  replies went to laptop 1 to post (no GitHub sign-in here). Translation pull request: startup_failure from GitHub's
+  pull_request_target policy; it needs the owner's call (allow it in an Actions policy, or a redesign).
+- Hard-check dry run of integration 287c1ee queued (log scratch\release-split\hard-check-dry-run-287c1ee.log).
 
 ## Queued (not started)
 - Owner request (2026-12-11, via VV and laptop 1): move everything about the picture to the Upscaling tab only: the
