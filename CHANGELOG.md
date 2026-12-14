@@ -14,6 +14,10 @@
 - **New setting: Custom save folder, in both games** (on by default and in Owner's Defaults). Each patched copy can keep its saves in a folder you choose instead of Documents: Tools tab, Save Folder..., with the game closed. It applies from the next game start, with no patching again; the game still makes its own LDW folder inside the one you choose. Switching copies (never moves) everything from the save folder in use, checks the copies, and asks once if a file of the same name is already there; your saves in Documents are never moved or deleted. A folder that can't be read, or a folder shortcut (junction or link) inside it, stops or is skipped with a message instead of being copied half-way. "Copy Everything Here Now" copies again on demand. If the chosen folder can't be used when the game starts, the game saves in Documents as usual and tells you once. A re-patch keeps your choice. With no folder chosen it changes nothing.
 - **Both scroll bars on the patcher's in-game windows** (the owner, 2026-12-12): Time Warp's "How many hours?" window (both games) and the Time Controls window can be resized and always show a horizontal and a vertical scroll bar (greyed while everything fits), so they scroll both ways when made smaller than their content (mouse wheel, Shift+wheel or the bars).
 
+### Added after first upload
+
+- **Community translations are only shipped or offered once scanned clean.** A translation in the patcher's download, or in the list of Download from GitHub..., must be recorded as scanned clean by VirusTotal, and its file must be exactly the one that was scanned; anything else is left out, and a download that does not match is refused. Translations sent in as a pull request are checked for the right form and by the patcher's own checker, with the result posted on the pull request, and are scanned after they are accepted.
+
 ## v1.0.33
 
 - **The "Picture" tab is now called "Upscaling"** (the owner, 2026-12-11). Nothing else on it changed; the ini file and its settings keep their names.
