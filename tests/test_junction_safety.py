@@ -136,6 +136,26 @@ class SlotWalkTests(Base):
                 found = save_tools.backup_files(game_id, folder, 2)
                 self.assertEqual(found, [own / f"{title}2.ldw"])
 
+    def test_a_linked_data_folder_is_never_entered(self) -> None:
+        """The game's "Fix Patcher Data" folder itself a junction: Move, Delete and Copy Player Slot see none of
+        its files (files_under walks the folder it is given, so slot_files checks the folder first)."""
+        from test_save_tools import NoGame
+        for game_id in save_tools.FORMATS:
+            with self.subTest(game=game_id):
+                self.outside = Path(tempfile.mkdtemp(dir=self.root))
+                folder, data = self.make(game_id)
+                fmt = save_tools.FORMATS[game_id]
+                shutil.rmtree(data)
+                for name in ("Extra Tanks 2.dat", "Extra Tanks 3.dat"):
+                    (self.outside / name).write_bytes(b"not ours")
+                junction(data, self.outside)
+                self.assertEqual([p for p in save_tools.slot_files(game_id, folder, 2) if p.parent == data], [])
+                self.assertEqual(save_tools._slot_side_files(fmt, folder, 2), [])
+                self.assertEqual(save_tools._slot_side_files(fmt, folder, 3), [])
+                save_tools.copy_slot(game_id, folder, 2, 3, "Bo Again", NoGame(), overwrite=True)   # Cy replaced
+                self.assertEqual(sorted(p.name for p in self.outside.iterdir()), ["Extra Tanks 2.dat", "Extra Tanks 3.dat"])
+                self.assertEqual((self.outside / "Extra Tanks 3.dat").read_bytes(), b"not ours")
+
     def test_delete_slot_sends_nothing_from_outside(self) -> None:
         from test_save_tools import NoGame
         folder, data = self.make("fish")

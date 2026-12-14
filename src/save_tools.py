@@ -629,13 +629,16 @@ _SIDE_FILE = re.compile(r"^(?P<what>.+) (?P<n>\d+)(?P<kind>\.previous)?\.dat$", 
 
 
 def _slot_side_files(fmt: SaveFormat, folder: Path, slot: int) -> list[tuple[Path, str, int, str]]:
-    """(path, what, extra, kind) of each patcher data file of `slot`."""
+    """(path, what, extra, kind) of each patcher data file of `slot`. Never through a link: not when the data
+    folder is one, and never a file that is one (iterdir and is_file go through them, and Copy Player Slot moves
+    the target slot's files aside and reads the source slot's), as the Virtual Villagers patcher's #1039."""
+    import save_backup
     data = folder / f"{fmt.title} Fix Patcher Data"
     found = []
-    if data.is_dir():
+    if data.is_dir() and not save_backup._is_link(data):
         for path in sorted(data.iterdir()):
             match = _SIDE_FILE.match(path.name)
-            if not match or not path.is_file():
+            if not match or not path.is_file() or save_backup._is_link(path):
                 continue
             number = int(match.group("n"))
             for extra in fmt.slot_file_offsets:
@@ -786,7 +789,7 @@ def slot_files(game_id: str, folder: Path, slot: int) -> list[Path]:
     fmt = FORMATS[game_id]
     found = [folder / f"{fmt.title}{slot + extra}.ldw" for extra in fmt.slot_file_offsets]
     data = _data_folder(fmt, folder)
-    if data.is_dir():                       # never through a link: these files are moved and deleted
+    if data.is_dir() and not save_backup._is_link(data):   # never through a link: these files are moved and deleted
         found += [path for path in long_paths.files_under(data)
                   if not _is_picture(path) and save_backup.file_slot(game_id, path.relative_to(folder)) == slot]
     return sorted((path for path in found if path.is_file()), key=lambda p: str(p).casefold())
