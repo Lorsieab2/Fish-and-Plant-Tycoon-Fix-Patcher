@@ -469,13 +469,13 @@ class PlantTests(unittest.TestCase):
 # for these exact DLLs; WarpSymbolTests checks them against a fresh map when the toolset is installed).
 WARP_DLLS = {
     "fish": ("ftfp_ds_store", ROOT / "assets" / "fish_tycoon_ds_store" / "DS Store Items.dll",
-             "D4A569C5361031DCF4E26406658C6DF76E7D46437A34B57861D7051219AC4D63",
-             {"@on_mouse@20": 0x10001380, "_buy": 0x10002250, "_tank_scene": 0x1002F67C, "_free_on": 0x1002F670,
+             "77ACA5E4976843BEB0012C3804B555A709F91EC5CFB5A2DC1C8D8DE7C639ED30",
+             {"@on_mouse@20": 0x10001380, "_buy": 0x10002220, "_tank_scene": 0x1002F67C, "_free_on": 0x1002F670,
               "_money_on": 0x1002F66C, "_warp_on": 0x1002F668, "_page_upgrades": 0x1002F674,
-              "___stdio_common_vswprintf_s": 0x1000FFA2}),
+              "___stdio_common_vswprintf_s": 0x1000FF82}),
     "plant": ("ftfp_plant_upgrades", ROOT / "assets" / "plant_tycoon_upgrades" / "Store Upgrades and Items.dll",
-              "CE62D378330D91BA627586C693A123DD747D83C43C3F29FE387F0B53DB1E5CCE",
-              {"_on_click": 0x10004720, "_upgrades_view": 0x1002B258, "_boxes": 0x1002B254,
+              "F5FDC1852275C064EAFFF67DFE7E196F1B53F089F2A1579665D4E29259B9EA76",
+              {"_on_click": 0x10004740, "_upgrades_view": 0x1002B258, "_boxes": 0x1002B254,
                "_free_upgrades": 0x1002B150, "_money_on": 0x1002B4C8, "_warp_on": 0x1002B480,
                "___stdio_common_vsprintf_s": 0x100106E1, "___stdio_common_vswprintf_s": 0x10010722}),
 }
