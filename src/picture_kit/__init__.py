@@ -25,7 +25,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-KIT_VERSION = "7.3"   # 7.3: hd_art.py (HD art in the patcher's windows), the preview's "Preview size:" label
+KIT_VERSION = "7.4"   # 7.4: sharp_picture.h SP_FLIP_MODEL (opt-in flip-model present; FP Fish only). 7.3: hd_art.py (HD art in the patcher's windows), the preview's "Preview size:" label
 HERE = Path(__file__).resolve().parent
 SUMS = "SHA256SUMS"
 NATIVE = ("sharp_picture.h", "sharp_picture.hlsl", "upscaled_art.h", "upscaled_art.hlsl")    # in native/common
