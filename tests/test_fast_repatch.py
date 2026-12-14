@@ -149,7 +149,13 @@ class MadeUpArt(unittest.TestCase):
         for text in (None, "not json", "[]", json.dumps({"hd_art_install": "x"}),
                      json.dumps({"hd_art_install": {**self.old_state, "files": []}}),
                      json.dumps({"hd_art_install": {**self.old_state, "files": {"index.txt": "x"}}}),
-                     json.dumps({"hd_art_install": {**self.old_state, "files": {"../index.txt": [1, "x"]}}})):
+                     json.dumps({"hd_art_install": {**self.old_state, "files": {"../index.txt": [1, "x"]}}}),
+                     # a result missing what the patchers read, or of another type (Codex on #136): no KeyError
+                     json.dumps({"hd_art_install": {**self.old_state, "result": {}}}),
+                     json.dumps({"hd_art_install": {**self.old_state,
+                                                    "result": {**self.old_state["result"], "pictures": "3"}}}),
+                     json.dumps({"hd_art_install": {**self.old_state,
+                                                    "result": {**self.old_state["result"], "damaged": None}}})):
             with self.subTest(text=text):
                 if text is None:
                     marker.unlink(missing_ok=True)
@@ -245,6 +251,41 @@ class MadeUpArt(unittest.TestCase):
             self.assertFalse(self.again()[0])
         finally:
             os.rmdir(self.hd(self.old))
+
+    @unittest.skipUnless(WINDOWS, "directory junctions")
+    def test_a_linked_input_installs_in_full(self) -> None:
+        """The install follows a link among its inputs, the record never enters one, so a link's target could change
+        unseen (Codex on #136): any link in the art folder or the staged Images means a full install."""
+        def junction(link: Path, target: Path) -> None:
+            target.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True, capture_output=True)
+
+        links = []
+        try:
+            with self.subTest(where="art"):
+                junction(self.art / "bc3", self.base / "art-elsewhere")
+                links.append(self.art / "bc3")
+                self.make_old()
+                self.assertIsNone(self.old_state["fingerprint"])
+                new = self.copy("new")
+                state: dict = {}
+                fast_repatch.install_hd("fish", 2, new, False, self.art, self.old, state)
+                self.assertFalse(state["reused"])
+                os.rmdir(links.pop())
+                shutil.rmtree(new)
+            with self.subTest(where="staged Images"):
+                self.make_old()
+
+                def linked_images(copy: Path) -> None:
+                    shutil.move(str(copy / "Images"), str(copy.parent / (copy.name + "-images")))
+                    junction(copy / "Images", copy.parent / (copy.name + "-images"))
+                    links.append(copy / "Images")
+                reused, _, state = self.again(change=linked_images)
+                self.assertFalse(reused)
+                self.assertIsNone(state["fingerprint"])
+        finally:
+            for link in links:
+                os.rmdir(link)
 
 
 GAMES = {"fish": ("Fish Tycoon", ".fish_tycoon_bug_fix_output.json", "FishTycoonBugFixPatchLog.json"),

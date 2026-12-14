@@ -37,6 +37,23 @@ VERSION = 1
 STATE_KEY = "hd_art_install"
 MARKERS = {"fish": ".fish_tycoon_bug_fix_output.json", "plant": ".plant_tycoon_fix_output.json"}
 CODE = ("fast_repatch.py", "fp_hd_art.py", "package_hd_art.py", "fish_patcher.py")
+# fp_hd_art.install's result fields the patchers read (fish_patcher.install_hd_art), with their types
+RESULT_FIELDS = {"scale": int, "pictures": int, "left_out": list, "damaged": list, "blue_dead_left_out": list}
+
+
+class LinkedInput(ValueError):
+    """An input of the HD art is a link (junction or symbolic link): the install follows it, the record would not."""
+
+
+def _refuse_links(root: Path) -> None:
+    """Raises LinkedInput when `root` or anything under it is a link; the walk never enters one."""
+    root = Path(root)
+    if long_paths.is_link(root):
+        raise LinkedInput(str(root))
+    for here, folders, files in os.walk(long_paths.extended(root), followlinks=False):
+        for name in folders + files:
+            if long_paths.is_link(Path(here) / name):
+                raise LinkedInput(str(Path(here) / name))
 _SRC = Path(__file__).resolve().parent
 
 
@@ -79,20 +96,31 @@ def fingerprint(which: str, scale: int, staging: Path, art: Path, blue_dead: boo
     for name in CODE:
         feed("code", name, _file_sha256(_SRC / name))
     art = Path(art)
+    staging = Path(staging)
+    # The install follows links and record() never enters one, so a link among the inputs could change unseen:
+    # any link there (raised as LinkedInput, a ValueError) means no fingerprint, so a full install.
+    _refuse_links(art)
     for relative, (size, sha) in sorted(record(art).items()):
         feed("art", relative, size, sha)
-    staging = Path(staging)
     images = staging / "Images"           # where fp_hd_art.sources looks first, as the game does
+    if long_paths.is_link(images):
+        raise LinkedInput(str(images))
     if images.is_dir():
         for path in sorted(images.iterdir(), key=lambda p: p.name):
+            if long_paths.is_link(path):
+                raise LinkedInput(str(path))
             if path.is_file():
                 feed("images", path.name, _file_sha256(path))
     dat = staging.joinpath(*fp_hd_art.FT_DAT)
+    if dat.exists() and (long_paths.inside_link(dat, staging) or long_paths.is_link(dat)):
+        raise LinkedInput(str(dat))
     feed("ft.dat", _file_sha256(dat) if which == "fish" and dat.is_file() else None)
     for entry in package_hd_art.read_listing(art)["pictures"]:
         key = entry["source"]
         if not key.startswith("Images/"):   # read from its own path when no loose picture of its name is found
             source = staging.joinpath(*key.split("/"))
+            if source.exists() and (long_paths.inside_link(source, staging) or long_paths.is_link(source)):
+                raise LinkedInput(str(source))
             feed("picture", key, _file_sha256(source) if source.is_file() else None)
     return digest.hexdigest()
 
@@ -109,6 +137,14 @@ def earlier_state(which: str, previous: Path | None) -> dict | None:
     if (not isinstance(state, dict) or state.get("version") != VERSION or not isinstance(state.get("files"), dict)
             or not isinstance(state.get("result"), dict) or not isinstance(state.get("fingerprint"), str)):
         return None
+    result = state["result"]
+    for key, kind in RESULT_FIELDS.items():        # what the patchers read from it: a broken record installs in full
+        if not isinstance(result.get(key), kind) or isinstance(result.get(key), bool):
+            return None
+    for value in state["files"].values():           # [size, SHA-256] each
+        if (not isinstance(value, list) or len(value) != 2 or not isinstance(value[0], int)
+                or isinstance(value[0], bool) or not isinstance(value[1], str)):
+            return None
     return state
 
 
