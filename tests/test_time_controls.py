@@ -469,15 +469,15 @@ class PlantTests(unittest.TestCase):
 # for these exact DLLs; WarpSymbolTests checks them against a fresh map when the toolset is installed).
 WARP_DLLS = {
     "fish": ("ftfp_ds_store", ROOT / "assets" / "fish_tycoon_ds_store" / "DS Store Items.dll",
-             "77ACA5E4976843BEB0012C3804B555A709F91EC5CFB5A2DC1C8D8DE7C639ED30",
-             {"@on_mouse@20": 0x10001380, "_buy": 0x10002220, "_tank_scene": 0x1002F67C, "_free_on": 0x1002F670,
-              "_money_on": 0x1002F66C, "_warp_on": 0x1002F668, "_page_upgrades": 0x1002F674,
-              "___stdio_common_vswprintf_s": 0x1000FF82}),
+             "12D26B6A8585FDC51363443AA8F2CB0C1F87710D329057FAFE40B592857C610E",
+             {"@on_mouse@20": 0x10001380, "_buy": 0x10002220, "_tank_scene": 0x1003067C, "_free_on": 0x10030670,
+              "_money_on": 0x1003066C, "_warp_on": 0x10030668, "_page_upgrades": 0x10030674,
+              "___stdio_common_vswprintf_s": 0x10010122}),
     "plant": ("ftfp_plant_upgrades", ROOT / "assets" / "plant_tycoon_upgrades" / "Store Upgrades and Items.dll",
-              "F5FDC1852275C064EAFFF67DFE7E196F1B53F089F2A1579665D4E29259B9EA76",
+              "354392E48A374FEFF651294C6CE02E4D3F19530B7F3178337DFE0E598126F0A6",
               {"_on_click": 0x10004740, "_upgrades_view": 0x1002B258, "_boxes": 0x1002B254,
                "_free_upgrades": 0x1002B150, "_money_on": 0x1002B4C8, "_warp_on": 0x1002B480,
-               "___stdio_common_vsprintf_s": 0x100106E1, "___stdio_common_vswprintf_s": 0x10010722}),
+               "___stdio_common_vsprintf_s": 0x10010871, "___stdio_common_vswprintf_s": 0x100108B2}),
 }
 WARP_STALE = ("the committed {name} changed: put its new SHA-256 and the symbols tests/store_emulator.py's "
               "build_with_map gives into WARP_DLLS")
