@@ -159,6 +159,26 @@ class MadeUpArt(unittest.TestCase):
                 self.assertFalse(reused)
                 self.clean()
 
+    def test_an_unreadable_input_installs_in_full_and_records_nothing_to_reuse(self) -> None:
+        real = fast_repatch._file_sha256
+
+        def failing(path, copy_to=None):
+            if Path(path).name == "loose.png":
+                raise PermissionError(path)
+            return real(path, copy_to)
+        fast_repatch._file_sha256 = failing
+        try:
+            new = self.copy("new")
+            state: dict = {}
+            fast_repatch.install_hd("fish", 2, new, False, self.art, self.old, state)
+        finally:
+            fast_repatch._file_sha256 = real
+        self.assertFalse(state["reused"])
+        self.assertIsNone(state["fingerprint"])
+        self.assertEqual(state["files"], fast_repatch.record(self.hd(new)))
+        self.write_marker(new, state)
+        self.assertIsNone(fast_repatch.earlier_state("fish", new))
+
     def test_another_version_installs_in_full(self) -> None:
         self.write_marker(self.old, {**self.old_state, "version": fast_repatch.VERSION + 1})
         self.assertFalse(self.again()[0])

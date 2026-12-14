@@ -139,11 +139,14 @@ def install_hd(which: str, scale: int, staging: Path, blue_dead: bool, art: Path
     same inputs and its files are still exactly the ones it recorded, else from a full install. `state` (when given)
     is filled with the record to keep in the new copy's marker file, and "reused"."""
     staging = Path(staging)
-    made_from = fingerprint(which, scale, staging, art, blue_dead)
+    try:
+        made_from = fingerprint(which, scale, staging, art, blue_dead)
+    except (OSError, ValueError, KeyError, TypeError):  # unreadable: installed in full, and nothing for next time
+        made_from = None
     earlier = earlier_state(which, previous)
     dest = fp_hd_art.hd_folder(which, staging, scale)
     done = None
-    if earlier is not None and earlier["fingerprint"] == made_from:
+    if earlier is not None and made_from is not None and earlier["fingerprint"] == made_from:
         for other in fp_hd_art.SCALES:                          # as fp_hd_art.install: no other scale stays
             if other != scale:
                 shutil.rmtree(fp_hd_art.hd_folder(which, staging, other), ignore_errors=True)
