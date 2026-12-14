@@ -3,7 +3,10 @@
     python -I scripts/release_hard_check.py --head <tested commit> [--dry-run] [--update] [--main origin/main]
                                             [--repo OWNER/NAME] [--work FOLDER]
 
-1. The tip of main contains the tested release head, and their trees are equal (nothing landed untested).
+1. The tip of main contains the tested release head, and their trees are equal (nothing landed untested). Then,
+   still before building, from that commit: CHANGELOG.md's "## Unreleased" section must be empty and the version's
+   section there (a forgotten version raise stops here), and the version's tag must not exist yet, or, with
+   --update, must exist (git ls-remote, so the dry run checks it too).
 2. The release is built from a clean, detached worktree of that main commit (scripts/build_release.py).
 3. Every ZIP is unzipped into an EMPTY folder. The patcher's: `python -I` imports every module in its src folder,
    failing on any that cannot be imported or is loaded from outside the unzipped folder. Each HD art ZIP: its files
@@ -213,6 +216,45 @@ def release_title(version: str) -> str:
     return f"Fish & Plant Tycoon Fix Patcher {version}"
 
 
+def read_at(root: Path, commit: str, path: str) -> str:
+    """A file of `commit`, as text."""
+    return run(["git", "show", f"{commit}:{path}"], root)
+
+
+def version_at(root: Path, commit: str) -> str:
+    """build_release.VERSION at `commit`, read without building."""
+    match = re.search(r'^VERSION = "([^"]+)"', read_at(root, commit, "scripts/build_release.py"), re.M)
+    if not match:
+        raise HardCheckFailed("scripts/build_release.py has no VERSION line")
+    return match.group(1)
+
+
+def check_changelog(text: str, version: str) -> str:
+    """The version's CHANGELOG section; HardCheckFailed while "## Unreleased" still holds entries (they would be
+    left out of the notes: the version was not raised and the entries not moved)."""
+    unreleased = re.search(r"^## Unreleased[ \t]*\r?\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    if unreleased and unreleased.group(1).strip():
+        raise HardCheckFailed(f"CHANGELOG.md has entries under \"## Unreleased\": raise build_release.VERSION past "
+                              f"{version} and move them under that version's heading before releasing")
+    return changelog_section(text, version)
+
+
+def tag_exists(version: str, repo: str | None, root: Path) -> bool:
+    """Whether the remote has the tag `version` (a release's tag)."""
+    remote = f"https://github.com/{repo}.git" if repo else "origin"
+    return bool(run(["git", "ls-remote", "--tags", remote, f"refs/tags/{version}"], root))
+
+
+def check_tag(version: str, update: bool, exists: bool) -> None:
+    """A new release needs a new tag; an update in place needs the release's tag."""
+    if update and not exists:
+        raise HardCheckFailed(f"--update: there is no tag {version}, so no release to update (leave out --update "
+                              "to create it)")
+    if not update and exists:
+        raise HardCheckFailed(f"the tag {version} already exists: raise build_release.VERSION for a new release, or "
+                              f"pass --update to upload {version}'s assets again")
+
+
 # ---- 6-8. GitHub ----------------------------------------------------------------------------------------------------
 
 def publish_commands(version: str, title: str, main_sha: str, notes: Path, assets: list[Path], update: bool,
@@ -262,8 +304,15 @@ def hard_check(head: str, main: str = "origin/main", work: Path | None = None, d
         run(["git", "fetch", "origin", main.split("/", 1)[1]], ROOT)
     main_sha = check_main(ROOT, head, main)
     say(f"1. {main} {main_sha[:10]} contains {head} and has the same tree")
+    version = version_at(ROOT, main_sha)
+    section = check_changelog(read_at(ROOT, main_sha, "CHANGELOG.md"), version)
+    check_tag(version, update, tag_exists(version, repo, ROOT))
+    say(f"1. {version}: CHANGELOG's Unreleased is empty and {version} has its section; the tag "
+        + (f"{version} exists (update in place)" if update else f"{version} is new"))
     tree, manifests = build(ROOT, main_sha, work)
     release = load_build_release(tree)
+    if release.VERSION != version:
+        raise HardCheckFailed(f"the build says {release.VERSION}, the commit {version}")
     outputs = tree / "outputs"
     say(f"2. built {len(manifests)} assets from a clean worktree of {main_sha[:10]}")
     sys.path.insert(0, str(tree / "src"))
@@ -280,7 +329,6 @@ def hard_check(head: str, main: str = "origin/main", work: Path | None = None, d
     say("3. every ZIP checked as unzipped: the patcher's modules import from it; each art ZIP matches its manifest")
     check_sizes(outputs, manifests, release.ASSET_LIMIT)
     say(f"4. every asset is under {release.ASSET_LIMIT:,} bytes")
-    section = changelog_section((tree / "CHANGELOG.md").read_text(encoding="utf-8"), release.VERSION)
     if dry_run:
         notes = release_notes(section, manifests, main_sha)
         say(f"5. (dry run) the title: {title or release_title(release.VERSION)}")

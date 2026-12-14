@@ -151,12 +151,15 @@ class TheGateAndTheNotes(unittest.TestCase):
 class TheDryRun(unittest.TestCase):
     def test_it_never_runs_gh_and_prints_the_notes(self) -> None:
         commands = []
-        release = mock.Mock(NAME="P.zip", VERSION="v1.0.33", ASSET_LIMIT=1_900_000_000)
+        release = mock.Mock(NAME="P.zip", VERSION="v1.0.34", ASSET_LIMIT=1_900_000_000)
         manifests = [{"file": "P.zip", "size": 1, "sha256": "AB" * 32, "entries": []}]
         said = []
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.object(hc, "run", side_effect=lambda args, *a, **k: commands.append(args) or ""), \
                 mock.patch.object(hc, "check_main", return_value="f" * 40), \
+                mock.patch.object(hc, "version_at", return_value="v1.0.34"), \
+                mock.patch.object(hc, "read_at", return_value="## Unreleased\n\n## v1.0.34\n\n- new\n"), \
+                mock.patch.object(hc, "tag_exists", return_value=False), \
                 mock.patch.object(hc, "build", return_value=(ROOT, manifests)), \
                 mock.patch.object(hc, "load_build_release", return_value=release), \
                 mock.patch.object(hc, "unzip", return_value=Path(tmp)), \
@@ -165,6 +168,7 @@ class TheDryRun(unittest.TestCase):
             notes = hc.hard_check("HEAD", "origin/main", Path(tmp), dry_run=True, say=said.append)
         self.assertEqual([c for c in commands if c[0] == "gh"], [])
         self.assertIn("| `P.zip` | 1 |", notes)
+        self.assertTrue(notes.startswith("- new\n"))
         self.assertTrue(said[-1].startswith("5. (dry run) the notes:"))
 
     def test_the_first_failure_stops_it(self) -> None:
@@ -179,6 +183,83 @@ class TheDryRun(unittest.TestCase):
         text = (ROOT / "scripts" / "release_hard_check.py").read_text(encoding="utf-8")
         for pattern in ("C:\\\\", "C:/", "Users", "/home/"):
             self.assertNotIn(pattern, text)
+
+
+class TheGuardsBeforeBuilding(unittest.TestCase):
+    """The main PC, 2026-12-13: refuse while CHANGELOG's Unreleased has entries, refuse a new release whose tag
+    exists and an update whose tag does not, all before anything is built."""
+
+    TEXT = "# Changelog\n\n## Unreleased\n\n## v1.0.34\n\n- new\n\n## v1.0.33\n\n- old\n"
+
+    def test_an_empty_unreleased_passes_and_gives_the_section(self) -> None:
+        self.assertEqual(hc.check_changelog(self.TEXT, "v1.0.34"), "- new")
+        self.assertEqual(hc.check_changelog(self.TEXT.replace("## Unreleased\n\n", ""), "v1.0.34"), "- new")
+        self.assertEqual(hc.check_changelog(self.TEXT.replace("\n", "\r\n"), "v1.0.34"), "- new")
+
+    def test_entries_under_unreleased_are_refused(self) -> None:
+        text = self.TEXT.replace("## Unreleased\n\n", "## Unreleased\n\n- forgotten\n\n")
+        with self.assertRaisesRegex(hc.HardCheckFailed, "entries under \"## Unreleased\""):
+            hc.check_changelog(text, "v1.0.34")
+        with self.assertRaisesRegex(hc.HardCheckFailed, "no \"## v1.0.35\""):
+            hc.check_changelog(self.TEXT, "v1.0.35")
+
+    def test_the_tag_rules(self) -> None:
+        hc.check_tag("v1.0.34", update=False, exists=False)
+        hc.check_tag("v1.0.34", update=True, exists=True)
+        with self.assertRaisesRegex(hc.HardCheckFailed, "tag v1.0.33 already exists"):
+            hc.check_tag("v1.0.33", update=False, exists=True)
+        with self.assertRaisesRegex(hc.HardCheckFailed, "--update: there is no tag v1.0.35"):
+            hc.check_tag("v1.0.35", update=True, exists=False)
+
+    def test_the_version_and_the_tag_are_read_without_building(self) -> None:
+        seen = []
+
+        def run(args, *a, **k):
+            seen.append(args)
+            if args[:2] == ["git", "show"]:
+                return 'X = 1\nVERSION = "v1.0.34"\n'
+            return "abc\trefs/tags/v1.0.34" if args[:2] == ["git", "ls-remote"] else ""
+
+        with mock.patch.object(hc, "run", side_effect=run):
+            self.assertEqual(hc.version_at(ROOT, "f" * 40), "v1.0.34")
+            self.assertTrue(hc.tag_exists("v1.0.34", "o/r", ROOT))
+            self.assertTrue(hc.tag_exists("v1.0.34", None, ROOT))
+        self.assertIn(["git", "show", f"{'f' * 40}:scripts/build_release.py"], seen)
+        self.assertIn(["git", "ls-remote", "--tags", "https://github.com/o/r.git", "refs/tags/v1.0.34"], seen)
+        self.assertIn(["git", "ls-remote", "--tags", "origin", "refs/tags/v1.0.34"], seen)
+        with mock.patch.object(hc, "run", return_value=""):
+            self.assertFalse(hc.tag_exists("v1.0.34", None, ROOT))
+            with self.assertRaisesRegex(hc.HardCheckFailed, "no VERSION line"):
+                hc.version_at(ROOT, "f" * 40)
+
+    def check(self, text: str, tag: bool, update: bool = False):
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(hc, "run", return_value=""), \
+                mock.patch.object(hc, "check_main", return_value="f" * 40), \
+                mock.patch.object(hc, "version_at", return_value="v1.0.34"), \
+                mock.patch.object(hc, "read_at", return_value=text), \
+                mock.patch.object(hc, "tag_exists", return_value=tag), \
+                mock.patch.object(hc, "build") as build:
+            with self.assertRaises(hc.HardCheckFailed) as caught:
+                hc.hard_check("HEAD", "origin/main", Path(tmp), dry_run=True, update=update, say=lambda line: None)
+            build.assert_not_called()
+        return str(caught.exception)
+
+    def test_each_guard_stops_before_the_build(self) -> None:
+        self.assertIn("Unreleased", self.check(self.TEXT.replace("## v1.0.34\n\n- new\n\n", "")
+                                               .replace("## Unreleased\n\n", "## Unreleased\n\n- x\n\n"), False))
+        self.assertIn("already exists", self.check(self.TEXT, tag=True))
+        self.assertIn("--update", self.check(self.TEXT, tag=False, update=True))
+
+    def test_the_main_branchs_changelog_and_version_agree(self) -> None:
+        text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        sys.path.insert(0, str(ROOT / "scripts"))
+        try:
+            import build_release
+        finally:
+            sys.path.remove(str(ROOT / "scripts"))
+        self.assertTrue(hc.check_changelog(text, build_release.VERSION))
+        self.assertIn(f"Current release: **{build_release.VERSION}**", (ROOT / "README.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
