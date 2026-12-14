@@ -77,6 +77,17 @@ the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; th
 - Not cloned: the HD art models (tools/hd-art-models). This laptop's tasks don't run the art pipeline.
 
 ## Other laptop-2 jobs (from laptop 1)
+- 2026-12-14: everything from laptop 2 for v1.0.34's update in place is pushed and handed to laptop 1:
+  - laptop2/junction-safe-walks 61a302f: shared link rule and walks in src/long_paths.py; save_tools, save_backup
+    and save_folder never enter a link; the patchers copy through links and refuse only a loop (matches VV #1037
+    b26a8731). 13 real-junction tests (20 fail on the old code), 107 save tests, 226 patcher tests passed.
+  - laptop2/translation-pr-rework c29c247 (#133): port of VV #1034 594d067; translation-pr on pull_request (read-only),
+    translation-pr-comment on workflow_run, translation-record replaces scan-translations (pushes nothing, fails when
+    translations/manifest.json is stale, uploads it); the release and Download from GitHub... use only files recorded
+    clean. 226 passed, 1 skipped. Bootstrap: the main PC dispatches translation-record and commits the manifest
+    artifact through a PR before the next release build.
+  - Both add a v1.0.34 "### Added after first upload" line, as #132 does: laptop 2 merges main in and keeps one
+    heading after each merge. Worktrees are removed as their PRs merge; scratch is cleared.
 - Plant Tycoon HD art, on branch laptop2/hd-art-pt (from feat/hd-art-swin edf8a5a): 2x pushed (bfdbfab: 251
   pictures, 93 MB, 57 min on the Iris Xe GPU) and 4x pushed (5c898aa: 251 pictures, 283 MB, 74 min). Done;
   laptop 1 checked it and merged it into feat/hd-art-swin (fast-forward to 5c898aa).
