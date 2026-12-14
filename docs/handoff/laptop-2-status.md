@@ -77,6 +77,11 @@ the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; th
 - Not cloned: the HD art models (tools/hd-art-models). This laptop's tasks don't run the art pipeline.
 
 ## Other laptop-2 jobs (from laptop 1)
+- 2026-12-14, final: #133 merged (main 9353763, with the owner's "Yes" on its red self-check); translation-record ran
+  on the push and the main PC commits its manifest through a PR. Laptop 2 has no open work: every worktree and local
+  branch is removed (all were on GitHub), scratch is empty, git storage compacted. Kept in C:\FP Laptop 2 Work\
+  (2.5 GB): repo (this status branch), venv, venv-ci, game-copies and tools, for any follow-up. Next, only on the
+  owner's approval of VV's proposal: the cleanup script.
 - 2026-12-14, later: v1.0.34 released (45a4724). Merged for its update in place: #134 junction-safe walks (with the
   linked data folder fix, VV #1039), #132 Fish Stretch + dotted exe name (laptop 2 added the Codex P1 fix: a re-patch
   copies the last-dot folder's "<Game> Fix Patcher Data" into the first-dot one, never moving or replacing; 5cecae0).
