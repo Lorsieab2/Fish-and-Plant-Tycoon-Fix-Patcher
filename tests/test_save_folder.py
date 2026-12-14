@@ -515,5 +515,126 @@ class CheckRootTests(unittest.TestCase):
             self.assertFalse(any("Cloud syncing" in w for w in warnings))
 
 
+
+def _junction(link: Path, target: Path) -> None:
+    import _winapi
+    _winapi.CreateJunction(str(target), str(link))
+
+
+@unittest.skipUnless(os.name == "nt", "Windows folders")
+class WalkSafetyTests(unittest.TestCase):
+    """PR #129's review: a folder the walk cannot list stops the switch before anything is written (os.walk skipped it
+    silently), and a junction or other link is never entered but reported (os.path.islink misses junctions)."""
+
+    GAME = "Fish Tycoon"
+
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name)
+        self.ldw = self.base / "Documents" / "LDW"
+        self.source = self.ldw / self.GAME
+        self.destination = self.base / "D" / "My Saves" / "LDW" / self.GAME
+        _tree(self.source, {"Fish Tycoon1.ldw": b"slot 1", "Backups/Backup x/Fish Tycoon1.ldw": b"a backup"})
+        sf.remember_roots([])
+        self.addCleanup(sf.remember_roots, [])
+
+    def test_a_folder_that_cannot_be_listed_stops_before_anything_is_written(self) -> None:
+        real = os.walk
+
+        def walk(top, onerror=None, followlinks=False):
+            for item in real(top, onerror=onerror, followlinks=followlinks):
+                if Path(item[0]).name == "Backups":
+                    onerror(PermissionError(13, "Access is denied", item[0]))
+                yield item
+
+        with mock.patch.object(sf.os, "walk", side_effect=walk):
+            with self.assertRaises(sf.SwitchError) as caught:
+                sf.plan_switch(self.source, self.destination)
+        message = str(caught.exception)
+        self.assertIn("could not be read (Access is denied)", message)
+        self.assertIn("NOT changed", message)
+        self.assertIn(str(self.source / "Backups"), message)
+        self.assertNotIn("\\\\?\\", message)                  # shown as the player reads it
+        self.assertFalse(self.destination.parent.exists())
+
+    def test_the_save_folder_backups_in_use_that_cannot_be_listed_stop_it_too(self) -> None:
+        (self.ldw / sf.BACKUPS).mkdir()
+        real = Path.iterdir
+
+        def iterdir(path):
+            if path.name == sf.BACKUPS:
+                raise PermissionError(13, "Access is denied", str(path))
+            return real(path)
+
+        with mock.patch.object(Path, "iterdir", iterdir):
+            with self.assertRaisesRegex(sf.SwitchError, "could not be read"):
+                sf.plan_switch(self.source, self.destination)
+
+    def test_another_roots_backups_out_of_reach_are_reported_not_fatal(self) -> None:
+        elsewhere = self.base / "E" / "Unplugged"
+        (elsewhere / "LDW" / sf.BACKUPS).mkdir(parents=True)
+        real = Path.iterdir
+
+        def iterdir(path):
+            if path.name == sf.BACKUPS and "Unplugged" in str(path):
+                raise OSError(21, "The device is not ready", str(path))
+            return real(path)
+
+        with mock.patch.object(Path, "iterdir", iterdir):
+            plan = sf.plan_switch(self.source, self.destination, other_roots=[elsewhere])
+        self.assertEqual(len(plan.files), 2)
+        self.assertEqual(plan.skipped, [elsewhere / "LDW" / sf.BACKUPS])
+
+    def test_a_junction_is_skipped_and_reported_never_entered(self) -> None:
+        outside = self.base / "Outside"
+        _tree(outside, {"not a save.txt": b"somewhere else"})
+        _junction(self.source / "Elsewhere", outside)
+        _junction(self.source / "Loop", self.source.parent)        # entering it would loop
+        stamp = f"{self.GAME} 2026-12-01 10-00"
+        (self.ldw / sf.BACKUPS).mkdir()
+        _junction(self.ldw / sf.BACKUPS / stamp, outside)
+        self.assertTrue(sf.is_link(self.source / "Elsewhere"))
+        self.assertFalse(os.path.islink(self.source / "Elsewhere"))  # what the old check used
+        self.assertFalse(sf.is_link(self.source / "Backups"))
+        plan = sf.plan_switch(self.source, self.destination)
+        self.assertEqual(sorted(str(p) for p in plan.files),
+                         [f"{self.GAME}\\Backups\\Backup x\\Fish Tycoon1.ldw", f"{self.GAME}\\Fish Tycoon1.ldw"])
+        self.assertEqual(sorted(plan.skipped), sorted([self.source / "Elsewhere", self.source / "Loop",
+                                                       self.ldw / sf.BACKUPS / stamp]))
+        logged: list[str] = []
+        sf.apply_switch(plan, log=logged.extend)
+        self.assertEqual(sum("Not entered" in line for line in logged), 3)
+        self.assertFalse((self.destination / "Elsewhere").exists())
+        self.assertEqual((outside / "not a save.txt").read_bytes(), b"somewhere else")
+
+    def test_paths_are_shown_without_the_long_path_prefix(self) -> None:
+        self.assertEqual(sf.shown_path(sf.long_path("C:\\Saves\\LDW")), "C:\\Saves\\LDW")
+        self.assertEqual(sf.shown_path(sf.long_path("\\\\server\\share\\LDW")), "\\\\server\\share\\LDW")
+
+    def test_only_name_surrogate_reparse_points_are_links(self) -> None:
+        # OneDrive's Files On-Demand folders are reparse points too, and hold real saves: those are entered.
+        folder = self.source / "Backups"
+        cases = ((0x10, 0, False), (0x410, 0x9000601A, False),          # a plain folder; a cloud placeholder
+                 (0x410, 0xA0000003, True), (0x410, 0xA000000C, True))  # a junction; a symbolic link
+        real = os.stat
+        for attributes, tag, link in cases:
+            with self.subTest(tag=hex(tag)):
+                st = real(folder, follow_symlinks=False)
+                fake = mock.Mock(st_mode=st.st_mode, st_file_attributes=attributes, st_reparse_tag=tag)
+                with mock.patch.object(sf.os, "stat", return_value=fake):
+                    self.assertEqual(sf.is_link(folder), link)
+
+    def test_the_window_stops_on_a_planning_error_and_names_what_was_skipped(self) -> None:
+        text = (ROOT / "src" / "save_folder_window.py").read_text(encoding="utf-8")
+        self.assertEqual(text.count("plan = sf.plan_switch("), 2)
+        self.assertEqual(text.count("    except sf.SwitchError as exc:\n"), 2)
+        self.assertEqual(text.count("lines += skipped_lines(plan)"), 2)
+        import save_folder_window as window
+        plan = mock.Mock(skipped=[Path("C:/a"), Path("C:/b")])
+        self.assertIn("Not copied: 2 folder(s)", window.skipped_lines(plan)[0])
+        self.assertEqual(window.skipped_lines(mock.Mock(skipped=[])), [])
+
+
 if __name__ == "__main__":
     unittest.main()

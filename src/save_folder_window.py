@@ -124,7 +124,12 @@ def change(app, exe: Path, root: str | None, remember: Callable[[Path], None]) -
         if new_root is not None:
             remember(new_root)
         return True
-    plan = sf.plan_switch(old_folder, new_folder, exe=exe, other_roots=known_roots(documents))
+    try:
+        plan = sf.plan_switch(old_folder, new_folder, exe=exe, other_roots=known_roots(documents))
+    except sf.SwitchError as exc:
+        sf.switch_log(exe, [f"Switch to {new_folder} stopped before copying: {exc}"])
+        messagebox.showerror(TITLE, str(exc), parent=app)
+        return False
     keep = sf.KEEP_COPIED
     if plan.clashes:
         keep = ask_about_clashes(app, plan)
@@ -152,8 +157,18 @@ def change(app, exe: Path, root: str | None, remember: Callable[[Path], None]) -
         lines.append(f"Kept {len(result.kept)} file(s) that were already in the new folder.")
     if result.backup is not None:
         lines.append(f"The older copies of the files that were already there are in {result.backup}.")
+    lines += skipped_lines(plan)
     messagebox.showinfo(TITLE, "\n\n".join(lines), parent=app)
     return True
+
+
+def skipped_lines(plan) -> list[str]:
+    """What the copy did not enter (links, junctions, another root's backups out of reach), for the message."""
+    if not plan.skipped:
+        return []
+    shown = "\n".join(str(p) for p in plan.skipped[:5]) + ("\n..." if len(plan.skipped) > 5 else "")
+    return [f"Not copied: {len(plan.skipped)} folder(s) that are links or junctions to somewhere else, or another "
+            f"save root's backups that could not be reached (all in the switch log):\n{shown}"]
 
 
 def copy_now(app, exe: Path) -> bool:
@@ -183,7 +198,13 @@ def copy_now(app, exe: Path) -> bool:
         messagebox.showerror(TITLE, "Close the game first: files can only be copied while it is closed.",
                              parent=app)
         return False
-    plan = sf.plan_switch(source, destination, exe=exe, other_roots=known_roots(documents))
+    try:
+        plan = sf.plan_switch(source, destination, exe=exe, other_roots=known_roots(documents))
+    except sf.SwitchError as exc:
+        sf.switch_log(exe, [f"Copy Everything Here Now from {previous_base} stopped before copying: {exc}"])
+        messagebox.showerror(TITLE, str(exc).replace("the save folder was NOT changed", "nothing changed"),
+                             parent=app)
+        return False
     if not plan.files:
         sf.switch_log(exe, [f"Copy Everything Here Now from {previous_base}: nothing new "
                             f"({len(plan.same)} file(s) already here, identical)."])
@@ -212,6 +233,7 @@ def copy_now(app, exe: Path) -> bool:
         lines.append(f"Kept {len(result.kept)} file(s) that were already here.")
     if result.backup is not None:
         lines.append(f"The older copies of the files that were already here are in {result.backup}.")
+    lines += skipped_lines(plan)
     messagebox.showinfo(TITLE, "\n\n".join(lines), parent=app)
     return True
 
