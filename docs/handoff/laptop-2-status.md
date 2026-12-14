@@ -77,6 +77,12 @@ the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; th
 - Not cloned: the HD art models (tools/hd-art-models). This laptop's tasks don't run the art pipeline.
 
 ## Other laptop-2 jobs (from laptop 1)
+- 2026-12-14, later: v1.0.34 released (45a4724). Merged for its update in place: #134 junction-safe walks (with the
+  linked data folder fix, VV #1039), #132 Fish Stretch + dotted exe name (laptop 2 added the Codex P1 fix: a re-patch
+  copies the last-dot folder's "<Game> Fix Patcher Data" into the first-dot one, never moving or replacing; 5cecae0).
+  #133 translation rework (343d305, main 65ec003 merged in; the release now REFUSES an unlisted translation, as VV
+  #1040) waits for the owner's OK on its own red translation-pr check, then the manifest bootstrap. Worktrees left:
+  laptop2-translation-pr-rework only; scratch is empty.
 - 2026-12-14: everything from laptop 2 for v1.0.34's update in place is pushed and handed to laptop 1:
   - laptop2/junction-safe-walks 61a302f: shared link rule and walks in src/long_paths.py; save_tools, save_backup
     and save_folder never enter a link; the patchers copy through links and refuse only a loop (matches VV #1037
