@@ -1,79 +1,98 @@
-name: Translation pull request
+name: translation-pr
 
-# Every pull request that touches translations/ (the public translations folder, see
-# translations/README.md) gets two checks, in this order:
+# A pull request that adds or changes a file in the public translations/ folder (translations/README.md explains
+# it). One check, in two steps:
+#   1. shape    -- every changed file's shape (translations/fish/ or translations/plant/, a .tsv or .txt name,
+#                  UTF-8, at most 2 MB; README.md, the .gitkeep files and manifest.json are the maintainers'):
+#                  scripts/translation_submissions.py shape.
+#   2. validate -- only after the shape passed: the patcher's own validator (scripts/check_translation_pr.py
+#                  validate, src/translation_public.py, src/translation_format.py), each refusal naming its line.
+# The result is kept as the run's "translation-check-result" download (result.json), and translation-pr-comment.yml
+# (on workflow_run) comments it on the pull request. The owner accepts by merging. There is no label path here:
+# the accept-translation label is for issues only (accept-translation.yml).
 #
-# 1. "scan": every submitted file is pre-checked (a UTF-8 .tsv or .txt of at most 2 MB under
-#    translations/fish/ or translations/plant/, nothing else) and sent to VirusTotal
-#    (scripts/virustotal_scan.py). Any engine that flags it, or no answer at all, fails.
-# 2. "validate" (needs: scan): the format, keys, placeholders, person and number choices and email
-#    addresses (scripts/check_translation_pr.py), each refusal naming its line.
-# Both comment their result on the pull request. The owner accepts by merging; the
-# "accept-translation" label runs both checks again.
+# There is NO VirusTotal scan here. This workflow used to run on pull_request_target, with the VT_API_KEY secret
+# and write permissions; GitHub now refuses that trigger on public repositories by default (enforced from
+# 2026-12-02). A pull request's checks get no secrets, so the scan happens after the merge: translation-record.yml
+# (push to main, with VT_API_KEY) scans every file and leaves any flagged or unscanned file out of
+# translations/manifest.json; the release ships, and Download from GitHub... offers, only files listed clean there.
 #
-# SECURITY. pull_request_target runs THIS file and the scripts from the BASE branch, so a pull
-# request from a fork can be commented on. The pull request's code is never checked out or run:
-# actions/checkout takes the base branch (no ref), and the changed files are fetched only through
-# the GitHub API, as data, at most 2 MB each. Nothing from the pull request is ever put into a shell
-# command: the scripts read the event file themselves. The VirusTotal key reaches only the scan step,
-# as an environment variable.
-#
-# STALE RUNS. Each run checks one commit: the head commit named in its event. A newer push cancels
-# the older run (concurrency, cancel-in-progress), and both scripts ask GitHub again which commit
-# the pull request is at after fetching, after scanning and just before commenting; when it moved,
-# the older run comments nothing and fails ("not checked"), so a result never speaks for a commit
-# it did not check. Every comment names the commit it checked. Labels other than
-# accept-translation get a concurrency group of their own, so they never cancel a real check.
-
+# SAFETY RULES (GitHub runs this workflow as the pull request has it, from a fork too; every rule must keep holding):
+# 1. No secrets and no write access: the token can only read (contents, pull-requests), no secrets.* is named, and
+#    every checkout keeps no credentials. The job cannot comment; translation-pr-comment.yml does, and treats this
+#    run's result as data from a stranger (scripts/translation_pr_comment.py).
+# 2. The pull request's translations/ files are read as DATA only: the default branch is checked out (never the pull
+#    request's head or merge ref), and the files' blobs are fetched by SHA through the GitHub API
+#    (scripts/translation_submissions.py fetch-pr) into a scratch folder under numbered names, then decoded as
+#    text and parsed. Every path is checked first. A pull request that changes anything outside translations/ is
+#    refused, and translation-pr-comment.yml shows no result for it.
+# 3. No pull-request-controlled text (title, body, file names, branch names) is interpolated into a run: script;
+#    what a step needs arrives through env: only.
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, labeled]
+  pull_request:
+    types: [opened, synchronize, reopened]
     paths:
-      - "translations/**"
+      - 'translations/**'
 
 permissions:
   contents: read
-  pull-requests: write
-  issues: write
+  pull-requests: read
 
+# One run per pull request at a time; a newer commit's run waits for the running one.
 concurrency:
-  group: translation-pr-${{ github.event.pull_request.number }}-${{ (github.event.action != 'labeled' || github.event.label.name == 'accept-translation') && 'check' || github.run_id }}
-  cancel-in-progress: true
+  group: translation-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
 
 jobs:
-  scan:
-    if: github.event.action != 'labeled' || github.event.label.name == 'accept-translation'
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
-
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-
-      - name: Scan the submitted files with VirusTotal (as data only)
+          python-version: '3.12'
+      - name: Fetch the submitted files as data
+        id: fetch
+        shell: bash
         env:
-          VT_API_KEY: ${{ secrets.VT_API_KEY }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python -I scripts/virustotal_scan.py --pr "$RUNNER_TEMP/scan"
-
-  validate:
-    needs: scan
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Check the translation files (as data only, at most 2 MB each)
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          WORK: ${{ runner.temp }}/submission
+        run: python -I scripts/translation_submissions.py fetch-pr
+      - name: Check each file's shape
+        id: shape
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python -I scripts/check_translation_pr.py "$RUNNER_TEMP/translation"
+          WORK: ${{ runner.temp }}/submission
+        run: python -I scripts/translation_submissions.py shape
+      - name: Validate
+        id: validate
+        shell: bash
+        env:
+          WORK: ${{ runner.temp }}/submission
+        run: python -I scripts/translation_submissions.py validate
+      - name: Write the result
+        if: always()
+        shell: bash
+        env:
+          WORK: ${{ runner.temp }}/submission
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          FETCH: ${{ steps.fetch.outcome }}
+          SHAPE: ${{ steps.shape.outcome }}
+          VALIDATE: ${{ steps.validate.outcome }}
+        run: python -I scripts/translation_submissions.py result
+      - name: Keep the result for the comment
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: translation-check-result
+          path: ${{ runner.temp }}/submission/result/result.json
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true   # a re-run's result replaces the earlier attempt's

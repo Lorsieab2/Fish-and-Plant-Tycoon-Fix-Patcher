@@ -5,9 +5,13 @@
   and asks the commits API when each file last changed (for display).
 * A file the player already has is compared by content: the contents API's "sha" is the git blob
   SHA-1 of the file, so a local copy whose blob SHA differs is "Update available".
+* Only files that translations/manifest.json (the record the translation-record workflow regenerates
+  after every change, committed through a pull request) lists as scanned clean by VirusTotal are
+  offered; with no record, nothing is.
 * Downloading reads at most MAX_BYTES from raw.githubusercontent.com, checks the bytes are the ones
-  GitHub listed (blob SHA), then checks them as DATA ONLY with the public folder's own validator
-  (src/translation_public.py) before anything is written into the player's translations/<game>/.
+  GitHub listed (blob SHA) AND the ones the record lists clean (SHA-256), then checks them as DATA
+  ONLY with the public folder's own validator (src/translation_public.py) before anything is written
+  into the player's translations/<game>/.
 
 Only api.github.com and raw.githubusercontent.com are ever contacted (https, a timeout, redirects
 only between those two). Nothing about the player is sent: no login, no token, no git or GitHub
@@ -17,6 +21,8 @@ credentials are ever read, and the requests carry only a User-Agent naming the p
 from __future__ import annotations
 
 from dataclasses import dataclass
+import base64
+import binascii
 import datetime as _dt
 import json
 import os
@@ -59,6 +65,7 @@ class Remote:
     size: int
     download_url: str
     changed: str = ""            # "2026-11-02" (the last commit that changed it), "" when unknown
+    sha256: str = ""             # the SHA-256 translations/manifest.json records as scanned clean
 
 
 @dataclass
@@ -121,10 +128,34 @@ def folder_url(game: str) -> str:
     return f"{API}/repos/{REPOSITORY}/contents/{tp.FOLDER}/{game}"
 
 
+def manifest_url() -> str:
+    return f"{API}/repos/{REPOSITORY}/contents/{tp.MANIFEST}"
+
+
+def scanned(opener=None) -> dict:
+    """The record of scanned files, translations/manifest.json on the default branch ({} when there is
+    none yet: then nothing is offered)."""
+    try:
+        reply = json.loads(get(manifest_url(), LIST_LIMIT, opener=opener).decode("utf-8"))
+    except NotFound:
+        return {}
+    except ValueError:
+        raise GitHubProblem("GitHub's list of scanned translations could not be read. Try again later.") from None
+    try:
+        content = base64.b64decode(str(reply.get("content", "")), validate=False) if isinstance(reply, dict) else b""
+    except (binascii.Error, ValueError):
+        content = b""
+    return tp.manifest_files(content)
+
+
 def list_remote(game: str, opener=None) -> list[Remote]:
-    """The translations in translations/<game>/ on the default branch ([] when there is none yet)."""
+    """The translations in translations/<game>/ on the default branch that the record lists as scanned
+    clean ([] when there is none yet)."""
     if game not in tp.GAMES:
         raise GitHubProblem(f"Unknown game {game!r}.")
+    record = scanned(opener)
+    if not record:
+        return []
     try:
         data = get(folder_url(game), LIST_LIMIT, opener=opener)
     except NotFound:
@@ -147,7 +178,11 @@ def list_remote(game: str, opener=None) -> list[Remote]:
                 or not 0 < size <= MAX_BYTES or parts.scheme != "https" or parts.hostname != "raw.githubusercontent.com"
                 or not parts.path.startswith(raw_prefix)):
             continue
-        found.append(Remote(game, name, f"{tp.FOLDER}/{game}/{name}", sha, size, url))
+        path = f"{tp.FOLDER}/{game}/{name}"
+        digest = tp.recorded_sha256(record, path)
+        if not digest:
+            continue                                # not scanned clean: never offered
+        found.append(Remote(game, name, path, sha, size, url, sha256=digest))
     return sorted(found, key=lambda r: r.name.casefold())
 
 
@@ -215,10 +250,15 @@ def download(remote: Remote, folder: Path | None = None, opener=None) -> Path:
     ("<code>-<credit slug>.tsv", then "-2"...), checked against every name in the folders."""
     if not tp.is_translation_name(remote.name) or remote.game not in tp.GAMES:
         raise GitHubProblem(f"{remote.name}: not a translation file.")
+    if len(remote.sha256) != 64:
+        raise GitHubProblem(f"{remote.name}: not on GitHub's list of scanned translations; nothing was installed.")
     data = get(remote.download_url, MAX_BYTES, accept="application/octet-stream", opener=opener)
     if tp.blob_sha(data) != remote.sha:
         raise GitHubProblem(f"{remote.name}: the download is not the file GitHub listed (it may have just "
                             "changed). Press Refresh and try again.")
+    if not tp.sha256_matches(data, remote.sha256):
+        raise GitHubProblem(f"{remote.name}: the download is not the file that was scanned (its SHA-256 differs "
+                            "from GitHub's record); nothing was installed.")
     result = tp.check_file(remote.path, data)
     if not result.ok:
         raise GitHubProblem(f"{remote.name} was not installed:\n" + "\n".join(result.problems[:20]))

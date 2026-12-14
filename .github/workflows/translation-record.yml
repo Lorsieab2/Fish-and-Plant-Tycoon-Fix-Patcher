@@ -1,0 +1,92 @@
+name: translation-record
+
+# The record of scanned translations, translations/manifest.json. When translations/ changes on the default branch
+# (the owner merged a translation pull request, or committed one), every translation file there is validated and,
+# where its SHA-256 is not already recorded clean, scanned with VirusTotal (scripts/translation_submissions.py
+# record, which uses scripts/virustotal_scan.py); the manifest is regenerated with each clean, valid file's path,
+# sha256, scan date, verdict, game, language, code and credit. The release (scripts/build_release.py) ships, and
+# the patcher's Download from GitHub... offers, only files whose SHA-256 is listed clean in it. A flagged, refused
+# or unscanned file is left out, named in the run's summary, and fails the run so the owner sees it. (This replaces
+# scan-translations.yml, which scanned the pushed files and recorded nothing.)
+#
+# This workflow pushes NOTHING (the owner's choice: no workflow writes to the repository; the branch ruleset also
+# refuses bot pushes). It regenerates the manifest and compares it with the committed one. If they match it passes;
+# if they differ, or no manifest is committed yet, it FAILS and prints the difference. Every run that got that far
+# keeps the regenerated manifest as its "translation-manifest" download. To bring the record up to date, commit
+# that file as translations/manifest.json through a pull request (or run
+# `VT_API_KEY=<key> python -I scripts/translation_submissions.py record` yourself and commit the result).
+#
+# workflow_dispatch (Actions, translation-record, Run workflow) does the same on demand: that is how the first
+# manifest is made (main had translations before there was a record).
+#
+# Security: this runs on the repository's own default branch (trusted code); the translation files are only read
+# as data. The token can only read. VT_API_KEY is a secret passed as an environment variable to the one step that
+# needs it and never printed.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'translations/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: translation-record
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Scan and validate every translation; write the manifest
+        id: record
+        shell: bash
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+          WORK: ${{ runner.temp }}/record
+        run: python -I scripts/translation_submissions.py record
+      - name: Check that the committed manifest is current
+        id: check
+        if: always() && steps.record.outputs.written == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          manifest="translations/manifest.json"
+          if [ -z "$(git status --porcelain -- "$manifest")" ]; then
+            echo "The committed translation record is current."
+            exit 0
+          fi
+          # A manifest that was never committed shows as a diff too.
+          git add --intent-to-add -- "$manifest"
+          git --no-pager diff -- "$manifest" > "$RUNNER_TEMP/manifest.diff"
+          message="translation record out of date: commit this run's translation-manifest download as $manifest through a pull request (or run 'python -I scripts/translation_submissions.py record' yourself with the VirusTotal key and commit the result)"
+          echo "::error::${message}"
+          git --no-pager diff --stat -- "$manifest"
+          head -n 200 "$RUNNER_TEMP/manifest.diff"
+          {
+            echo "### Translation record out of date"
+            echo
+            echo "${message}"
+            echo
+            echo '```'
+            git --no-pager diff --stat -- "$manifest"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+      - name: Keep the regenerated manifest
+        if: always() && steps.record.outputs.written == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: translation-manifest
+          path: translations/manifest.json
+          if-no-files-found: error
+          retention-days: 30

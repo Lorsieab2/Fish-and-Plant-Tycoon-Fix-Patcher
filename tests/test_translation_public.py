@@ -1,9 +1,11 @@
 """The public translations folder (translations/<game>/<code>.tsv): its README, its names, the
-data-only check, the pull-request validator and its workflow, the VirusTotal scan (mocked), the
-release's "(TEST)" rule, and the Translations window's Download from GitHub... (mocked HTTP)."""
+data-only check, the pull-request validator and its workflows, the VirusTotal scan (mocked), the
+release's "(TEST)" and record rules, and the Translations window's Download from GitHub... (mocked
+HTTP)."""
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 from pathlib import Path
@@ -45,6 +47,18 @@ def translation(game: str = "fish", language: str = "Français", code: str = "fr
 
 def on(flow: dict):
     return flow[True] if True in flow else flow["on"]       # YAML 1.1 reads "on" as True
+
+
+def record(files: dict[str, bytes], verdict: str = "clean") -> dict:
+    """A translations/manifest.json "files" table listing these files ({repository path: bytes})."""
+    return {path: {"sha256": tp.sha256(data), "scanned": "2026-12-14T00:00:00Z", "verdict": verdict,
+                   "detail": "0 of 70 engines flagged it", "game": path.split("/")[1]}
+            for path, data in files.items()}
+
+
+def write_record(root: Path, files: dict[str, bytes], verdict: str = "clean") -> None:
+    (root / "translations").mkdir(parents=True, exist_ok=True)
+    (root / tp.MANIFEST).write_text(json.dumps({"files": record(files, verdict)}), encoding="utf-8")
 
 
 # --------------------------------------------------------------------------- README and docs
@@ -197,21 +211,88 @@ class Check(unittest.TestCase):
 
 
 class Release(unittest.TestCase):
-    def test_test_files_never_ship_and_accepted_ones_do(self) -> None:
-        import build_release
+    def tree(self) -> tuple[Path, dict]:
         root = Path(tempfile.mkdtemp())
         fish, plant = root / "translations" / "fish", root / "translations" / "plant"
         fish.mkdir(parents=True)
         plant.mkdir(parents=True)
-        (fish / "fr.tsv").write_bytes(translation())
-        (fish / "Fish Tycoon - Deutsch.txt").write_bytes(translation(language="Deutsch", code="de"))
-        (fish / "de.tsv").write_bytes(translation(language="(TEST) Deutsch", code="de"))
-        (fish / "es.tsv").write_bytes(translation(language="Español", code="es", translator="(TEST) Bot"))
-        (plant / "it-test.tsv").write_bytes(translation(game="plant", language="Italiano", code="it"))
+        files = {"translations/fish/fr.tsv": translation(),
+                 "translations/fish/Fish Tycoon - Deutsch.txt": translation(language="Deutsch", code="de"),
+                 "translations/fish/de.tsv": translation(language="(TEST) Deutsch", code="de"),
+                 "translations/fish/es.tsv": translation(language="Español", code="es", translator="(TEST) Bot"),
+                 "translations/plant/it-test.tsv": translation(game="plant", language="Italiano", code="it")}
+        for path, data in files.items():
+            (root / path).write_bytes(data)
         (plant / ".gitkeep").write_bytes(b"")
         (root / "translations" / "README.md").write_text("x", encoding="utf-8")
-        files = build_release.shipped_translations(root)
-        self.assertEqual(files, ["translations/fish/Fish Tycoon - Deutsch.txt", "translations/fish/fr.tsv"])
+        return root, files
+
+    def test_test_files_never_ship_and_accepted_ones_do(self) -> None:
+        import build_release
+        root, files = self.tree()
+        write_record(root, files)
+        shipped = build_release.shipped_translations(root)
+        self.assertEqual(shipped, ["translations/fish/Fish Tycoon - Deutsch.txt", "translations/fish/fr.tsv"])
+        build_release.assert_translations_shippable(shipped, root)                # all recorded clean: no refusal
+
+    def test_the_build_refuses_a_translation_not_recorded_clean_with_these_bytes(self) -> None:
+        """The release gap (as the Virtual Villagers patcher's #1040): a translation ships only once
+        translation-record.yml's record, committed through a pull request, lists its exact bytes as scanned clean
+        by VirusTotal, and it passes the validator. Anything else STOPS the build, naming every such file: a
+        refusal cannot go unnoticed, where a left-out translation could. (TEST) files need no record."""
+        import build_release
+        root, files = self.tree()
+        shipped = build_release.shipped_translations(root)
+        fr, de = "translations/fish/fr.tsv", "translations/fish/Fish Tycoon - Deutsch.txt"
+
+        def refusal() -> str:
+            with self.assertRaises(RuntimeError) as caught:
+                build_release.assert_translations_shippable(shipped, root)
+            return str(caught.exception)
+
+        self.assertIn("manifest.json could not be read", refusal())                # no record at all
+        write_record(root, {fr: files[fr]})
+        self.assertIn(f"{de} (not listed)", refusal())
+        self.assertNotIn(fr, refusal().split(":", 1)[1])
+        write_record(root, {fr: files[fr], de: files[de]})
+        build_release.assert_translations_shippable(shipped, root)
+        (root / fr).write_bytes(translation(texts=("Âge :", "")))                 # changed since the scan
+        self.assertIn(f"{fr} (its SHA-256 is not the one listed)", refusal())
+        (root / fr).write_bytes(files[fr])
+        write_record(root, files, verdict="flagged")
+        self.assertIn(f"{fr} (listed as 'flagged', not clean)", refusal())
+        (root / tp.MANIFEST).write_text("not json", encoding="utf-8")
+        self.assertIn(f"{fr} (not listed)", refusal())
+        # Recorded clean but refused by the validator (an email address).
+        bad = translation(language="Deutsch", code="de", texts=("x@example.com", ""))
+        (root / de).write_bytes(bad)
+        write_record(root, {fr: files[fr], de: bad})
+        self.assertIn(f"{de} (refused by the validator", refusal())
+        self.assertIn("translation-record", refusal())
+        build_release.assert_translations_shippable([], root)                     # nothing to ship: nothing needed
+
+    def test_the_release_plan_runs_the_refusal(self) -> None:
+        import build_release
+        with mock.patch.object(build_release, "shipped_translations", return_value=["translations/fish/fr.tsv"]), \
+                mock.patch.object(build_release, "assert_translations_shippable",
+                                  side_effect=RuntimeError("refused")) as check, \
+                mock.patch.object(build_release, "hd_art_sets", return_value={}):
+            with self.assertRaisesRegex(RuntimeError, "refused"):
+                build_release.release_plan(make=False)
+        check.assert_called_once_with(["translations/fish/fr.tsv"])
+
+    def test_the_manifest_helpers(self) -> None:
+        digest = tp.sha256(b"abc")
+        self.assertTrue(tp.listed_clean({"verdict": "clean", "sha256": digest}))
+        for entry in (None, "clean", {"verdict": "clean"}, {"verdict": "clean", "sha256": "x"},
+                      {"verdict": "flagged", "sha256": digest}, {"verdict": "Clean", "sha256": digest}):
+            self.assertFalse(tp.listed_clean(entry), entry)
+        self.assertTrue(tp.sha256_matches(b"abc", digest))
+        self.assertTrue(tp.sha256_matches(b"abc", digest.upper()))
+        self.assertFalse(tp.sha256_matches(b"abd", digest))
+        self.assertEqual(tp.manifest_files(b'{"files": {"translations/fish/fr.tsv": {"verdict": "clean"}, "x": 1}}'),
+                         {"translations/fish/fr.tsv": {"verdict": "clean"}})
+        self.assertEqual(tp.manifest_files(b"[]"), {})
 
     def test_the_real_release_list_has_no_test_file(self) -> None:
         import build_release
@@ -231,6 +312,13 @@ class Workflows(unittest.TestCase):
         text = (WORKFLOWS / name).read_text(encoding="utf-8")
         return yaml.safe_load(text), text
 
+    @staticmethod
+    def body(text: str) -> str:
+        """The workflow without its comment lines and trailing comments."""
+        import re
+        return "\n".join(re.sub(r"\s+#\s.*$", "", line) for line in text.splitlines()
+                         if not line.lstrip().startswith("#"))
+
     def assert_no_shell_interpolation(self, flow: dict) -> None:
         for job in flow["jobs"].values():
             for step in job["steps"]:
@@ -244,38 +332,82 @@ class Workflows(unittest.TestCase):
             if "secrets.VT_API_KEY" in line:
                 self.assertRegex(line.strip(), r"^VT_API_KEY: \$\{\{ secrets\.VT_API_KEY \}\}$")
 
-    def test_pr_validator_triggers_and_permissions(self) -> None:
+    def test_pr_check_triggers_and_permissions(self) -> None:
+        """Plain pull_request (GitHub refuses pull_request_target on public repositories by default): a
+        read-only token, no secrets, no label path."""
         flow, text = self.load("translation-pr.yml")
-        self.assertEqual(on(flow), {"pull_request_target": {"types": ["opened", "synchronize", "reopened", "labeled"],
-                                                            "paths": ["translations/**"]}})
-        self.assertEqual(flow["permissions"], {"contents": "read", "pull-requests": "write", "issues": "write"})
+        self.assertEqual(flow["name"], "translation-pr")
+        self.assertEqual(on(flow), {"pull_request": {"types": ["opened", "synchronize", "reopened"],
+                                                     "paths": ["translations/**"]}})
+        self.assertEqual(flow["permissions"], {"contents": "read", "pull-requests": "read"})
         for job in flow["jobs"].values():
             self.assertNotIn("permissions", job)
-        self.assertIn("accept-translation", flow["jobs"]["scan"]["if"])
+            self.assertNotIn("if", job)
+        body = self.body(text)
+        for forbidden in ("secrets.", "VT_API_KEY", "virustotal_scan", "labeled", ": write", "git push", "gh "):
+            self.assertNotIn(forbidden, body)
 
     def test_pr_code_is_never_checked_out(self) -> None:
         flow, text = self.load("translation-pr.yml")
         for job in flow["jobs"].values():
             for step in job["steps"]:
                 if str(step.get("uses", "")).startswith("actions/checkout"):
-                    self.assertNotIn("ref", step.get("with", {}))
-                    self.assertNotIn("repository", step.get("with", {}))
-                    self.assertFalse(step["with"]["persist-credentials"])
-        for field in ("head.ref", "head.sha", "head.repo", "pull_request.title", "pull_request.body", "merge"):
-            self.assertNotIn(field, text)
-        self.assertNotIn("git fetch", text)
-        self.assertNotIn("pip install", text)
+                    self.assertEqual(step["with"], {"ref": "${{ github.event.repository.default_branch }}",
+                                                    "persist-credentials": False})
+        # The head commit reaches the result step as data only (compared with the API by the commenter).
+        body = self.body(text)
+        self.assertEqual(body.count("head.sha"), 1)
+        self.assertIn("PR_HEAD: ${{ github.event.pull_request.head.sha }}", body)
+        for field in ("head.ref", "head.repo", "pull_request.title", "pull_request.body", "merge", "git fetch",
+                      "git checkout", "pip install"):
+            self.assertNotIn(field, body)
 
-    def test_scan_runs_before_the_validator(self) -> None:
+    def test_pr_steps_fetch_shape_validate_result(self) -> None:
         flow, text = self.load("translation-pr.yml")
-        self.assertEqual(flow["jobs"]["validate"]["needs"], "scan")
-        self.assertIn("scripts/virustotal_scan.py --pr", text)
-        self.assertIn("python -I scripts/check_translation_pr.py", text)
+        [job] = flow["jobs"].values()
+        runs = [s["run"] for s in job["steps"] if "run" in s]
+        self.assertEqual(runs, [f"python -I scripts/translation_submissions.py {c}"
+                                for c in ("fetch-pr", "shape", "validate", "result")])
+        result = next(s for s in job["steps"] if s.get("run", "").endswith(" result"))
+        self.assertEqual(result["if"], "always()")
+        upload = job["steps"][-1]
+        self.assertEqual(upload["if"], "always()")
+        self.assertEqual(upload["with"]["name"], "translation-check-result")
+        self.assert_no_shell_interpolation(flow)
+
+    def test_record_regenerates_and_compares_and_pushes_nothing(self) -> None:
+        flow, text = self.load("translation-record.yml")
+        self.assertFalse((WORKFLOWS / "scan-translations.yml").exists())          # replaced by the record
+        self.assertEqual(on(flow), {"push": {"branches": ["main"], "paths": ["translations/**"]},
+                                    "workflow_dispatch": None})
+        self.assertEqual(flow["permissions"], {"contents": "read"})
+        body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+        for forbidden in ("contents: write", "git push", "git commit", "git config", "gh pr", "gh api",
+                          "persist-credentials: true", "pull_request"):
+            self.assertNotIn(forbidden, body)
+        [job] = flow["jobs"].values()
+        self.assertNotIn("permissions", job)
+        steps = job["steps"]
+        self.assertIs(steps[0]["with"]["persist-credentials"], False)
+        record_step = next(s for s in steps if s.get("id") == "record")
+        self.assertEqual(record_step["run"], "python -I scripts/translation_submissions.py record")
+        self.assertEqual(record_step["env"]["VT_API_KEY"], "${{ secrets.VT_API_KEY }}")
+        for step in steps:                                     # the key reaches the record step only
+            if step is not record_step:
+                self.assertNotIn("VT_API_KEY", str(step))
+        check = next(s for s in steps if s.get("id") == "check")
+        self.assertIn('git status --porcelain -- "$manifest"', check["run"])
+        self.assertIn("exit 1", check["run"])
+        upload = steps[-1]
+        self.assertTrue(upload["uses"].startswith("actions/upload-artifact@"))
+        self.assertEqual(upload["with"]["name"], "translation-manifest")
+        self.assertEqual(upload["with"]["path"], "translations/manifest.json")
+        # Every finished record run (a workflow_dispatch too) keeps the regenerated manifest: how the first one
+        # is made, and how each update reaches a pull request.
+        self.assertEqual(upload["if"], "always() && steps.record.outputs.written == 'true'")
+        self.assertEqual(check["if"], upload["if"])
         self.assert_no_shell_interpolation(flow)
         self.assert_secret_only_in_env(text)
-        scan_env = flow["jobs"]["scan"]["steps"][-1]["env"]
-        self.assertEqual(scan_env["VT_API_KEY"], "${{ secrets.VT_API_KEY }}")
-        self.assertNotIn("VT_API_KEY", str(flow["jobs"]["validate"]))
 
     def test_accept_flow_scans_first(self) -> None:
         flow, text = self.load("accept-translation.yml")
@@ -287,17 +419,13 @@ class Workflows(unittest.TestCase):
         self.assert_no_shell_interpolation(flow)
         self.assert_secret_only_in_env(text)
 
-    def test_push_rescan(self) -> None:
-        flow, text = self.load("scan-translations.yml")
-        self.assertEqual(on(flow), {"push": {"branches": ["main"], "paths": ["translations/**"]}})
-        self.assertEqual(flow["permissions"], {"contents": "read"})
-        self.assertIn("--push", text)
-        self.assert_no_shell_interpolation(flow)
-        self.assert_secret_only_in_env(text)
-
     def test_no_email_in_any_workflow(self) -> None:
-        for name in ("translation-pr.yml", "accept-translation.yml", "scan-translations.yml"):
-            self.assertNotRegex(self.load(name)[1], r"[\w.+-]+@[\w-]+\.[\w.]+")
+        names = [p.name for p in WORKFLOWS.glob("*.yml")]
+        for name in ("translation-pr.yml", "translation-pr-comment.yml", "translation-record.yml",
+                     "accept-translation.yml"):
+            self.assertIn(name, names)
+        for name in names:
+            self.assertNotRegex(self.load(name)[1], r"[\w.+-]+@[\w-]+\.[\w.]+", name)
 
 
 # --------------------------------------------------------------------------- the pull-request validator
@@ -530,10 +658,15 @@ class Reply(io.BytesIO):
 
 
 class FakeGitHub:
-    def __init__(self, files: dict[str, bytes], listing_extra=(), fail=None) -> None:
+    """api.github.com and raw.githubusercontent.com for translations/fish/. `scanned`: the record's "files"
+    table (translations/manifest.json); None = every listed file recorded clean as it is now, False = no
+    record on GitHub."""
+
+    def __init__(self, files: dict[str, bytes], listing_extra=(), fail=None, scanned=None) -> None:
         self.files = files
         self.extra = list(listing_extra)
         self.fail = fail
+        self.scanned = scanned
         self.urls: list[str] = []
         self.headers: list[dict] = []
 
@@ -544,6 +677,13 @@ class FakeGitHub:
         assert timeout and timeout <= 30
         if self.fail is not None:
             raise self.fail
+        if url == f"https://api.github.com/repos/{REPO}/contents/translations/manifest.json":
+            if self.scanned is False:
+                raise urllib.error.HTTPError(url, 404, "missing", {}, None)
+            table = record({f"translations/fish/{n}": d for n, d in self.files.items()}) \
+                if self.scanned is None else self.scanned
+            content = base64.b64encode(json.dumps({"files": table}).encode()).decode()
+            return Reply(json.dumps({"type": "file", "encoding": "base64", "content": content}).encode())
         if "/contents/translations/fish" in url:
             items = [{"type": "file", "name": n, "sha": tp.blob_sha(d), "size": len(d),
                       "download_url": f"https://raw.githubusercontent.com/{REPO}/main/translations/fish/{n}"}
@@ -571,8 +711,11 @@ class Download(unittest.TestCase):
              "download_url": f"https://raw.githubusercontent.com/{REPO}/main/translations/fish/big.tsv"}])
         remotes = tgh.list_remote("fish", opener=fake)
         self.assertEqual([r.name for r in remotes], ["fr-zoe.tsv", "fr.tsv"])
-        self.assertEqual(fake.urls[0], f"https://api.github.com/repos/{REPO}/contents/translations/fish")
-        self.assertNotIn("ref=", fake.urls[0])                   # the default branch only
+        self.assertEqual(fake.urls[:2], [f"https://api.github.com/repos/{REPO}/contents/translations/manifest.json",
+                                         f"https://api.github.com/repos/{REPO}/contents/translations/fish"])
+        for url in fake.urls[:2]:
+            self.assertNotIn("ref=", url)                        # the default branch only
+        self.assertEqual({r.sha256 for r in remotes}, {tp.sha256(self.good)})
         self.assertEqual(tgh.last_changed(remotes[0], opener=fake), "2026-10-30")
         rows = [tgh.row(r, self.folder) for r in remotes]
         self.assertEqual(rows[0].credit, "zoe (from the file name)")
@@ -609,6 +752,35 @@ class Download(unittest.TestCase):
         fake.files["fr.tsv"] = translation(texts=("Autre", ""))
         with self.assertRaises(tgh.GitHubProblem):
             tgh.download(remote, self.folder, opener=fake)
+
+    def test_only_files_recorded_clean_are_offered(self) -> None:
+        """The release gap's other half: Download from GitHub... offers only what translation-record.yml's record
+        lists as scanned clean, and nothing at all while there is no record."""
+        files = {"fr.tsv": self.good, "fr-zoe.tsv": self.good, "it.tsv": self.good, "es.tsv": self.good}
+        table = record({"translations/fish/fr.tsv": self.good, "translations/fish/es.tsv": self.good})
+        table.update(record({"translations/fish/fr-zoe.tsv": self.good}, verdict="flagged"))
+        table["translations/fish/es.tsv"]["sha256"] = "not a sha256"
+        fake = FakeGitHub(files, scanned=table)
+        self.assertEqual([r.name for r in tgh.list_remote("fish", opener=fake)], ["fr.tsv"])
+        self.assertEqual(tgh.list_remote("fish", opener=FakeGitHub(files, scanned=False)), [])
+        self.assertEqual(tgh.list_remote("fish", opener=FakeGitHub(files, scanned={})), [])
+
+    def test_a_download_that_is_not_the_scanned_file_is_refused(self) -> None:
+        other = translation(texts=("Autre", ""))
+        # GitHub's listing and the bytes agree (the blob SHA), but the record scanned other bytes.
+        fake = FakeGitHub({"fr.tsv": self.good}, scanned=record({"translations/fish/fr.tsv": other}))
+        remote = tgh.list_remote("fish", opener=fake)[0]
+        with self.assertRaises(tgh.GitHubProblem) as caught:
+            tgh.download(remote, self.folder, opener=fake)
+        self.assertIn("not the file that was scanned", str(caught.exception))
+        self.assertFalse((self.folder / "fish" / "fr.tsv").exists())
+        # A Remote with no recorded SHA-256 is never downloaded at all.
+        unrecorded = tgh.Remote("fish", "fr.tsv", "translations/fish/fr.tsv", tp.blob_sha(self.good), len(self.good),
+                                f"https://raw.githubusercontent.com/{REPO}/main/translations/fish/fr.tsv")
+        fake = FakeGitHub({"fr.tsv": self.good})
+        with self.assertRaises(tgh.GitHubProblem):
+            tgh.download(unrecorded, self.folder, opener=fake)
+        self.assertFalse(any(u.startswith("https://raw.githubusercontent.com/") for u in fake.urls))
 
     def test_network_error_and_rate_limit(self) -> None:
         with self.assertRaises(tgh.GitHubProblem) as caught:

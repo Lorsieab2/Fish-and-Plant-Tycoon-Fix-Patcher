@@ -1,8 +1,10 @@
 """The three translation-safety rules (the VV chat's Codex review, checked here too):
 
-1. A check speaks only for the commit it checked: the workflows cancel stale runs, the scripts ask
-   GitHub for the pull request's head again before acting, and the Share on GitHub... flow commits
-   exactly the bytes VirusTotal scanned (SHA-256) and re-reads the issue just before pushing.
+1. A check speaks only for the commit it checked: the pull request check names the commit it read and
+   its comment is posted only while that commit is still the pull request's head
+   (tests/test_translation_pr_comment.py), the scripts ask GitHub for the pull request's head again
+   before acting, and the Share on GitHub... flow keeps exactly the bytes VirusTotal scanned (SHA-256)
+   and re-reads the issue just before keeping them.
 2. Names: a player's file never takes the name of one that came with the patcher or from GitHub,
    Edit... copies are per game, Download from GitHub... never takes another translator's file's
    place, and a remembered choice is its source plus its name.
@@ -74,14 +76,18 @@ class FakeRecycleBin:
 
 
 class StaleRunWorkflows(unittest.TestCase):
-    def test_pr_check_cancels_stale_runs_and_other_labels_never_cancel_it(self) -> None:
+    def test_pr_check_runs_one_at_a_time_and_its_comment_follows_the_checked_commit(self) -> None:
         flow, text = load("translation-pr.yml")
-        self.assertIs(flow["concurrency"]["cancel-in-progress"], True)
-        group = flow["concurrency"]["group"]
-        self.assertIn("github.event.pull_request.number", group)
-        self.assertIn("github.event.label.name == 'accept-translation'", group)
-        self.assertIn("github.run_id", group)              # an unrelated label: a group of its own
-        self.assertEqual(on(flow)["pull_request_target"]["types"], ["opened", "synchronize", "reopened", "labeled"])
+        self.assertEqual(on(flow)["pull_request"]["types"], ["opened", "synchronize", "reopened"])
+        self.assertNotIn("pull_request_target", on(flow))
+        self.assertEqual(flow["concurrency"], {"group": "translation-pr-${{ github.event.pull_request.number }}",
+                                               "cancel-in-progress": False})
+        comment, _text = load("translation-pr-comment.yml")
+        # One comment run per checked commit; the script compares that commit with the pull request's head.
+        self.assertEqual(comment["concurrency"]["group"],
+                         "translation-pr-comment-${{ github.event.workflow_run.head_sha }}")
+        step = comment["jobs"]["comment"]["steps"][-1]
+        self.assertEqual(step["env"]["RUN_HEAD"], "${{ github.event.workflow_run.head_sha }}")
 
     def test_accept_flow_cancels_stale_runs(self) -> None:
         flow, _text = load("accept-translation.yml")

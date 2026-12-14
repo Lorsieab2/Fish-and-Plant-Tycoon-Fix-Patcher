@@ -1,9 +1,13 @@
 """Send every user-submitted translation file to VirusTotal; refuse anything an engine flags.
 
-    python -I scripts/virustotal_scan.py --pr <work folder>            (translation-pr.yml)
+    python -I scripts/virustotal_scan.py --pr <work folder>            (a maintainer; no workflow)
     python -I scripts/virustotal_scan.py --issue <event.json> <work>   (accept-translation.yml)
-    python -I scripts/virustotal_scan.py --push <event.json> <work>    (scan-translations.yml)
+    python -I scripts/virustotal_scan.py --push <event.json> <work>    (a maintainer; no workflow)
     python -I scripts/virustotal_scan.py --file <target.txt> <work>    (accept-translation.yml)
+
+A pull request's checks get no secrets, so no workflow scans a pull request any more: after the
+merge, translation-record.yml (scripts/translation_submissions.py record) scans every translation
+file with scan_all() below and records the clean ones in translations/manifest.json.
 
 --file scans the file scripts/accept_translation.py WROTE (its repository path is read from
 target.txt, never through a shell), so the bytes committed are exactly the bytes scanned: its
