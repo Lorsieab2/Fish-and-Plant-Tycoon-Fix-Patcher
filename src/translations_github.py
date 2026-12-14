@@ -256,7 +256,7 @@ def download(remote: Remote, folder: Path | None = None, opener=None) -> Path:
     if tp.blob_sha(data) != remote.sha:
         raise GitHubProblem(f"{remote.name}: the download is not the file GitHub listed (it may have just "
                             "changed). Press Refresh and try again.")
-    if tp.sha256(data) != remote.sha256:
+    if not tp.sha256_matches(data, remote.sha256):
         raise GitHubProblem(f"{remote.name}: the download is not the file that was scanned (its SHA-256 differs "
                             "from GitHub's record); nothing was installed.")
     result = tp.check_file(remote.path, data)

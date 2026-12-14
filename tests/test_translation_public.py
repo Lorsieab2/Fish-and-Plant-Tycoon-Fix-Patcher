@@ -231,41 +231,68 @@ class Release(unittest.TestCase):
         import build_release
         root, files = self.tree()
         write_record(root, files)
-        self.assertEqual(build_release.shipped_translations(root),
-                         ["translations/fish/Fish Tycoon - Deutsch.txt", "translations/fish/fr.tsv"])
-        self.assertEqual(build_release.translations_left_out(root), [])
+        shipped = build_release.shipped_translations(root)
+        self.assertEqual(shipped, ["translations/fish/Fish Tycoon - Deutsch.txt", "translations/fish/fr.tsv"])
+        build_release.assert_translations_shippable(shipped, root)                # all recorded clean: no refusal
 
-    def test_only_files_recorded_clean_with_these_bytes_ship(self) -> None:
-        """The release gap: a translation ships only once translation-record.yml's record (committed through a
-        pull request) lists its exact bytes as scanned clean by VirusTotal, and it passes the validator."""
+    def test_the_build_refuses_a_translation_not_recorded_clean_with_these_bytes(self) -> None:
+        """The release gap (as the Virtual Villagers patcher's #1040): a translation ships only once
+        translation-record.yml's record, committed through a pull request, lists its exact bytes as scanned clean
+        by VirusTotal, and it passes the validator. Anything else STOPS the build, naming every such file: a
+        refusal cannot go unnoticed, where a left-out translation could. (TEST) files need no record."""
         import build_release
         root, files = self.tree()
-        self.assertEqual(build_release.shipped_translations(root), [])            # no record: nothing ships
-        self.assertEqual(build_release.translations_left_out(root),
-                         ["translations/fish/Fish Tycoon - Deutsch.txt", "translations/fish/fr.tsv"])
-        write_record(root, {"translations/fish/fr.tsv": files["translations/fish/fr.tsv"]})
-        self.assertEqual(build_release.shipped_translations(root), ["translations/fish/fr.tsv"])
-        (root / "translations/fish/fr.tsv").write_bytes(translation(texts=("Âge :", "")))   # changed since the scan
-        self.assertEqual(build_release.shipped_translations(root), [])
-        write_record(root, files, verdict="flagged")
-        self.assertEqual(build_release.shipped_translations(root), [])
-        (root / tp.MANIFEST).write_text("not json", encoding="utf-8")
-        self.assertEqual(build_release.shipped_translations(root), [])
-        # Recorded clean but refused by the validator (an email address): not shipped either.
-        bad = translation(language="Deutsch", code="de", texts=("x@example.com", ""))
-        (root / "translations/fish/Fish Tycoon - Deutsch.txt").write_bytes(bad)
-        write_record(root, {"translations/fish/Fish Tycoon - Deutsch.txt": bad})
-        self.assertEqual(build_release.shipped_translations(root), [])
-        self.assertIn("translations/fish/Fish Tycoon - Deutsch.txt", build_release.translations_left_out(root))
+        shipped = build_release.shipped_translations(root)
+        fr, de = "translations/fish/fr.tsv", "translations/fish/Fish Tycoon - Deutsch.txt"
 
-    def test_a_release_build_names_what_it_leaves_out(self) -> None:
+        def refusal() -> str:
+            with self.assertRaises(RuntimeError) as caught:
+                build_release.assert_translations_shippable(shipped, root)
+            return str(caught.exception)
+
+        self.assertIn("manifest.json could not be read", refusal())                # no record at all
+        write_record(root, {fr: files[fr]})
+        self.assertIn(f"{de} (not listed)", refusal())
+        self.assertNotIn(fr, refusal().split(":", 1)[1])
+        write_record(root, {fr: files[fr], de: files[de]})
+        build_release.assert_translations_shippable(shipped, root)
+        (root / fr).write_bytes(translation(texts=("Âge :", "")))                 # changed since the scan
+        self.assertIn(f"{fr} (its SHA-256 is not the one listed)", refusal())
+        (root / fr).write_bytes(files[fr])
+        write_record(root, files, verdict="flagged")
+        self.assertIn(f"{fr} (listed as 'flagged', not clean)", refusal())
+        (root / tp.MANIFEST).write_text("not json", encoding="utf-8")
+        self.assertIn(f"{fr} (not listed)", refusal())
+        # Recorded clean but refused by the validator (an email address).
+        bad = translation(language="Deutsch", code="de", texts=("x@example.com", ""))
+        (root / de).write_bytes(bad)
+        write_record(root, {fr: files[fr], de: bad})
+        self.assertIn(f"{de} (refused by the validator", refusal())
+        self.assertIn("translation-record", refusal())
+        build_release.assert_translations_shippable([], root)                     # nothing to ship: nothing needed
+
+    def test_the_release_plan_runs_the_refusal(self) -> None:
         import build_release
-        with mock.patch.object(build_release, "translations_left_out", return_value=["translations/fish/fr.tsv"]), \
-                mock.patch.object(build_release, "hd_art_sets", return_value={}), \
-                mock.patch("sys.stderr", new_callable=io.StringIO) as err:
-            build_release.release_plan(make=False)
-        self.assertIn("WARNING: translations/fish/fr.tsv is not in the release", err.getvalue())
-        self.assertIn("translation-record", err.getvalue())
+        with mock.patch.object(build_release, "shipped_translations", return_value=["translations/fish/fr.tsv"]), \
+                mock.patch.object(build_release, "assert_translations_shippable",
+                                  side_effect=RuntimeError("refused")) as check, \
+                mock.patch.object(build_release, "hd_art_sets", return_value={}):
+            with self.assertRaisesRegex(RuntimeError, "refused"):
+                build_release.release_plan(make=False)
+        check.assert_called_once_with(["translations/fish/fr.tsv"])
+
+    def test_the_manifest_helpers(self) -> None:
+        digest = tp.sha256(b"abc")
+        self.assertTrue(tp.listed_clean({"verdict": "clean", "sha256": digest}))
+        for entry in (None, "clean", {"verdict": "clean"}, {"verdict": "clean", "sha256": "x"},
+                      {"verdict": "flagged", "sha256": digest}, {"verdict": "Clean", "sha256": digest}):
+            self.assertFalse(tp.listed_clean(entry), entry)
+        self.assertTrue(tp.sha256_matches(b"abc", digest))
+        self.assertTrue(tp.sha256_matches(b"abc", digest.upper()))
+        self.assertFalse(tp.sha256_matches(b"abd", digest))
+        self.assertEqual(tp.manifest_files(b'{"files": {"translations/fish/fr.tsv": {"verdict": "clean"}, "x": 1}}'),
+                         {"translations/fish/fr.tsv": {"verdict": "clean"}})
+        self.assertEqual(tp.manifest_files(b"[]"), {})
 
     def test_the_real_release_list_has_no_test_file(self) -> None:
         import build_release

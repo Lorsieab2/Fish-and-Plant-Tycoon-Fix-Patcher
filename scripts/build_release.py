@@ -298,36 +298,54 @@ def _translation_candidates(root: Path) -> list[tuple[str, bytes]]:
 
 def shipped_translations(root: Path | None = None) -> list[str]:
     """Every accepted community translation in the public folder (translations/<game>/<code>.tsv, and
-    the older *.txt names) that translations/manifest.json records as scanned clean by VirusTotal (the
-    same SHA-256) and that passes the patcher's validator: shipped in the ZIP, so it is in every
-    player's language list, credited from its @translator row. A file the record does not list clean
-    is never shipped, nor one whose bytes changed since its scan (translation-record.yml writes the
-    record; a pull request commits it). A "(TEST)" file is never shipped (the owner): one whose
-    language or credit starts with "(TEST)" (the header, the main rule) or whose file name contains
-    "test" (a backstop); players get those only through Download from GitHub...
-    translations/README.md, manifest.json and the .gitkeep files are not shipped either."""
-    return _sort_translations(root or ROOT)[0]
+    the older *.txt names): shipped in the ZIP, so it is in every player's language list, credited
+    from its @translator row. Each must be listed clean in translations/manifest.json with its exact
+    SHA-256 and pass the validator, or the build stops (assert_translations_shippable). A "(TEST)" file
+    is never shipped and needs no record (the owner): one whose language or credit starts with "(TEST)"
+    (the header, the main rule) or whose file name contains "test" (a backstop); players get those only
+    through Download from GitHub... translations/README.md, manifest.json and the .gitkeep files are not
+    shipped either."""
+    return sorted(path for path, _data in _translation_candidates(root or ROOT))
 
 
-def _sort_translations(root: Path) -> tuple[list[str], list[str]]:
+def assert_translations_shippable(files: list[str], root: Path | None = None) -> None:
+    """Every shipped translation is one translations/manifest.json lists as scanned clean, with the SHA-256
+    of the exact bytes that ship, and one the patcher's validator accepts. translation-record.yml leaves a
+    file VirusTotal flagged, or never scanned, out of the manifest, and Download from GitHub... never offers
+    it (src/translations_github.py); the release refuses it too, by the same rules (listed_clean,
+    sha256_matches, as the Virtual Villagers patcher), naming every such file. A refusal cannot go unnoticed,
+    where a left-out translation could."""
+    if not files:
+        return
+    root = root or ROOT
     tp = _translation_public()
     try:
-        manifest = tp.manifest_files((root / tp.MANIFEST).read_bytes())
-    except OSError:
-        manifest = {}
-    shipped, left_out = [], []
-    for path, data in _translation_candidates(root):
-        if tp.recorded_clean(manifest, path, data) and tp.check_file(path, data).ok:
-            shipped.append(path)
+        listed = tp.manifest_files((root / tp.MANIFEST).read_bytes())
+    except OSError as error:
+        raise RuntimeError(f"{tp.MANIFEST} could not be read ({error.strerror or error}), so no public translation "
+                           "can ship: " + ", ".join(files)) from None
+    problems = []
+    for relative in files:
+        data = (root / relative).read_bytes()
+        entry = listed.get(relative)
+        if entry is None:
+            problems.append(f"{relative} (not listed)")
+        elif not tp.listed_clean(entry):
+            verdict = entry.get("verdict")
+            problems.append(f"{relative} (listed as {verdict!r}, not clean)" if verdict != tp.CLEAN
+                            else f"{relative} (listed clean with no SHA-256)")
+        elif not tp.sha256_matches(data, entry["sha256"]):
+            problems.append(f"{relative} (its SHA-256 is not the one listed)")
         else:
-            left_out.append(path)
-    return sorted(shipped), sorted(left_out)
-
-
-def translations_left_out(root: Path | None = None) -> list[str]:
-    """The non-"(TEST)" translations the release leaves out: not recorded clean (or changed since), or
-    refused by the validator. A release build warns about each."""
-    return _sort_translations(root or ROOT)[1]
+            check = tp.check_file(relative, data)
+            if not check.ok:
+                problems.append(f"{relative} (refused by the validator: {'; '.join(check.problems[:3])})")
+    if problems:
+        raise RuntimeError(
+            "only translations that translations/manifest.json lists as clean, with a matching SHA-256, and that the "
+            "validator accepts can ship; run the translation-record workflow, commit its translation-manifest "
+            "download through a pull request (a file it leaves out must be removed) and build again: "
+            + "; ".join(problems))
 
 
 def imported_modules(entry: str = "tycoon_fix_patcher_gui") -> set[str]:
@@ -363,11 +381,9 @@ def release_plan(make: bool = True) -> list[tuple[str, list[str]]]:
     missing = missing_modules(FILES)
     if missing:
         raise RuntimeError(f"release list is missing modules the patcher imports: {missing}")
-    patcher = FILES + bundled_asset_files() + shipped_translations()
-    for path in translations_left_out():
-        print(f"WARNING: {path} is not in the release: translations/manifest.json does not record it as scanned "
-              "clean (run the translation-record workflow and commit its translation-manifest download through a "
-              "pull request).", file=sys.stderr)
+    translations = shipped_translations()
+    assert_translations_shippable(translations)
+    patcher = FILES + bundled_asset_files() + translations
     plan = [(NAME, patcher)] + [(hd_art_name(g, s), files) for (g, s), files in hd_art_sets(make).items()]
     check_split(plan)
     return plan

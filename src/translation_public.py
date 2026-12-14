@@ -14,8 +14,9 @@ Shared by every LDW patcher (the spec agreed between the patcher repos):
   the folder's game, have no email address and at least one translated line; row errors (keys,
   placeholders, person and number choices) are listed with their line numbers;
 * a file counts only once translations/manifest.json (MANIFEST, written by the translation-record
-  workflow) records its SHA-256 as scanned clean by VirusTotal (``recorded_clean``): the release ships,
-  and Download from GitHub... offers, nothing else.
+  workflow) lists it as scanned clean by VirusTotal (``listed_clean``) with the SHA-256 of its exact bytes
+  (``sha256_matches``): Download from GitHub... offers nothing else, and a release build refuses to ship
+  anything else (scripts/build_release.py).
 
 Pure Python with no game or GUI imports: the GitHub Actions (scripts/check_translation_pr.py,
 scripts/virustotal_scan.py, scripts/accept_translation.py) and the patcher's "Download from GitHub..."
@@ -178,19 +179,27 @@ def manifest_files(data: bytes | str) -> dict:
     return {str(k): v for k, v in files.items() if isinstance(v, dict)} if isinstance(files, dict) else {}
 
 
+def listed_clean(entry) -> bool:
+    """A manifest entry the patcher trusts: scanned with the verdict "clean", and its SHA-256 recorded (the
+    same rule as the Virtual Villagers patcher's)."""
+    return isinstance(entry, dict) and entry.get("verdict") == CLEAN and bool(_SHA256_RE.match(str(entry.get("sha256", ""))))
+
+
+def sha256_matches(data: bytes, listed: str) -> bool:
+    """`data` is the file that was scanned: its SHA-256 is the one the manifest lists."""
+    return sha256(data) == str(listed).lower()
+
+
 def recorded_sha256(manifest: dict, path: str) -> str:
     """The SHA-256 the record lists clean for this path ("" when it is not listed clean)."""
     entry = manifest.get(path)
-    if not isinstance(entry, dict) or entry.get("verdict") != CLEAN:
-        return ""
-    digest = str(entry.get("sha256", ""))
-    return digest if _SHA256_RE.match(digest) else ""
+    return str(entry["sha256"]) if listed_clean(entry) else ""
 
 
 def recorded_clean(manifest: dict, path: str, data: bytes) -> bool:
     """These bytes are the ones the record lists as scanned clean at that path."""
-    digest = recorded_sha256(manifest, path)
-    return bool(digest) and digest == sha256(data)
+    entry = manifest.get(path)
+    return listed_clean(entry) and sha256_matches(data, entry["sha256"])
 
 
 @dataclass

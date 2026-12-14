@@ -344,11 +344,13 @@ to `translations/manifest.json` (path, sha256, scan date, verdict, game, languag
 workflow pushes nothing: it compares the regenerated record with the committed one, fails when they differ,
 and keeps the regenerated record as its `translation-manifest` download, which the owner commits through a
 pull request. `scripts/build_release.py` ships only files the record lists clean with these exact bytes (and
-that pass the validator), and warns about every other one; Download from GitHub... offers only those too.
+that pass the validator): any other non-"(TEST)" translation STOPS the build, naming each file (as in the
+Virtual Villagers patcher; a refusal cannot go unnoticed, where a left-out file could). "(TEST)" files never
+ship and need no record. Download from GitHub... offers only listed-clean files too.
 
 **The first record.** Translations were on main before there was a record. Until
-`translations/manifest.json` is committed, a release ships no translation and Download from GitHub...
-offers none. To make it: Actions, **translation-record**, **Run workflow** (on main); the run fails
+`translations/manifest.json` is committed, a release build stops if any non-"(TEST)" translation is in
+the folder, and Download from GitHub... offers none. To make it: Actions, **translation-record**, **Run workflow** (on main); the run fails
 because no record is committed yet and keeps the `translation-manifest` download; commit that file as
 `translations/manifest.json` through a pull request. The next run then passes.
 
