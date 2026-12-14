@@ -356,14 +356,65 @@ def _digest(path: Path) -> tuple[int, str]:
     return size, h.hexdigest()
 
 
-def files_in(folder: Path) -> list[Path]:
-    """Every file under `folder`, relative to it (no junction or link is entered)."""
+FILE_ATTRIBUTE_REPARSE_POINT = 0x400
+NAME_SURROGATE = 0x20000000     # a reparse tag that names another place: junctions, symbolic links (ntifs.h)
+
+
+def shown_path(path: str | os.PathLike[str]) -> str:
+    """A path as the player reads it, without the long-path prefix long_path adds."""
+    text = os.fspath(path)
+    if text.startswith(_LONG_UNC_PREFIX):
+        return "\\\\" + text[len(_LONG_UNC_PREFIX):]
+    return text[len(_LONG_PREFIX):] if text.startswith(_LONG_PREFIX) else text
+
+
+class SwitchError(SaveRootError):
+    """A switch that could not finish: the choice file must not be written, and nothing is switched."""
+
+
+def is_link(path: str | os.PathLike[str]) -> bool:
+    """Whether `path` leads somewhere else: a symbolic link, a directory junction (os.path.islink misses those), or
+    any other reparse point whose tag is a name surrogate. A copy that entered one could leave the save folder or
+    loop. Other reparse points stay ordinary folders: OneDrive's Files On-Demand folders (Documents is often one)
+    hold the player's real saves."""
+    st = os.stat(path, follow_symlinks=False)
+    if os.path.islink(path):
+        return True
+    attributes = getattr(st, "st_file_attributes", 0)
+    return bool(attributes & FILE_ATTRIBUTE_REPARSE_POINT) and bool(getattr(st, "st_reparse_tag", 0) & NAME_SURROGATE)
+
+
+def _unreadable(path: str | os.PathLike[str], exc: OSError) -> SwitchError:
+    return SwitchError(f"The folder {shown_path(path)} could not be read ({exc.strerror or exc}), so nothing was "
+                       "copied and the save folder was NOT changed. Check that the game is closed and that you can "
+                       "open that folder, then try again.")
+
+
+def files_in(folder: Path, skipped: list[Path] | None = None) -> list[Path]:
+    """Every file under `folder`, relative to it. A folder that cannot be listed raises SwitchError, so a copy is
+    never planned from part of the files. A link or junction is never entered: each is added to `skipped` (as the
+    player reads its path) instead."""
     base = long_path(folder)
     if not base.is_dir():
         return []
     found: list[Path] = []
-    for current, folders, files in os.walk(base, followlinks=False):
-        folders[:] = [name for name in folders if not os.path.islink(os.path.join(current, name))]
+
+    def stop(exc: OSError) -> None:
+        raise _unreadable(exc.filename or base, exc)
+
+    for current, folders, files in os.walk(base, onerror=stop, followlinks=False):
+        entered = []
+        for name in folders:
+            path = os.path.join(current, name)
+            try:
+                link = is_link(path)
+            except OSError as exc:
+                raise _unreadable(path, exc) from exc
+            if not link:
+                entered.append(name)
+            elif skipped is not None:
+                skipped.append(Path(shown_path(path)))
+        folders[:] = entered
         for name in files:
             found.append(Path(current, name).relative_to(base))
     return sorted(found)
@@ -399,10 +450,6 @@ KEEP_COPIED = "copied"          # the files being copied from the folder in use 
 KEEP_EXISTING = "existing"      # the target's own files stay; those are not copied
 
 
-class SwitchError(SaveRootError):
-    """A switch that could not finish: the choice file must not be written, and nothing is switched."""
-
-
 def is_backup_folder(path: Path) -> bool:
     """Whether `path` is (or is inside) an LDW\\Save Folder Backups folder: never a live save folder."""
     parts = [part.casefold() for part in Path(path).parts]
@@ -423,7 +470,7 @@ def last_dot_name(exe: str | os.PathLike[str]) -> str:
 
 
 def inventory(ldw: Path, stem: str, exe: str | os.PathLike[str] | None = None,
-              other_ldws=()) -> list[tuple[Path, Path]]:
+              other_ldws=(), skipped: list[Path] | None = None) -> list[tuple[Path, Path]]:
     r"""Everything the game and the patcher keep for one copy under a save root's LDW folder (the owner, 2026-12-12:
     "how about existing files and backups and everythng? i want that too!"; docs/wip/save-folder-copy-inventory.md),
     as (path relative to LDW, the file):
@@ -436,7 +483,11 @@ def inventory(ldw: Path, stem: str, exe: str | os.PathLike[str] | None = None,
       `other_ldws` (Documents' and every remembered root's), each name once.
 
     Nothing outside LDW depends on the save root: the patcher files folder (settings, logs, the choice file) sits
-    beside the executable and stays as it is."""
+    beside the executable and stays as it is.
+
+    A folder that cannot be read raises SwitchError (files_in). Links and junctions are not entered but added to
+    `skipped`, and so is the Save Folder Backups folder of another known root that cannot be reached (a drive that is
+    not plugged in): that root is not the one in use."""
     ldw = Path(ldw)
     folders = [stem]
     if exe is not None:
@@ -453,7 +504,7 @@ def inventory(ldw: Path, stem: str, exe: str | os.PathLike[str] | None = None,
             found.append((relative, path))
 
     for folder in folders:
-        for relative in files_in(ldw / folder):
+        for relative in files_in(ldw / folder, skipped):
             add(Path(folder) / relative, ldw / folder / relative)
     pattern = backup_name_pattern(stem)
     roots: list[Path] = []
@@ -463,13 +514,30 @@ def inventory(ldw: Path, stem: str, exe: str | os.PathLike[str] | None = None,
     for root in roots:
         backups = long_path(root / BACKUPS)
         try:
-            names = sorted(entry.name for entry in backups.iterdir() if entry.is_dir() and not entry.is_symlink())
-        except OSError:
+            entries = list(backups.iterdir())
+        except FileNotFoundError:
             continue
-        for name in names:
-            if pattern.fullmatch(name):
-                for relative in files_in(root / BACKUPS / name):
-                    add(Path(BACKUPS) / name / relative, root / BACKUPS / name / relative)
+        except OSError as exc:
+            if os.path.normcase(str(root)) == os.path.normcase(str(ldw)):
+                raise _unreadable(backups, exc) from exc
+            if skipped is not None:                 # another known root, out of reach: not the folder in use
+                skipped.append(Path(shown_path(backups)))
+            continue
+        names = []
+        for entry in entries:
+            try:
+                if not entry.is_dir() or not pattern.fullmatch(entry.name):
+                    continue
+                if is_link(entry):
+                    if skipped is not None:
+                        skipped.append(Path(shown_path(entry)))
+                    continue
+            except OSError as exc:
+                raise _unreadable(entry, exc) from exc
+            names.append(entry.name)
+        for name in sorted(names):
+            for relative in files_in(root / BACKUPS / name, skipped):
+                add(Path(BACKUPS) / name / relative, root / BACKUPS / name / relative)
     return found
 
 
@@ -485,6 +553,7 @@ class SwitchPlan:
     backup: Path                # <new root>\LDW\Save Folder Backups\<stem> <yyyy-mm-dd hh-mm>
     origins: dict[str, Path] = field(default_factory=dict)     # normcase(relative) -> the file copied
     same: list[Path] = field(default_factory=list)              # the target already holds an identical copy
+    skipped: list[Path] = field(default_factory=list)           # links, junctions, out-of-reach backups (as shown)
 
     def origin(self, relative: Path) -> Path:
         return self.origins[os.path.normcase(str(relative))]
@@ -513,12 +582,15 @@ def plan_switch(source: Path, destination: Path, now=None, exe: str | os.PathLik
     in the default saves folder gets copied to the "custom" one", and 2026-12-12: "how about existing files and
     backups and everythng? i want that too!"): see inventory.  `source` and `destination` are <root>\LDW\<stem>;
     `exe` names the copy (for the last-dot folder); `other_roots`: more save roots (Documents, the remembered ones)
-    whose Save Folder Backups of this game come too.  A file the target already holds, identical, is skipped."""
+    whose Save Folder Backups of this game come too.  A file the target already holds, identical, is skipped.
+    A folder that cannot be read raises SwitchError before anything is written; links and junctions are listed in
+    `skipped`, never entered."""
     import datetime
     now = now or datetime.datetime.now()
     source, destination = Path(source), Path(destination)
     stem = destination.name
-    found = inventory(source.parent, stem, exe, [Path(r) / LDW for r in other_roots])
+    skipped: list[Path] = []
+    found = inventory(source.parent, stem, exe, [Path(r) / LDW for r in other_roots], skipped)
     target = destination.parent
     files: list[Path] = []
     clashes: list[Path] = []
@@ -542,7 +614,7 @@ def plan_switch(source: Path, destination: Path, now=None, exe: str | os.PathLik
     while long_path(backup).exists() or os.path.normcase(backup.name) in planned:
         backup = backups / f"{stem} {_stamp(now)} ({n})"
         n += 1
-    return SwitchPlan(source, destination, files, clashes, backup, origins, same)
+    return SwitchPlan(source, destination, files, clashes, backup, origins, same, skipped)
 
 
 def _when(path: Path) -> str:
@@ -625,6 +697,9 @@ def apply_switch(plan: SwitchPlan, keep: str = KEEP_COPIED, log=None) -> SwitchR
     log([f"Copy: {plan.source.parent} -> {plan.target}: {len(plan.files)} file(s) to copy, {len(plan.same)} "
          f"already there and identical, {len(plan.clashes)} already there and different "
          f"({'replaced by the copied ones' if keep == KEEP_COPIED else 'kept'})."])
+    if plan.skipped:
+        log([f"Not entered (a link, a junction, or another root's backups out of reach): {path}"
+             for path in plan.skipped])
     failed: list[str] = []
     backed_up: list[Path] = []
     for relative in plan.clashes:

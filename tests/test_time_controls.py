@@ -609,7 +609,7 @@ class PlantWarpTests(unittest.TestCase):
 class WarpSymbolTests(unittest.TestCase):
     def test_the_symbols_are_the_maps(self) -> None:
         """With the DLLs' toolset installed: a fresh map gives exactly WARP_DLLS' addresses."""
-        if SX is None:
+        if SX is None or SX.E is None:                   # test_store_extras imports without Unicorn (E is None)
             self.skipTest("needs Unicorn")
         import tempfile
         for game, (project, dll, _sha, symbols) in WARP_DLLS.items():

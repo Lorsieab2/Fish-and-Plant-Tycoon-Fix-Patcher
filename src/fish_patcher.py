@@ -648,7 +648,9 @@ def install_hd_art(manifest: dict[str, Any], enabled: set[str], staging: Path, h
     staged copy's picture is the one it was made from (source_sha256), so a picture a mod changed keeps its original;
     a damaged or missing PNG is left out the same way (named in the log's "damaged"). With either dead-colour setting
     (Blue Dead, Red Dead) on, the dead sheets are left out of index.txt, so they draw from their own tinted pixels.
-    HD art Disabled removes both scales' folders."""
+    HD art Disabled removes both scales' folders. A chosen scale whose art is not in the patcher's folder (its HD art
+    ZIP, a separate release download, not unzipped there) installs nothing and is reported as "missing", naming the
+    ZIP to download (hd_art_warnings), so it is never silent."""
     import fp_hd_art
     k = hd_scale_or_default(hd)
     found = sharp_picture_ini(manifest, enabled)
@@ -661,12 +663,24 @@ def install_hd_art(manifest: dict[str, Any], enabled: set[str], staging: Path, h
         Path(art) / HD_ART_GAMES[which] / f"{k}x" if k else None)
     if k == 0 or not (source / "listing.json").is_file():
         fp_hd_art.install(which, 0, staging)                    # nothing stale stays
-        return []
+        if k == 0:
+            return []
+        return [{"setting": SHARP_PICTURE_SETTING, "path": f"{folder}/{HD_ART_FOLDER}/{k}x", "action": "missing",
+                 "pictures": 0, "download": fp_hd_art.release_label(which, k)}]
     dead = any(sid in enabled for sid in DEAD_COLOUR_SETTINGS)
     done = fp_hd_art.install(which, k, staging, blue_dead=dead, art=source)
     return [{"setting": SHARP_PICTURE_SETTING, "path": f"{folder}/{HD_ART_FOLDER}/{k}x", "action": "added",
              "pictures": done["pictures"], "kept_original": len(done["left_out"]) + len(done["blue_dead_left_out"]),
              "damaged": done["damaged"]}]
+
+
+def hd_art_warnings(report: dict[str, Any]) -> list[str]:
+    """One line per HD art scale a patch chose but could not install, its ZIP not in the patcher's folder: shown in
+    the log and in the success window."""
+    return [f"HD art {Path(item['path']).name} was chosen, but \"{item['download']}\" is not in the patcher's folder, "
+            f"so this copy draws the game's own pictures. Download it from the release page, unzip it into the "
+            f"patcher's folder (the one with the Launch .bat file) and patch again."
+            for item in report.get("companion_files", ()) if item.get("action") == "missing" and item.get("download")]
 
 
 DEAD_COLOUR_SETTINGS = {"blue_dead": "blue", "red_dead": "red"}
@@ -992,6 +1006,8 @@ def apply_manifest(args: argparse.Namespace) -> int:
         raise
 
     print(json.dumps(report, indent=2))
+    for warning in hd_art_warnings(report):
+        print(f"WARNING: {warning}")
     print(f"PATCH PASS: created separate modded game folder: {output_dir}")
     args.last_apply_summary = report
     return 0

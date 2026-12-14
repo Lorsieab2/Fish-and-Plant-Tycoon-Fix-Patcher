@@ -930,7 +930,9 @@ never needs the internet.
 
 ## Use
 
-1. Extract the release ZIP.
+1. Extract the release ZIP. For HD art, also download the HD art ZIP of
+   each game and scale you want from the same release page (see "HD art"
+   below).
 2. Double-click `Launch Fish and Plant Tycoon Fix Patcher.bat`.
 3. Click **Find Both in Parent Folder...** and pick the folder your game
    folders sit in, or select each vanilla folder yourself.
@@ -939,6 +941,17 @@ never needs the internet.
    lists at once (see "Choosing patches" below); every row can still be
    ticked or unticked by hand afterwards.
 6. Validate, dry run, or create the fixed copy/copies.
+
+### HD art
+
+The release is the patcher's ZIP plus one HD art ZIP per game and scale:
+`...-Fish-HD-Art-2x.zip`, `...-Fish-HD-Art-4x.zip`, `...-Plant-HD-Art-2x.zip`
+and `...-Plant-HD-Art-4x.zip` (GitHub takes no file of 2 GiB or more, so the
+art cannot ride in the patcher's ZIP). Download only the ones you will use,
+and extract each into the patcher's folder, the one with `Launch Fish and
+Plant Tycoon Fix Patcher.bat`, so its files land in `assets\hd_art`. The
+Upscaling tab's **HD art** row names any scale that is not there yet; a
+scale without its art draws the game's own pictures.
 
 ### Choosing patches
 

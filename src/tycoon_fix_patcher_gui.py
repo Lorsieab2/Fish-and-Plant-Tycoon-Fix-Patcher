@@ -17,6 +17,7 @@ import difficulty_sliders as sliders
 import experimental
 from picture_kit import filter_preview
 from picture_kit import styles as picture_styles
+import fp_hd_art
 import picture_image
 import picture_preview
 import scroll_both
@@ -214,7 +215,8 @@ PICTURE_TAB_INTRO = picture_styles.TAB_INTRO
 PICTURE_HD_LABEL = "HD art:"
 PICTURE_HD_CHOICES = ((0, "Disabled"), (2, "2x"), (4, "4x"))
 PICTURE_HD_HELP = ("The game's pictures redrawn at 2x or 4x, drawn at their normal size. Needs a graphics card with "
-                   "Shader Model 3; otherwise the AI 4K Filter is used.")
+                   "Shader Model 3; otherwise the AI 4K Filter is used. The art is a separate download on the release "
+                   "page (\"Fish HD Art 2x\" and so on, one per game and scale): unzip it into this patcher's folder.")
 OWNERS_DEFAULTS_PICTURE_HD = 4
 
 
@@ -1247,6 +1249,9 @@ class App(tk.Tk):
                 ttk.Radiobutton(row, text=label, value=value, variable=self.picture_hd[gid],
                                 command=lambda g=gid: self._picture_changed(g)).pack(side="left", padx=(0, 8))
             ttk.Label(box, text=PICTURE_HD_HELP, wraplength=820, justify="left").pack(anchor="w")
+            missing = fp_hd_art.missing_note(gid)
+            if missing:
+                ttk.Label(box, text=missing, wraplength=820, justify="left", foreground="#a05000").pack(anchor="w")
             ttk.Separator(box).pack(fill="x", pady=4)
             pane = filter_preview.PreviewPane(
                 box, lambda folder, g=gid: picture_preview.preview_scene(g, folder),
@@ -1643,6 +1648,9 @@ class App(tk.Tk):
             self._success_link(group, "Modded folder", str(result["output_dir"]))
             if result.get("backup_dir"):
                 self._success_link(group, "Backup folder", str(result["backup_dir"]))
+            for warning in _fp.hd_art_warnings(result):
+                ttk.Label(group, text=warning, wraplength=760, justify="left",
+                          foreground="#a05000").pack(anchor="w", pady=(4, 0))
         ttk.Label(body, text="Have fun! -Lorsieab2 :)").pack(anchor="w", pady=(12, 0))
         ttk.Button(body, text="Close", command=win.destroy).pack(anchor="e")
 
