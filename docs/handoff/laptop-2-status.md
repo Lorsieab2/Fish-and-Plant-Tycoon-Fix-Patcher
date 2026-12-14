@@ -202,6 +202,23 @@ the owner reviews). Laptop 1 runs test_prune_zoom and test_every_patch on it; th
   pull_request_target policy; it needs the owner's call (allow it in an Actions policy, or a redesign).
 - Hard-check dry run of integration 287c1ee queued (log scratch\release-split\hard-check-dry-run-287c1ee.log).
 
+### 2026-12-14
+
+- **Fast re-patch** (laptop 1's job; owner: "Patching again to change settings must be fast and redo only what
+  changed"): branch `laptop2/fast-repatch` (13d6b1b, 914bca1, off main 500dbdd), pushed, reported to laptop 1, who
+  opens the PR. Only the HD art install is skipped (about 65% of a re-patch), when the copy being replaced recorded
+  the same inputs and its files still match their SHA-256s; anything else installs in full. Real games, HD 2x:
+  re-patch Fish 14.9 s and Plant 16.0 s, against 33.2 s and 30.1 s for a full patch; re-patched and fresh copies are
+  byte-identical (tests/test_fast_repatch.py). Remove the worktree and `scratch\fastrepatch` once it's merged.
+- **Temp leftovers**: about 8.5 GB of `ftfp_*` test folders in AppData\Local\Temp (stopped test_every_patch runs),
+  found by the VV laptop chat, removed. Test runs now set TEMP/TMP to `scratch\tmp`.
+- **VF reviews** (asked by VF laptop 2, read-only): spouse needs (VF1 c8e399c, VF2 4eeb2ce): one bug (VF2 married
+  grandparents count as single without Family History), plus risks and nits. Presentation effect (VF1 b70d422, VF2
+  75830a0): two risks (`If: presentation available` true when the gender DLL's Startup failed; filters can drop the
+  If: fallback). Sent to VF laptop 2. Blobless clones in `scratch\vf-review` until they're done.
+- **Machine memory**: Windows Search (SearchIndexer) held 33 GB of commit, with about 3 GB left of 63.6; Python runs
+  hit MemoryError. Not touched (system service); reported to the owner and the VV chat.
+
 ## Queued (not started)
 - Owner request (2026-12-11, via VV and laptop 1): move everything about the picture to the Upscaling tab only: the
   fit, HD art, and the AI 4K Filter with its own on/off switch, which leaves the patches list. The fit has exactly two
