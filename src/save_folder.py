@@ -25,6 +25,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import long_paths
 import save_tools
 
 SAVE_FOLDER_DLL = "FTFP Save Folder.dll"
@@ -356,8 +357,8 @@ def _digest(path: Path) -> tuple[int, str]:
     return size, h.hexdigest()
 
 
-FILE_ATTRIBUTE_REPARSE_POINT = 0x400
-NAME_SURROGATE = 0x20000000     # a reparse tag that names another place: junctions, symbolic links (ntifs.h)
+FILE_ATTRIBUTE_REPARSE_POINT = long_paths.FILE_ATTRIBUTE_REPARSE_POINT
+NAME_SURROGATE = long_paths.NAME_SURROGATE
 
 
 def shown_path(path: str | os.PathLike[str]) -> str:
@@ -376,12 +377,8 @@ def is_link(path: str | os.PathLike[str]) -> bool:
     """Whether `path` leads somewhere else: a symbolic link, a directory junction (os.path.islink misses those), or
     any other reparse point whose tag is a name surrogate. A copy that entered one could leave the save folder or
     loop. Other reparse points stay ordinary folders: OneDrive's Files On-Demand folders (Documents is often one)
-    hold the player's real saves."""
-    st = os.stat(path, follow_symlinks=False)
-    if os.path.islink(path):
-        return True
-    attributes = getattr(st, "st_file_attributes", 0)
-    return bool(attributes & FILE_ATTRIBUTE_REPARSE_POINT) and bool(getattr(st, "st_reparse_tag", 0) & NAME_SURROGATE)
+    hold the player's real saves. The rule is long_paths.is_link's, shared with the save tools and the patchers."""
+    return long_paths.is_link(path)
 
 
 def _unreadable(path: str | os.PathLike[str], exc: OSError) -> SwitchError:

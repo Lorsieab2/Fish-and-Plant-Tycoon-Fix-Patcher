@@ -16,6 +16,7 @@
 
 ### Added after first upload
 
+- **Fixed: save tools could reach files through a folder shortcut.** Copy Player Slot's Move and Delete, the backups list and the save backup no longer go into a folder shortcut (junction or link) inside the save folder, so they never move or delete files kept somewhere else. Making a modded copy still copies through shortcuts in the game folder, but stops with a clear message, before copying anything, when a shortcut points back at the game folder or a folder above it, or when the modded copy would land inside a folder it is copying.
 - **Community translations are only shipped or offered once scanned clean.** A translation in the patcher's download, or in the list of Download from GitHub..., must be recorded as scanned clean by VirusTotal, and its file must be exactly the one that was scanned; anything else is left out, and a download that does not match is refused. Translations sent in as a pull request are checked for the right form and by the patcher's own checker, with the result posted on the pull request, and are scanned after they are accepted.
 
 ## v1.0.33
