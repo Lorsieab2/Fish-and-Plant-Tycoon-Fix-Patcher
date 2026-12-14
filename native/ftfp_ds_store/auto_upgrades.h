@@ -153,7 +153,7 @@ static const char *auto_owned_line(int item) {
 /* "<Documents>\LDW\<exe name>\Fish Tycoon Fix Patcher Data\Auto Upgrades <slot>.dat". */
 static int auto_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     wchar_t exe[MAX_PATH];
-    wchar_t *name, *dot;
+    wchar_t *name;
     typedef BOOL (WINAPI *special_fn)(HWND, LPWSTR, int, BOOL);
     special_fn special;
     HMODULE shell = GetModuleHandleW(L"shell32.dll");
@@ -165,10 +165,7 @@ static int auto_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     if (shell == NULL || n == 0 || n >= MAX_PATH) return 0;
     special = (special_fn)GetProcAddress(shell, "SHGetSpecialFolderPathW");
     if (special == NULL || !special(NULL, out, 0x0005 /* CSIDL_PERSONAL */, FALSE)) return 0;
-    name = wcsrchr(exe, L'\\');
-    name = name ? name + 1 : exe;
-    dot = wcsrchr(name, L'.');
-    if (dot) *dot = L'\0';
+    name = ftfp_exe_stem_w(exe);     /* the game's own cut: the first dot */
     if (wcslen(out) + wcslen(name) + 96 >= cap) return 0;
     wcscat_s(out, cap, L"\\LDW\\");
     wcscat_s(out, cap, name);

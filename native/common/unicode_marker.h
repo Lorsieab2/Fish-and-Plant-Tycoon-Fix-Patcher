@@ -12,6 +12,7 @@
 #include <windows.h>
 #include <wchar.h>
 #include <string.h>
+#include "exe_stem.h"
 
 #define FTFP_UNICODE_MARKER L"Unicode Text.ini"
 
@@ -20,17 +21,14 @@ typedef BOOL (WINAPI *unicode_special_folder_fn)(HWND, LPWSTR, int, BOOL);
 /* "<Documents>\LDW\<exe name>\<data folder>", each folder made if missing. */
 static int unicode_data_folder(const wchar_t *data_folder, wchar_t *out, DWORD cap) {
     wchar_t exe[MAX_PATH];
-    wchar_t *name, *dot;
+    wchar_t *name;
     unicode_special_folder_fn special;
     HMODULE shell = LoadLibraryW(L"shell32.dll");
     DWORD n = GetModuleFileNameW(NULL, exe, MAX_PATH);
     if (shell == NULL || n == 0 || n >= MAX_PATH) return 0;
     special = (unicode_special_folder_fn)GetProcAddress(shell, "SHGetSpecialFolderPathW");
     if (special == NULL || !special(NULL, out, 0x0005 /* CSIDL_PERSONAL */, FALSE)) return 0;
-    name = wcsrchr(exe, L'\\');
-    name = name ? name + 1 : exe;
-    dot = wcsrchr(name, L'.');
-    if (dot) *dot = L'\0';
+    name = ftfp_exe_stem_w(exe);     /* the game's own cut: the first dot */
     if (wcslen(out) + wcslen(name) + wcslen(data_folder) + 40 >= cap) return 0;
     wcscat_s(out, cap, L"\\LDW");
     CreateDirectoryW(out, NULL);

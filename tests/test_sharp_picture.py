@@ -115,15 +115,32 @@ class TheRows(unittest.TestCase):
                 _, data = fish_patcher.sharp_picture_ini(manifest(game), {SETTING}, "bars", style)
                 self.assertIn(f"Style={written}\r\n".encode(), data)
             self.assertIn("sp_read_style(ini)", source(game))
-        # the DLL reads exactly that key
-        self.assertIn('GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini)', source("plant"))
+        # Fish's ini holds it too (Stretch to Screen for Fish, 2026-12-13)
+        for fit, value in (("bars", 0), (None, 0), ("stretch", 1)):
+            path, data = fish_patcher.sharp_picture_ini(manifest("fish"), {SETTING}, fit)
+            self.assertEqual(path, "Fish Tycoon Fix Patcher DLLs/Sharp Picture.ini")
+            self.assertIn(f"\r\nStretch={value}\r\n".encode(), data)
+        # every DLL that draws or maps the picture reads exactly that key with the same "== 1" rule: Plant's and
+        # Fish's Sharp Picture.dll (the filter and the HD renderer, both through sp_fit) and Fish's Maximizable
+        # Window (its rectangle and mouse mapping), so they can never disagree
+        rule = 'GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini) == 1'
+        window = (ROOT / "native" / "ftfp_fish_window" / "ftfp_fish_window.c").read_text(encoding="utf-8")
+        for text in (source("plant"), source("fish"), window):
+            self.assertIn(rule, text)
+        self.assertNotIn("sp_stretch = 0;   /* Maximizable Window's bars, always */", source("fish"))
+        self.assertIn("fit_picture(client->right, client->bottom, screen->w, screen->h, stretch)", window)
+        # the HD renderer draws in the filter's own rectangle, so it stretches as the filter does
+        self.assertIn("sp_fit(cw, ch, &x, &y, &w, &h);",
+                      (COMMON / "hd" / "hd_render.h").read_text(encoding="utf-8"))
 
     def test_the_upscaling_tabs_picture_size(self) -> None:
         """The owner (2026-12-12): Picture size is Off or Stretch to Screen, Off in every preset; the filter's row is
-        ticked on the Upscaling tab, not the Patches tab, and has no Settings window. Fish Tycoon cannot stretch yet."""
+        ticked on the Upscaling tab, not the Patches tab, and has no Settings window. Fish Tycoon stretches only with
+        Maximizable window (greyed out otherwise, built as Off, never ticked for the player)."""
         import tycoon_fix_patcher_gui as gui
         self.assertEqual(gui.UPSCALING_FIT_KEYS, ("off", "stretch"))
-        self.assertEqual(gui.UPSCALING_STRETCH_GAMES, {"plant"})
+        self.assertEqual(gui.UPSCALING_STRETCH_GAMES, {"fish", "plant"})
+        self.assertEqual(gui.UPSCALING_STRETCH_NEEDS, {"fish": fish_patcher.MAXIMIZABLE_WINDOW_SETTING})
         self.assertEqual(gui.SETTING_HELP["sharp_picture_fit"][0], "Picture size")
         self.assertFalse(gui.has_patch_settings("plant", SETTING))
         self.assertIn(SETTING, gui.UPSCALING_TAB_ROWS)
@@ -141,7 +158,14 @@ class TheRows(unittest.TestCase):
         self.assertEqual(gui.chosen_upscaling_fit(app, "plant"), "off")          # unset
         app.upscaling_fits = {"fish": Var("stretch"), "plant": Var("stretch")}
         self.assertEqual(gui.chosen_upscaling_fit(app, "plant"), "stretch")
-        self.assertEqual(gui.chosen_upscaling_fit(app, "fish"), "off")           # not yet for Fish
+        self.assertEqual(gui.chosen_upscaling_fit(app, "fish"), "off")           # Fish without Maximizable window
+        self.assertEqual(gui.picked_upscaling_fit(app, "fish"), "stretch")       # ... the choice is kept
+        self.assertFalse(gui.upscaling_stretch_allowed(app, "fish"))
+        app.patch_vars = {"fish": {"maximizable_window": Var(False)}, "plant": {}}
+        self.assertEqual(gui.chosen_upscaling_fit(app, "fish"), "off")
+        app.patch_vars["fish"]["maximizable_window"] = Var(True)
+        self.assertTrue(gui.upscaling_stretch_allowed(app, "fish"))
+        self.assertEqual(gui.chosen_upscaling_fit(app, "fish"), "stretch")       # Fish with it
         app.upscaling_fits["plant"] = Var("bars")
         self.assertEqual(gui.chosen_upscaling_fit(app, "plant"), "off")          # an old or bad value
         # what ships: filter, stretch or HD art; the plain Pixel-Sharp style without the filter
@@ -155,10 +179,10 @@ class TheRows(unittest.TestCase):
         self.assertEqual(gui.sharp_picture_fit_for("stretch"), "stretch")
         # settings: the new key; an older file's one fit follows Plant's filter tick; "bars" is Off
         self.assertEqual(gui.saved_upscaling_fits({"upscaling_fits": {"plant": "stretch", "fish": "stretch"}}, {}),
-                         {"fish": "off", "plant": "stretch"})
+                         {"fish": "stretch", "plant": "stretch"})
         self.assertEqual(gui.saved_upscaling_fits({"upscaling_fits": {"plant": "bars"}}, {}),
                          {"fish": "off", "plant": "off"})
-        self.assertEqual(gui.saved_upscaling_fits({"sharp_picture_fit": "stretch"}, {"plant": True}),
+        self.assertEqual(gui.saved_upscaling_fits({"sharp_picture_fit": "stretch"}, {"plant": True, "fish": True}),
                          {"fish": "off", "plant": "stretch"})
         self.assertEqual(gui.saved_upscaling_fits({"sharp_picture_fit": "stretch"}, {"plant": False}),
                          {"fish": "off", "plant": "off"})
@@ -355,7 +379,8 @@ class TheFilter(unittest.TestCase):
         self.assertRegex(result.stdout, r"^fit ok \d+ sizes")
 
     def check_frame(self, game: str, frame: bytes) -> None:
-        cases = ((1920, 1080, 0), (2560, 1440, 0), (1024, 768, 0)) if game == "fish" else \
+        cases = ((1920, 1080, 0), (2560, 1440, 0), (1024, 768, 0), (1920, 1080, 1), (1707, 1067, 1)) \
+            if game == "fish" else \
             ((1920, 1080, 0), (1920, 1080, 1), (3840, 2160, 0), (1200, 900, 0))
         for w, h, stretch in cases:
             with self.subTest(game=game, size=(w, h), stretch=stretch):

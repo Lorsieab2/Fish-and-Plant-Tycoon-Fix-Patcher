@@ -466,6 +466,100 @@ def last_dot_name(exe: str | os.PathLike[str]) -> str:
     return Path(exe).stem
 
 
+@dataclass
+class DottedCarry:
+    r"""One dotted executable name's patcher data, carried from LDW\<name up to its last dot> to LDW\<name up to its
+    first dot> (carry_last_dot_data). Paths in `copied`, `kept` and `skipped` are relative to the data folder."""
+    exe_name: str
+    source: Path                # <root>\LDW\<last-dot name>\<Game> Fix Patcher Data
+    target: Path                # <root>\LDW\<first-dot name>\<Game> Fix Patcher Data
+    copied: list[str] = field(default_factory=list)
+    kept: list[str] = field(default_factory=list)       # already in the target: never overwritten
+    skipped: list[str] = field(default_factory=list)    # a link (junction or symbolic link): never entered
+    problem: str = ""                                    # why the carry stopped ("" = it did not)
+
+    def lines(self) -> list[str]:
+        """What the patch log says about it."""
+        said = [f"Earlier patcher data of \"{self.exe_name}\": {len(self.copied)} file(s) copied from "
+                f"{shown_path(self.source)} to {shown_path(self.target)} (this version keeps it beside the game's saves)."]
+        said += [f"  Copied: {name}" for name in self.copied]
+        said += [f"  Kept (already there, not replaced): {name}" for name in self.kept]
+        said += [f"  Not entered (a folder shortcut): {name}" for name in self.skipped]
+        if self.problem:
+            said.append(f"WARNING: {self.problem} The earlier folder is left as it was.")
+        return said
+
+    def report(self) -> dict:
+        return {"exe_name": self.exe_name, "from": shown_path(self.source), "to": shown_path(self.target),
+                "copied": self.copied, "kept": self.kept, "skipped": self.skipped, "problem": self.problem}
+
+
+def _link_or_unreadable(path: Path) -> bool:
+    """`path` is a link (or cannot be read, so it is treated as one); a missing path is not."""
+    try:
+        return long_paths.is_link(long_path(path))
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+
+
+def carry_last_dot_data(copy_folder: str | os.PathLike[str], exe_names, title: str,
+                        documents: Path | None = None) -> list[DottedCarry]:
+    r"""Before this version the companions cut a dotted executable name at its LAST dot ("Fish Tycoon - Modded.v2.exe"
+    kept its tanks, ornaments, slots... in LDW\Fish Tycoon - Modded.v2), while the game, and now the companions, cut
+    at the FIRST dot (LDW\Fish Tycoon - Modded). For each of `exe_names` (the copy's executables, before and after the
+    patch) whose two cuts differ, the patcher's own data folder, "<title> Fix Patcher Data", is COPIED from the
+    last-dot folder into the first-dot one, under the save root the copy in `copy_folder` uses (its chosen folder,
+    else Documents). Only that folder: the companions write nothing else there, and the last-dot folder may be
+    another copy's real save folder, whose saves are its own. Never moved, the old folder is left as it is; a file
+    the target already has is never replaced; a link (junction or symbolic link) is never entered (the walk of
+    long_paths.files_under, and every folder from LDW down is checked). Nothing here raises: a problem is reported
+    in the result's `problem`, and the patch goes on."""
+    data = f"{title} Fix Patcher Data"
+    done: list[DottedCarry] = []
+    seen: set[str] = set()
+    for name in exe_names:
+        name = Path(str(name)).name
+        stem, twin = exe_stem(name), last_dot_name(name)
+        if not stem or not twin or twin.casefold() == stem.casefold() or name.casefold() in seen:
+            continue
+        seen.add(name.casefold())
+        try:
+            root = save_root_for(Path(copy_folder) / name, documents)
+        except OSError:
+            root = None
+        if root is None:
+            continue
+        ldw = Path(root) / LDW
+        carry = DottedCarry(name, ldw / twin / data, ldw / stem / data)
+        try:
+            if not long_path(carry.source).is_dir():
+                continue                                    # nothing was kept under the old name
+            for folder in (ldw / twin, carry.source, ldw / stem, carry.target):
+                if _link_or_unreadable(folder):
+                    carry.skipped.append(shown_path(folder))
+                    carry.problem = f"{shown_path(folder)} is a folder shortcut (or cannot be read), so nothing was copied."
+                    break
+            else:
+                for path in long_paths.files_under(carry.source):
+                    relative = path.relative_to(carry.source)
+                    destination = carry.target / relative
+                    # a folder between the target and the file that is a link (a missing one is made below)
+                    if any(_link_or_unreadable(carry.target / Path(*relative.parts[:n]))
+                           for n in range(1, len(relative.parts))):
+                        carry.skipped.append(str(relative))
+                    elif long_path(destination).exists():
+                        carry.kept.append(str(relative))
+                    else:
+                        _copy_verified(path, destination)
+                        carry.copied.append(str(relative))
+        except OSError as exc:
+            carry.problem = f"The earlier patcher data in {shown_path(carry.source)} could not all be copied ({exc})."
+        done.append(carry)
+    return done
+
+
 def inventory(ldw: Path, stem: str, exe: str | os.PathLike[str] | None = None,
               other_ldws=(), skipped: list[Path] | None = None) -> list[tuple[Path, Path]]:
     r"""Everything the game and the patcher keep for one copy under a save root's LDW folder (the owner, 2026-12-12:

@@ -55,8 +55,11 @@ WS_POPUP, HWND_TOP = 0x80000000, 0
 SWP_FRAMECHANGED, SWP_SHOWWINDOW = 0x20, 0x40
 
 
-def fit(client_w: int, client_h: int, w: int = 800, h: int = 600) -> tuple[int, int, int, int]:
-    """The picture's place in the client area: as large as fits, aspect ratio kept, centred."""
+def fit(client_w: int, client_h: int, w: int = 800, h: int = 600, stretch: bool = False) -> tuple[int, int, int, int]:
+    """The picture's place in the client area: as large as fits, aspect ratio kept, centred; the whole client area
+    with Stretch to Screen."""
+    if stretch:
+        return 0, 0, client_w, client_h
     if client_w * h <= client_h * w:
         fw, fh = client_w, client_w * h // w
     else:
@@ -106,6 +109,27 @@ class FitMathsTests(unittest.TestCase):
     def test_every_game_pixel_is_reachable_when_enlarged(self) -> None:
         x, _y, w, _h = fit(1920, 1017)
         self.assertEqual({to_picture(v, x, w, 800) for v in range(x, x + w)}, set(range(800)))
+
+    STRETCH_SIZES = [(1920, 1017), (1707, 1067), (1000, 900), (640, 900), (1600, 600), (800, 1000)]
+
+    def test_stretch_fills_the_client_area(self) -> None:
+        for cw, ch in self.SIZES + self.STRETCH_SIZES:
+            self.assertEqual(fit(cw, ch, stretch=True), (0, 0, cw, ch))
+
+    def test_stretch_edges_map_to_the_game_edges(self) -> None:
+        for cw, ch in self.STRETCH_SIZES:
+            self.assertEqual((to_picture(0, 0, cw, 800), to_picture(0, 0, ch, 600)), (0, 0))
+            if cw >= 800:
+                self.assertEqual(to_picture(cw - 1, 0, cw, 800), 799, (cw, ch))
+            if ch >= 600:
+                self.assertEqual(to_picture(ch - 1, 0, ch, 600), 599, (cw, ch))
+            self.assertEqual(to_picture(-5, 0, cw, 800), 0)
+            self.assertEqual(to_picture(cw + 50, 0, cw, 800), 799)
+
+    def test_every_game_pixel_is_reachable_when_stretched(self) -> None:
+        for cw, ch in ((1920, 1017), (1707, 1067), (1600, 600), (800, 1000)):
+            self.assertEqual({to_picture(v, 0, cw, 800) for v in range(cw)}, set(range(800)))
+            self.assertEqual({to_picture(v, 0, ch, 600) for v in range(ch)}, set(range(600)))
 
 
 class ManifestTests(unittest.TestCase):
@@ -247,6 +271,11 @@ class EmulatedDllTests(unittest.TestCase):
         emu.hook_import("GetMonitorInfoA", self._monitor_info, 8)
         self.placement = (0, SW_SHOWNORMAL, (120, 80, 120 + 806, 80 + 629))
         self.monitor = MONITOR_RECT
+        # Stretch to Screen: "Stretch=" in "Sharp Picture.ini" beside the DLL (None: no file or no key)
+        self.stretch_value: int | None = None
+        self.profile_reads: list[tuple[str, str, int, str]] = []
+        emu.hook_import("GetModuleFileNameW", self._module_file_name, 12)
+        emu.hook_import("GetPrivateProfileIntW", self._profile_int, 16)
         emu.hook(self.sdl["SDL_SetVideoMode"], self._sdl_set_video_mode)
         emu.hook(self.sdl["SDL_Flip"], self._log("SDL_Flip", 1, 0))
         emu.hook(self.sdl["SDL_LockSurface"], lambda e: 0)
@@ -268,6 +297,17 @@ class EmulatedDllTests(unittest.TestCase):
             self.calls.append((name, *[e.arg(i) for i in range(args)]))
             return result
         return handler
+
+    DLL_PATH = "C:\\Games\\Fish Tycoon - Modded\\Fish Tycoon Fix Patcher DLLs\\Maximizable Window.dll"
+
+    def _module_file_name(self, e) -> int:
+        e.uc.mem_write(e.arg(1), self.DLL_PATH.encode("utf-16-le") + b"\0\0")
+        return len(self.DLL_PATH)
+
+    def _profile_int(self, e) -> int:
+        read = (e.wstring(e.arg(0)), e.wstring(e.arg(1)), e.arg(2), e.wstring(e.arg(3)))
+        self.profile_reads.append(read)
+        return read[2] if self.stretch_value is None else self.stretch_value & 0xFFFFFFFF
 
     def _module(self, e) -> int:
         return {b"sdl.dll": SDL_BASE, b"user32.dll": USER32}.get(e.cstring(e.arg(0)).lower(), 0)
@@ -655,6 +695,70 @@ class EmulatedDllTests(unittest.TestCase):
             self.sdl_message(WM_LBUTTONDOWN, cx, cy)
             self.assertEqual(self.mouse_state(), (cx, cy))
 
+    # ------------------------------------------------------------ Stretch to Screen
+    def test_no_ini_reads_bars_from_sharp_picture_ini(self) -> None:
+        """Every test above runs with no ini (today's bars); the key read is Sharp Picture.ini's Stretch=."""
+        self.windowed()
+        folder = self.DLL_PATH.rsplit("\\", 1)[0]
+        self.assertEqual(self.profile_reads, [("Sharp Picture", "Stretch", 0, folder + "\\Sharp Picture.ini")])
+
+    def test_stretch_key_rule(self) -> None:
+        """Only Stretch=1 stretches (Sharp Picture.dll's own rule); 0, 2, -1 and no key draw bars."""
+        for value, stretched in ((None, False), (0, False), (2, False), (-1, False), (1, True)):
+            with self.subTest(value=value):
+                self.setUp()
+                self.stretch_value = value
+                self.windowed()
+                self.client = [1920, 1017]
+                self.calls.clear()
+                self.flip()
+                [call] = self.named("StretchDIBits")
+                self.assertEqual(call[2:6], fit(1920, 1017, stretch=stretched))
+
+    def test_stretch_draws_over_the_whole_client_area(self) -> None:
+        self.stretch_value = 1
+        self.windowed()
+        for cw, ch in FitMathsTests.SIZES[1:] + FitMathsTests.STRETCH_SIZES:
+            self.client = [cw, ch]
+            self.calls.clear()
+            self.assertEqual(self.flip(), 0)
+            [call] = self.named("StretchDIBits")
+            self.assertEqual(call[1:9], (DC, 0, 0, cw, ch, 0, 0, 800))
+            self.assertEqual(self.named("FillRect"), [])           # no bars
+
+    def test_stretch_own_size_is_stock(self) -> None:
+        self.stretch_value = 1
+        self.windowed()
+        self.calls.clear()
+        self.flip()
+        self.assertEqual(self.named("SDL_Flip"), [("SDL_Flip", self.surface)])
+        self.assertEqual(self.named("StretchDIBits"), [])
+        self.assertEqual(self.message(WM_LBUTTONDOWN, (599 << 16) | 799)[5], (599 << 16) | 799)
+
+    def test_stretch_mouse_reaches_sdl_per_axis(self) -> None:
+        self.stretch_value = 1
+        self.windowed()
+        for cw, ch in FitMathsTests.STRETCH_SIZES:
+            self.client = [cw, ch]
+            for cx, cy in ((0, 0), (cw - 1, ch - 1), (cw // 2, ch // 2), (cw // 3, ch // 5), (cw - 1, 0)):
+                call = self.message(WM_LBUTTONDOWN, (cy << 16) | cx)
+                expected = (to_picture(cy, 0, ch, 600) << 16) | to_picture(cx, 0, cw, 800)
+                self.assertEqual(call[5], expected, (cw, ch, cx, cy))
+
+    def test_stretch_sdls_pointer_and_clicks_agree(self) -> None:
+        self.stretch_value = 1
+        self.windowed()
+        self.sdl_ready()
+        for cw, ch in FitMathsTests.STRETCH_SIZES:
+            self.client = [cw, ch]
+            for cx, cy in ((cw // 2, 10), (cw - 3, ch // 2), (cw // 3, ch // 5), (0, 0), (cw - 1, ch - 1)):
+                expected = (to_picture(cx, 0, cw, 800), to_picture(cy, 0, ch, 600))
+                self.events.clear()
+                for msg in (WM_MOUSEMOVE, WM_LBUTTONDOWN, 0x202):
+                    self.sdl_message(msg, cx, cy)
+                    self.assertEqual(self.mouse_state(), expected, (cw, ch, cx, cy, hex(msg)))
+                self.assertEqual({(px, py) for _k, px, py in self.events}, {expected}, (cw, ch, cx, cy))
+
 
     # ------------------------------------------------------------ the screensaver
     # The game's own code runs: the tank screen's slide-off frame (0x41E3A0), which in windowed
@@ -754,6 +858,19 @@ class EmulatedDllTests(unittest.TestCase):
         self.assertEqual(self.named("SDL_Flip"), [])
         x, y, w, h = fit(1707, 1067)
         self.assertEqual(self.message(WM_LBUTTONDOWN, ((y + h - 1) << 16) | (x + w - 1))[5], (599 << 16) | 799)
+
+    def test_stretch_screensaver_fills_the_monitor(self) -> None:
+        self.stretch_value = 1
+        self.windowed()
+        self.game_ready()
+        self.start_screensaver()
+        self.calls.clear()
+        self.flip()
+        [draw] = self.named("StretchDIBits")
+        self.assertEqual(draw[2:6], (0, 0, 1707, 1067))
+        self.assertEqual(self.named("FillRect"), [])
+        self.assertEqual(self.message(WM_LBUTTONDOWN, (1066 << 16) | 1706)[5], (599 << 16) | 799)
+        self.assertEqual(self.message(WM_LBUTTONDOWN, 0)[5], 0)
 
     def test_a_click_ends_it_and_puts_the_window_back_exactly(self) -> None:
         self.windowed()

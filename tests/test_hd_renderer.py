@@ -256,6 +256,10 @@ class HdBuild:
                 text = ini.read_text(encoding="latin-1")
                 text = re.sub(r"Style=[^\r\n]*", "Style=pixel-sharp", text)
                 ini.write_text(text, encoding="latin-1", newline="")
+            if variant == "draw-stretch":   # Stretch to Screen
+                text = ini.read_text(encoding="latin-1")
+                text = re.sub(r"Stretch=[^\r\n]*\r\n", "", text).rstrip("\r\n") + "\r\nStretch=1\r\n"
+                ini.write_text(text, encoding="latin-1", newline="")
             cls._made[key] = b
         return cls._made[key]
 
@@ -349,6 +353,7 @@ class TheRealDlls(unittest.TestCase):
 
 D3D9_H = Path(r"C:\Program Files (x86)\Windows Kits\10\Include\10.0.26100.0\shared\d3d9.h")
 DXT5, A8R8G8B8, X8R8G8B8 = 0x35545844, 21, 22
+SWAPEFFECT_DISCARD, SWAPEFFECT_FLIPEX = 1, 5
 POOL_DEFAULT, POOL_SYSTEMMEM = 0, 2
 USAGE_RENDERTARGET, USAGE_DYNAMIC = 1, 0x200
 LISTED, UNLISTED = "hdtest.png", "notlisted.png"
@@ -441,7 +446,7 @@ class FakeD3D:
             if name == "GetDeviceCaps":
                 e.uc.mem_write(args[2], struct.pack("<I", 0xFFFF0300) * 76)
             elif name == "CreateDeviceEx":
-                dev = self.make("IDirect3DDevice9Ex")
+                dev = self.make("IDirect3DDevice9Ex", pp=bytes(e.uc.mem_read(args[4], 56)))
                 self.devices.append(dev)
                 e.write32(args[6], dev)
             return 0
@@ -473,6 +478,8 @@ class FakeD3D:
             kind, count, data, stride = args
             size = (count * 3 if kind == 4 else count + 2) * stride
             self.calls[-1] = (this, name, args + [bytes(e.uc.mem_read(data, size))])
+        elif name == "ResetEx":
+            self.calls[-1] = (this, name, args + [bytes(e.uc.mem_read(args[0], 56))])
         elif name == "SetPixelShaderConstantF":
             self.calls[-1] = (this, name, args + [struct.unpack(f"<{4 * args[2]}f",
                                                                 bytes(e.uc.mem_read(args[1], 16 * args[2])))])
@@ -655,6 +662,29 @@ class Drawing(unittest.TestCase):
 
     def test_plant(self) -> None:
         self.check("plant")
+
+    def test_odd_width_stretch_covers_every_column(self) -> None:
+        """Stretch to Screen in a maximised window at 150% (client 1707x996): both of Fish's devices present with
+        the flip model (FLIPEX, two back buffers) the client's size -- a blt-model present on SDL 1.2's own-DC window
+        is clipped to the part on the monitor, and the last column, only partly on it, stayed black -- and HD's fit
+        covers columns 0..1706 (and rows 0..995).  Plant's SDL 2 window has no own DC: DISCARD, one back buffer."""
+        for game, effect, count in (("fish", SWAPEFFECT_FLIPEX, 2), ("plant", SWAPEFFECT_DISCARD, 1)):
+            with self.subTest(game=game):
+                w, d3d, first = self.run_game(game, "draw-stretch", (1707, 996))
+                self.assertEqual(len(d3d.devices), 2)
+                for dev in d3d.devices:
+                    width, height, _fmt, buffers, _ms, _q, swap = struct.unpack_from("<7I", d3d.objects[dev]["pp"])
+                    self.assertEqual((width, height, buffers, swap), (1707, 996, count, effect))
+                sp, hd = d3d.devices
+                later = d3d.calls[len(first):]
+                self.assertTrue(any(d == hd and n == "PresentEx" for d, n, _a in later))
+                consts = [a for d, n, a in later if d == hd and n == "SetPixelShaderConstantF"]
+                fit = next(a[3] for a in consts if a[0] == 1 and a[2] == 3)
+                self.assertEqual(fit[0:4], (0.0, 0.0, 1707.0, 996.0))        # the whole client, its last column too
+                if game == "fish":   # one flip-model swap chain a window: the filter's device goes before HD's
+                    at = next(i for i, (d, _n, _a) in enumerate(d3d.calls) if d == hd)
+                    self.assertEqual([n for d, n, _a in d3d.calls[:at] if d == sp][-1], "Release")
+                    self.assertFalse(any(d == sp for d, _n, _a in d3d.calls[at:]))
 
     def test_pixel_sharp_on_the_hd_picture(self) -> None:
         """Style=pixel-sharp (the patcher's line with the filter off): at least the target's size the kit's

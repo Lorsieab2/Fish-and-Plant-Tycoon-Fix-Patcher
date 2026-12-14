@@ -69756,8 +69756,8 @@
     {
       "id": "maximizable_window",
       "name": "Maximizable window",
-      "summary": "In windowed mode the game's window can be maximized or resized; the picture scales to fit, keeping its shape. The Screensaver button works on Windows 10 and 11.",
-      "description": "Turns on the Maximize button on Fish Tycoon's window in windowed mode, and lets you drag its edges to resize it. At any size other than the game's own, the picture is scaled to fill the window with its shape kept (black bars where it does not fit) and smoothed, and the mouse lands where you point. Restore the window and it is the normal size again, drawn exactly as before. Fullscreen is unchanged. The tank screen's Screensaver button also works on Windows 10 and 11: the stock game switches the whole display to 800x600 for it, which Windows' display scaling enlarges past the screen and cuts off (and which blanks the screen and moves other windows); in windowed mode the window itself now covers its monitor, without a border, with the tank scaled to fit and its shape kept, and the display is never changed. A click or key ends it as before and the window comes back exactly where and as it was (maximized too). With the game's Fullscreen option on, the screensaver is the stock one. Runs as a companion DLL the game loads at start; saves are unchanged.",
+      "summary": "In windowed mode the game's window can be maximized or resized; the picture scales to fit, keeping its shape, or stretches to fill it with Stretch to Screen on the Upscaling tab. The Screensaver button works on Windows 10 and 11.",
+      "description": "Turns on the Maximize button on Fish Tycoon's window in windowed mode, and lets you drag its edges to resize it. At any size other than the game's own, the picture is scaled to fill the window with its shape kept (black bars where it does not fit), or stretched to fill it with Stretch to Screen on the Upscaling tab, and smoothed, and the mouse lands where you point. Restore the window and it is the normal size again, drawn exactly as before. Fullscreen is unchanged. The tank screen's Screensaver button also works on Windows 10 and 11: the stock game switches the whole display to 800x600 for it, which Windows' display scaling enlarges past the screen and cuts off (and which blanks the screen and moves other windows); in windowed mode the window itself now covers its monitor, without a border, with the tank scaled to fit and its shape kept, and the display is never changed. A click or key ends it as before and the window comes back exactly where and as it was (maximized too). With the game's Fullscreen option on, the screensaver is the stock one. Runs as a companion DLL the game loads at start; saves are unchanged.",
       "category": "main",
       "default": true,
       "companion": {
@@ -69767,8 +69767,8 @@
           {
             "path": "Maximizable Window.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Maximizable Window.dll",
-            "size": 93184,
-            "sha256": "9368D641779C52EFF809080699744B32CD98217B67F4005996326458A392380F"
+            "size": 93696,
+            "sha256": "DFFE0E2BF699A6B441BEF068E0950949E9EFD5EC1736DC6F0491774E26AA07F2"
           }
         ]
       }
@@ -69854,7 +69854,7 @@
             "path": "DS Exclusive Fish.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/DS Exclusive Fish.dll",
             "size": 106496,
-            "sha256": "0626EC7FC2D4CE09EEF7641CA261C8AD644E6CC38DEDDD38D39558A598B2241E"
+            "sha256": "B4C7C0507A5B4AC515CCCC830F6AF6DC0009607CB1DE85FC96F73B38B5D76B5D"
           },
           {
             "path": "Images/FISH_23_body_Grid.png",
@@ -70016,7 +70016,7 @@
             "path": "DS Store Items.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/DS Store Items.dll",
             "size": 166400,
-            "sha256": "D4A569C5361031DCF4E26406658C6DF76E7D46437A34B57861D7051219AC4D63"
+            "sha256": "77ACA5E4976843BEB0012C3804B555A709F91EC5CFB5A2DC1C8D8DE7C639ED30"
           },
           {
             "path": "Images/DS_EEL_Grid.png",
@@ -70319,8 +70319,8 @@
           {
             "path": "Extra Tanks.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Extra Tanks.dll",
-            "size": 105472,
-            "sha256": "0BC49E7F8D3EFF0C5468F7180BA9B2373861BBCA148980E2D0E57AF934C070FD"
+            "size": 106496,
+            "sha256": "F93AC723AEAE06DC0C1C58D410084FCA73AEC38ED02582D1561C299116A472C3"
           },
           {
             "path": "Images/ExtraTank1Button.png",
@@ -70478,7 +70478,7 @@
             "path": "Extra Supply Slots.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Extra Supply Slots.dll",
             "size": 100864,
-            "sha256": "00C5FEE778CFA8885AF92F7A44CEDADF50D0854F7CC8286AF412663D00A53553"
+            "sha256": "2FBCF7CC6CCC0601EDD7618B664EA22070628B87956820FCC76112428FE67FB0"
           },
           {
             "path": "Images/ITEM_EXTRA_SUPPLY_SLOTS.png",
@@ -70543,7 +70543,7 @@
             "path": "Multiple Ornaments.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Multiple Ornaments.dll",
             "size": 95744,
-            "sha256": "E357B2D251BBD1A5B1EE5A0D26545F0F8C4C1479619B5033EEB8F7D84E040FB5"
+            "sha256": "9CC34AB26FF362B5CC9D2B3F9B96831957D8C544AC7E7958B8E8710500EC4D23"
           }
         ]
       }
@@ -70566,8 +70566,8 @@
           {
             "path": "Unicode Text.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Unicode Text.dll",
-            "size": 179712,
-            "sha256": "20F100ED1EE5222CED9D6E69F64CD7CCF91C0194EA5A6DD1D74FAEB4F0713436"
+            "size": 179200,
+            "sha256": "7F2E291E33B22247CFE9E491CD19399A8D6A535975D0BE1FD8CC95DB611F0F97"
           },
           {
             "path": "Images/FONT_TRIPLEX_SANSLIGHTLIN_BOLD_16PT_unicode.png",
@@ -70737,8 +70737,8 @@
           {
             "path": "Unicode Text.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Unicode Text.dll",
-            "size": 179712,
-            "sha256": "20F100ED1EE5222CED9D6E69F64CD7CCF91C0194EA5A6DD1D74FAEB4F0713436"
+            "size": 179200,
+            "sha256": "7F2E291E33B22247CFE9E491CD19399A8D6A535975D0BE1FD8CC95DB611F0F97"
           },
           {
             "path": "Fonts/unifont-18.0.01.otf",
@@ -70824,8 +70824,8 @@
           {
             "path": "Unicode Text.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Unicode Text.dll",
-            "size": 179712,
-            "sha256": "20F100ED1EE5222CED9D6E69F64CD7CCF91C0194EA5A6DD1D74FAEB4F0713436"
+            "size": 179200,
+            "sha256": "7F2E291E33B22247CFE9E491CD19399A8D6A535975D0BE1FD8CC95DB611F0F97"
           }
         ]
       }
@@ -70899,7 +70899,7 @@
       "id": "sharp_picture",
       "name": "Sharp Full Screen Picture (AI 4K Filter)",
       "summary": "Draws the game's picture sharp at the window's own size, up to 4K: smooth, crisp edges and text instead of blurred, when the window is maximized, resized or shows the screensaver.",
-      "description": "Whenever Maximizable window shows the picture bigger or smaller than 800x600 (a maximized or resized window, the screensaver), the picture is drawn with the sharp filter instead of Windows' smoothing, in the same place with the same black bars, so every click lands where it did. Needs Maximizable window (full screen is a real 800x600 screen mode in Fish Tycoon, so it is not changed). An AI filter made for these games (the AI 4K Filter; no art is replaced), the one the Virtual Villagers and Virtual Families patchers use: an edge-directed 2x scaler (twice, 4x, when the picture is shown more than twice its size), then a Catmull-Rom fit to the window, drawn by the graphics card (Direct3D 9). When the computer's graphics cannot keep up, it switches to a lighter version of the filter by itself. If the graphics card cannot run it, the game draws its picture as before. At the game's own size, 800x600, nothing changes. Not yet seen in a running game (checked with the game's own drawing code and the filter's reference). Runs as a companion DLL the game loads at start, after the others; saves and game files are unchanged.",
+      "description": "Whenever Maximizable window shows the picture bigger or smaller than 800x600 (a maximized or resized window, the screensaver), the picture is drawn with the sharp filter instead of Windows' smoothing, in the same place with the same black bars, or stretched to fill it with Stretch to Screen on the Upscaling tab, so every click lands where it did. Needs Maximizable window (full screen is a real 800x600 screen mode in Fish Tycoon, so it is not changed). An AI filter made for these games (the AI 4K Filter; no art is replaced), the one the Virtual Villagers and Virtual Families patchers use: an edge-directed 2x scaler (twice, 4x, when the picture is shown more than twice its size), then a Catmull-Rom fit to the window, drawn by the graphics card (Direct3D 9). When the computer's graphics cannot keep up, it switches to a lighter version of the filter by itself. If the graphics card cannot run it, the game draws its picture as before. At the game's own size, 800x600, nothing changes. Not yet seen in a running game (checked with the game's own drawing code and the filter's reference). Runs as a companion DLL the game loads at start, after the others; saves and game files are unchanged.",
       "category": "main",
       "default": false,
       "separate_output": true,
@@ -70914,7 +70914,7 @@
             "path": "Sharp Picture.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Sharp Picture.dll",
             "size": 158720,
-            "sha256": "5BC49D3F17D69906408C5662402CB40BADBECBBB8A1371DF4622E1D15B44BB4E"
+            "sha256": "38890A32558332567FCC03281D08E4496F856ABACECF8F9998E9A48A805F8338"
           }
         ]
       }

@@ -405,11 +405,11 @@ static int hd_make_device(int cw, int ch) {
     hd_max_tex = caps.MaxTextureWidth < caps.MaxTextureHeight ? caps.MaxTextureWidth : caps.MaxTextureHeight;
     memset(&hd_pp, 0, sizeof hd_pp);
     hd_pp.Windowed = TRUE;
-    hd_pp.SwapEffect = D3DSWAPEFFECT_DISCARD;
+    hd_pp.SwapEffect = SP_SWAP_EFFECT;   /* FP: the filter's swap chain (sharp_picture.h: Fish's is the flip model) */
     hd_pp.BackBufferFormat = D3DFMT_X8R8G8B8;
     hd_pp.BackBufferWidth = cw;
     hd_pp.BackBufferHeight = ch;
-    hd_pp.BackBufferCount = 1;
+    hd_pp.BackBufferCount = SP_BACK_BUFFERS;
     hd_pp.hDeviceWindow = HD_WINDOW;
     hd_pp.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
     /* FPU_PRESERVE: the game's floating point keeps its precision */
@@ -461,6 +461,9 @@ static int hd_device(void) {
     int cw, ch;
     if (hd_dev != NULL) return 1;
     if (hd_failed || HD_WINDOW == NULL || !hd_client(&cw, &ch)) return 0;
+#ifdef SP_FLIP_MODEL
+    sp_free_device();   /* FP: the window holds one flip-model swap chain (sharp_picture.h): the filter's goes */
+#endif
     if (!hd_make_device(cw, ch)) {
         hd_stop("no Direct3D 9Ex device with shader model 3 for this window");
         return 0;

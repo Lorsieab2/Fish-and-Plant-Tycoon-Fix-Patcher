@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Stop"
 
 # "Extra Supply Slots.dll": the "Extra supply slots" setting (see native/ftfp_supply_slots/ftfp_supply_slots.c).
 # Regenerate native/ftfp_supply_slots/slot_sites.h first with scripts/build_supply_slots_headers.py. Shipped from assets\fish_tycoon_supply_slots.
@@ -11,7 +11,7 @@ $outputRoot = Join-Path $projectRoot "assets\fish_tycoon_supply_slots"
 $buildRoot = Join-Path $projectRoot "build\ftfp_supply_slots"
 $sdkRoot = "C:\Program Files (x86)\Windows Kits\10"
 $sdkVersion = "10.0.26100.0"
-$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231"
+$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025"
 
 New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
 New-Item -ItemType Directory -Path $buildRoot -Force | Out-Null
@@ -25,7 +25,7 @@ New-Item -ItemType Directory -Path $buildRoot -Force | Out-Null
     /WX `
     /GS- `
     /Brepro `
-    ("/Fo" + $buildRoot + "\") `
+    ("/Fo" + $buildRoot + "\\") `
     /I (Join-Path $vsTools "include") `
     /I (Join-Path $sdkRoot "Include\$sdkVersion\um") `
     /I (Join-Path $sdkRoot "Include\$sdkVersion\shared") `

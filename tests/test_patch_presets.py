@@ -305,6 +305,29 @@ class PatchSelectionGuiTests(unittest.TestCase):
         self.addCleanup(close)
         return app
 
+    def test_fish_stretch_to_screen_needs_maximizable_window(self) -> None:
+        """Greyed out with a short note while Maximizable window is off, built as Off; the choice is kept and the
+        window patch is never ticked from here (the owner, 2026-12-12)."""
+        app = self._app()
+        mw = app.patch_vars["fish"]["maximizable_window"]
+        radio, note = app.upscaling_stretch_radios["fish"], app.upscaling_stretch_notes["fish"]
+        app.upscaling_fits["fish"].set("stretch")
+        mw.set(True)
+        app.update_idletasks()
+        self.assertFalse(radio.instate(["disabled"]))
+        self.assertEqual(note.winfo_manager(), "")
+        self.assertEqual(gui.chosen_upscaling_fit(app, "fish"), "stretch")
+        mw.set(False)
+        app.update_idletasks()
+        self.assertTrue(radio.instate(["disabled"]))
+        self.assertEqual(note.winfo_manager(), "pack")
+        self.assertEqual(note.cget("text"), gui.UPSCALING_STRETCH_NEEDS_NOTE)
+        self.assertEqual(gui.chosen_upscaling_fit(app, "fish"), "off")
+        self.assertEqual(gui.picked_upscaling_fit(app, "fish"), "stretch")
+        self.assertFalse(mw.get())
+        self.assertFalse(app.upscaling_stretch_radios["plant"].instate(["disabled"]))
+        self.assertNotIn("plant", app.upscaling_stretch_notes)
+
     def test_buttons_and_labels_in_the_main_window(self) -> None:
         app = self._app()
         box = app.patch_selection_box

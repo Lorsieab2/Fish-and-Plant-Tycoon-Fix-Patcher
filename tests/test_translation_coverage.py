@@ -69,6 +69,8 @@ ALLOWED: dict[str, tuple[set[str], str]] = {
                        "FONT_TRIPLEX_SANSLIGHTLIN_BOLD_16PT_unicode", "PTfontsmall_unicode"},
                       "a font picture's name in the game's Images folder"),
     "ini": ({"Counts", "Shown", "Mode", "Paste", "Font", "File"}, _INI),
+    # Maximizable Window reads Stretch to Screen from Sharp Picture.dll's own ini (the same key and rule)
+    "sharp picture ini": ({"Sharp Picture", "Stretch"}, "a section and key of Sharp Picture.ini"),
     "names file": ({"FTFP Names 1\n"}, "the first line of a Names <slot>.dat file, never shown in the game"),
     "font fit": ({"The quick brown fox jumps over the lazy dog 0123456789"},
                  "the sentence the DLL measures to fit a chosen font to the game font; it is never drawn"),
