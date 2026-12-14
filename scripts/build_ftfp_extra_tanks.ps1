@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Stop"
 
 # "Extra Tanks.dll": the "3 extra tanks" setting (see native/ftfp_extra_tanks/ftfp_extra_tanks.c).
 # Regenerate native/ftfp_extra_tanks/tank_sites.h first with scripts/build_extra_tanks_headers.py. Shipped from assets\fish_tycoon_extra_tanks.
@@ -11,7 +11,7 @@ $outputRoot = Join-Path $projectRoot "assets\fish_tycoon_extra_tanks"
 $buildRoot = Join-Path $projectRoot "build\ftfp_extra_tanks"
 $sdkRoot = "C:\Program Files (x86)\Windows Kits\10"
 $sdkVersion = "10.0.26100.0"
-$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231"
+$vsTools = "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025"
 
 New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
 New-Item -ItemType Directory -Path $buildRoot -Force | Out-Null
@@ -25,7 +25,7 @@ New-Item -ItemType Directory -Path $buildRoot -Force | Out-Null
     /WX `
     /GS- `
     /Brepro `
-    ("/Fo" + $buildRoot + "\") `
+    ("/Fo" + $buildRoot + "\\") `
     /I (Join-Path $vsTools "include") `
     /I (Join-Path $sdkRoot "Include\$sdkVersion\um") `
     /I (Join-Path $sdkRoot "Include\$sdkVersion\shared") `

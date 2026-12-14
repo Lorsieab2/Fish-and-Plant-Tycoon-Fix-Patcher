@@ -65,6 +65,7 @@
 #include "../common/store_price.h"
 #include "store_data.h"
 #include "../common/max_sale_price.h"
+#include "../common/exe_stem.h"
 
 #define STATE_GLOBAL 0x0045ABDCu
 #define FISH_BASE 0x390
@@ -2469,17 +2470,14 @@ static void append_number(wchar_t *out, size_t cap, int value) {
 /* kind: L"" the file, L".previous", L".tmp", or a set-aside name. */
 static int ta_path(int slot, const wchar_t *kind, wchar_t *out, DWORD cap, int make_folder) {
     wchar_t exe[MAX_PATH];
-    wchar_t *name, *dot;
+    wchar_t *name;
     special_folder_fn special;
     HMODULE shell = GetModuleHandleW(L"shell32.dll");
     DWORD n = GetModuleFileNameW(NULL, exe, MAX_PATH);
     if (shell == NULL || n == 0 || n >= MAX_PATH) return 0;
     special = (special_folder_fn)GetProcAddress(shell, "SHGetSpecialFolderPathW");
     if (special == NULL || !special(NULL, out, 0x0005 /* CSIDL_PERSONAL */, FALSE)) return 0;
-    name = wcsrchr(exe, L'\\');
-    name = name ? name + 1 : exe;
-    dot = wcsrchr(name, L'.');
-    if (dot) *dot = L'\0';
+    name = ftfp_exe_stem_w(exe);     /* the game's own cut: the first dot */
     if (wcslen(out) + wcslen(name) + wcslen(kind) + 96 >= cap) return 0;
     wcscat_s(out, cap, L"\\LDW\\");
     wcscat_s(out, cap, name);

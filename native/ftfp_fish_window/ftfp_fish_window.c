@@ -27,10 +27,12 @@
      * when it is any other size, the picture is drawn scaled to fill it with
        its aspect ratio kept (GDI HALFTONE, a smoothing filter; the game
        itself never scales; nearest pixel instead at a size where smoothing
-       would slow the game), black bars where it does not fit, and mouse
-       messages and SDL's own pointer reads are both mapped back to the
-       picture's coordinates before SDL sees them, so the game's cursor is
-       drawn where the click lands.
+       would slow the game), black bars where it does not fit -- or, with
+       Stretch to Screen (Stretch=1 in "Sharp Picture.ini" beside this DLL,
+       the key Sharp Picture.dll reads too), stretched over the whole client
+       area -- and mouse messages and SDL's own pointer reads are both mapped
+       back to the picture's coordinates, each axis on its own, before SDL
+       sees them, so the game's cursor is drawn where the click lands.
    Fullscreen is left entirely to SDL.  Sizes are the window's own client
    rectangle in the units the window procedure sees, so Windows display
    scaling needs no special case.  Nothing is saved anywhere.
@@ -50,7 +52,7 @@
    800x600.  So, when this DLL is installed and the game is windowed, the
    jump at 0x41E3DD comes here instead and the window itself becomes a
    borderless window covering its monitor, with the picture drawn scaled as
-   above -- the display mode never changes.  The call of 0x407B70 at
+   above (over the whole monitor with Stretch to Screen) -- the display mode never changes.  The call of 0x407B70 at
    0x421FCD (the screensaver's end) comes here first and puts the window's
    style, size, place and maximized state back exactly.  Both sites are
    checked and written together, or neither (the maximize part still
@@ -59,6 +61,7 @@
 
 #include <windows.h>
 #include <windowsx.h>
+#include <wchar.h>
 #include "../ftfp_ds_fish/install_sites.h"
 
 #pragma comment(lib, "gdi32.lib")
@@ -112,15 +115,26 @@ static HWND game_window;
 static WNDPROC sdl_window_proc;
 static sdl_surface *screen;     /* NULL while SDL is changing the video mode */
 static int fullscreen;
+static int stretch;     /* Stretch=1 in "Sharp Picture.ini" beside this DLL */
+
+extern IMAGE_DOS_HEADER __ImageBase;
 
 /* Where the picture goes in the client area: as large as fits with its
-   aspect ratio kept, centred. */
+   aspect ratio kept, centred; the whole client area when stretch_to_fill is
+   set (Stretch to Screen). */
 typedef struct fit {
     int x, y, w, h;
 } fit;
 
-static fit fit_picture(int client_w, int client_h, int w, int h) {
+static fit fit_picture(int client_w, int client_h, int w, int h, int stretch_to_fill) {
     fit f;
+    if (stretch_to_fill) {
+        f.x = 0;
+        f.y = 0;
+        f.w = client_w;
+        f.h = client_h;
+        return f;
+    }
     if ((__int64)client_w * h <= (__int64)client_h * w) {
         f.w = client_w;
         f.h = (int)((__int64)client_w * h / w);
@@ -158,7 +172,7 @@ static int scaled(fit *f, RECT *client) {
     if (!GetClientRect(game_window, client) || client->right <= 0 || client->bottom <= 0) return 0;
     if (client->right == screen->w && client->bottom == screen->h) return 0;
     if (!drawable()) return 0;
-    *f = fit_picture(client->right, client->bottom, screen->w, screen->h);
+    *f = fit_picture(client->right, client->bottom, screen->w, screen->h, stretch);
     return f->w > 0 && f->h > 0;
 }
 
@@ -538,10 +552,29 @@ static int install(void) {
     return 1;
 }
 
+/* Stretch to Screen: Stretch=1 in "Sharp Picture.ini" in this DLL's folder,
+   the same key and rule as Sharp Picture.dll, so both draw in one rectangle.
+   No file, no key or any other value: black bars, as before. */
+static void read_stretch(void) {
+    wchar_t ini[1024];
+    wchar_t *slash;
+    DWORD n = GetModuleFileNameW((HMODULE)&__ImageBase, ini, 1024);
+    stretch = 0;
+    if (n == 0 || n >= 1024 || (slash = wcsrchr(ini, L'\\')) == NULL || (size_t)(slash - ini) + 20 >= 1024) return;
+    slash[1] = L'\0';
+    wcscat_s(ini, 1024, L"Sharp Picture.ini");
+    stretch = GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 0, ini) == 1;
+}
+
 /* Called once at start, by the executable's startup stub or by
    "DS Exclusive Fish.dll", before WinMain. */
 int __stdcall FtfpStartup(void) {
     if (installed) return 1;
+    __try {
+        read_stretch();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        stretch = 0;
+    }
     __try {
         installed = install();
     } __except (EXCEPTION_EXECUTE_HANDLER) {

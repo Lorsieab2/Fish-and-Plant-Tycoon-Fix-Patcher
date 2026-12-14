@@ -36,6 +36,7 @@
 #include "install_sites.h"
 #include "ds_sites.h"
 #include "ds_data.h"
+#include "../common/exe_stem.h"
 
 #define GENE_SEAHORSE 22
 #define GENE_PC_LAST 20
@@ -303,17 +304,14 @@ typedef BOOL (WINAPI *special_folder_fn)(HWND, LPWSTR, int, BOOL);
    modded copy's data stays beside its own saves. */
 static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     wchar_t exe[MAX_PATH];
-    wchar_t *name, *dot;
+    wchar_t *name;
     special_folder_fn special;
     HMODULE shell = GetModuleHandleW(L"shell32.dll");
     DWORD n = GetModuleFileNameW(NULL, exe, MAX_PATH);
     if (shell == NULL || n == 0 || n >= MAX_PATH) return 0;
     special = (special_folder_fn)GetProcAddress(shell, "SHGetSpecialFolderPathW");
     if (special == NULL || !special(NULL, out, 0x0005 /* CSIDL_PERSONAL */, FALSE)) return 0;
-    name = wcsrchr(exe, L'\\');
-    name = name ? name + 1 : exe;
-    dot = wcsrchr(name, L'.');
-    if (dot) *dot = L'\0';
+    name = ftfp_exe_stem_w(exe);     /* the game's own cut: the first dot */
     if (wcslen(out) + wcslen(name) + 80 >= cap) return 0;
     wcscat_s(out, cap, L"\\LDW\\");
     wcscat_s(out, cap, name);

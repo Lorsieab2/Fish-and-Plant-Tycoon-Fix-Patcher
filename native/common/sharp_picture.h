@@ -47,6 +47,22 @@
 #define SP_LATE_FRAMES 60       /* frames measured before deciding */
 #define SP_QUERIES 4            /* frames of timestamp queries in flight */
 
+/* The swap chain (the filter's device and the HD renderer's).  A blt-model present (DISCARD) is clipped to the
+   window DC's visible region when the window class has its own DC (CS_OWNDC: SDL 1.2's, Fish Tycoon's); a
+   DPI-virtualised window (150%) that runs past the monitor's edge by a fraction of a pixel -- maximised, its client
+   1707 wide on a 2560-pixel screen -- then loses that whole last column to black.  Fish Tycoon defines
+   SP_FLIP_MODEL: the flip model (FLIPEX, two back buffers), which the compositor shows whole.  A window holds one
+   flip-model swap chain, so the filter's device and HD's are never made at once (hd_render.h's hd_device lets the
+   filter's go; the companion lets the game draw HD's first frame).  Plant Tycoon's SDL 2 window has no own DC and
+   keeps DISCARD. */
+#ifndef SP_FLIP_MODEL
+#define SP_SWAP_EFFECT D3DSWAPEFFECT_DISCARD
+#define SP_BACK_BUFFERS 1
+#else
+#define SP_SWAP_EFFECT D3DSWAPEFFECT_FLIPEX
+#define SP_BACK_BUFFERS 2
+#endif
+
 typedef HRESULT(WINAPI *sp_create9ex_fn)(UINT, IDirect3D9Ex **);
 
 static int sp_style = SP_STYLE_AI_4K;
@@ -161,11 +177,11 @@ static int sp_make_device(HWND hwnd, int cw, int ch) {
     if (FAILED(sp_create9ex(D3D_SDK_VERSION, &sp_d3d))) return 0;
     memset(&sp_pp, 0, sizeof sp_pp);
     sp_pp.Windowed = TRUE;
-    sp_pp.SwapEffect = D3DSWAPEFFECT_DISCARD;
+    sp_pp.SwapEffect = SP_SWAP_EFFECT;
     sp_pp.BackBufferFormat = D3DFMT_X8R8G8B8;
     sp_pp.BackBufferWidth = cw;
     sp_pp.BackBufferHeight = ch;
-    sp_pp.BackBufferCount = 1;
+    sp_pp.BackBufferCount = SP_BACK_BUFFERS;
     sp_pp.hDeviceWindow = hwnd;
     sp_pp.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
     /* FPU_PRESERVE: the game's floating point keeps its precision. */

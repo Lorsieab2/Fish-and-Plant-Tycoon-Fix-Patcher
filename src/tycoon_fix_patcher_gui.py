@@ -176,10 +176,12 @@ UPSCALING_FIT_OFF = "Off (the game keeps its own shape)"
 UPSCALING_FIT_STRETCH = "Stretch to Screen"
 UPSCALING_FITS = (("off", UPSCALING_FIT_OFF), ("stretch", UPSCALING_FIT_STRETCH))
 UPSCALING_FIT_KEYS = tuple(key for key, _label in UPSCALING_FITS)
-# Fish Tycoon draws its bigger picture inside Maximizable window's rectangle, whose mouse mapping is for the game's own
-# shape (native/ftfp_fish_window), so its Stretch to Screen waits for that DLL and Fish's Sharp Picture.dll to learn it.
-UPSCALING_STRETCH_GAMES = {"plant"}
-UPSCALING_FISH_STRETCH_NOTE = "Fish Tycoon: Stretch to Screen comes in a later update; its picture keeps its shape."
+# Both games stretch. Fish Tycoon's bigger picture is Maximizable Window's (native/ftfp_fish_window), which maps the
+# mouse for it and reads the same "Stretch=" key as Sharp Picture.dll, so Fish's Stretch to Screen needs that patch:
+# greyed out with a note while it is off, and the build then writes Off (the owner, 2026-12-12; never turned on here).
+UPSCALING_STRETCH_GAMES = {"fish", "plant"}
+UPSCALING_STRETCH_NEEDS = {"fish": "maximizable_window"}       # fish_patcher.MAXIMIZABLE_WINDOW_SETTING
+UPSCALING_STRETCH_NEEDS_NOTE = "Stretch to Screen needs Maximizable window (Patches tab)."
 UPSCALING_FILTER_LABEL = "AI 4K Filter (Sharp Full Screen Picture)"
 UPSCALING_FILTER_NOTE = ("With the filter on, Off keeps the picture's shape with black bars at the sides; Stretch to "
                          "Screen fills the whole screen.")
@@ -194,7 +196,8 @@ SETTING_HELP = {
             "Stretch to Screen fills the whole screen, with or without the filter; everything looks a little wider. "
             "Without the filter the game's own pixels are made big (the Pixel-Sharp style).",
             "The mouse is not changed either way: every click lands where it did.",
-            "Plant Tycoon only for now: Fish Tycoon's picture always keeps its shape.",
+            "Fish Tycoon's Stretch to Screen needs Maximizable window on the Patches tab; without it Picture size is "
+            "Off.",
             "Patch again after a change.",
         ],
     ),
@@ -203,7 +206,7 @@ SETTING_HELP = {
 
 # The Picture tab (the owner, 2026-12-08: "how about putting the upscale stuff in a new patcher tab? settings for
 # each game!!"): each game's picture style when Sharp Full Screen Picture is ticked. Written as "Style=" into
-# "Sharp Picture.ini"; the black bars or stretch choice (Plant Tycoon) sits there too.
+# "Sharp Picture.ini"; the black bars or stretch choice sits there too.
 import fish_patcher as _fp  # noqa: E402  (Upscaled Art hidden in this release: fish_patcher.UPSCALED_ART_HIDDEN)
 PICTURE_STYLES = tuple(s for s in picture_styles.STYLES if s[0] in _fp.SHARP_PICTURE_STYLES)
 PICTURE_TAB_INTRO = picture_styles.TAB_INTRO
@@ -249,14 +252,34 @@ def share_hd_art(app) -> None:
         picture_image.hd_scales[gid] = chosen_sharp_picture_hd(app, gid)
 
 
-def chosen_upscaling_fit(app, game_id: str) -> str:
-    """A game's Picture size: "off" or "stretch" (Off when unset, bad, or for a game that cannot stretch yet)."""
+def upscaling_stretch_allowed(app, game_id: str) -> bool:
+    """Whether a game can stretch now: Fish Tycoon only with Maximizable window ticked."""
+    if game_id not in UPSCALING_STRETCH_GAMES:
+        return False
+    needed = UPSCALING_STRETCH_NEEDS.get(game_id)
+    if needed is None:
+        return True
+    variable = vars(app).get("patch_vars", {}).get(game_id, {}).get(needed)
+    try:
+        return bool(variable.get()) if variable is not None else False
+    except tk.TclError:
+        return False
+
+
+def picked_upscaling_fit(app, game_id: str) -> str:
+    """The Picture size the player picked ("off" or "stretch"), kept even while it cannot apply."""
     variable = vars(app).get("upscaling_fits", {}).get(game_id)
     try:
         value = variable.get() if variable is not None else "off"
     except tk.TclError:
         value = "off"
     return value if value in UPSCALING_FIT_KEYS and game_id in UPSCALING_STRETCH_GAMES else "off"
+
+
+def chosen_upscaling_fit(app, game_id: str) -> str:
+    """A game's Picture size as built: "off" or "stretch" (Off when unset, bad, or when the game cannot stretch now:
+    Fish Tycoon without Maximizable window)."""
+    return picked_upscaling_fit(app, game_id) if upscaling_stretch_allowed(app, game_id) else "off"
 
 
 def upscaling_filter_on(app, game_id: str) -> bool:
@@ -290,7 +313,7 @@ def saved_upscaling_fits(data: dict, filter_on: dict[str, bool]) -> dict[str, st
         if isinstance(saved, dict):
             fit = saved.get(game) if saved.get(game) in UPSCALING_FIT_KEYS else "off"
         else:
-            fit = old if filter_on.get(game) else "off"
+            fit = old if game == "plant" and filter_on.get(game) else "off"     # Fish never stretched then
         out[game] = fit if game in UPSCALING_STRETCH_GAMES else "off"
     return out
 
@@ -1167,12 +1190,14 @@ class App(tk.Tk):
 
     def _build_picture_tab(self, tab: ttk.Frame) -> None:
         """The Picture tab: each game's style (AI 4K Filter, Pixel-Sharp, Upscaled Art), the AI 4K Filter's
-        Strength, its Picture size (Off or Stretch to Screen; Plant Tycoon only for now) and HD art; and a
+        Strength, its Picture size (Off or Stretch to Screen; Fish Tycoon's needs Maximizable window) and HD art; and a
         live preview of the game's picture with those settings (the picture kit's filter_preview.py)."""
         ttk.Label(tab, text=PICTURE_TAB_INTRO, wraplength=860, justify="left").pack(anchor="w", pady=(0, 8))
         self.picture_previews = {}
         self.picture_strength_scales = {}
         self.upscaling_filter_widgets = {}
+        self.upscaling_stretch_radios = {}
+        self.upscaling_stretch_notes = {}
         for gid, spec in GAMES.items():
             box = ttk.LabelFrame(tab, text=spec.title, padding=8)
             box.pack(fill="x", pady=(0, 8))
@@ -1184,11 +1209,17 @@ class App(tk.Tk):
                 radio = ttk.Radiobutton(fit, text=label, value=value, variable=self.upscaling_fits[gid],
                                         command=lambda g=gid: self._picture_changed(g))
                 radio.pack(side="left", padx=(0, 10))
-                if value == "stretch" and gid not in UPSCALING_STRETCH_GAMES:
-                    radio.state(["disabled"])
+                if value == "stretch":
+                    self.upscaling_stretch_radios[gid] = radio
             self._patch_help_button(fit, "sharp_picture_fit").pack(side="left")
-            if gid not in UPSCALING_STRETCH_GAMES:
-                ttk.Label(box, text=UPSCALING_FISH_STRETCH_NOTE, foreground="#555555").pack(anchor="w", padx=(20, 0))
+            needed = UPSCALING_STRETCH_NEEDS.get(gid)
+            if needed is not None:
+                # greyed out with a short note while the needed patch is off (never ticked from here)
+                note = ttk.Label(box, text=UPSCALING_STRETCH_NEEDS_NOTE, foreground="#555555")
+                self.upscaling_stretch_notes[gid] = note
+                if needed in self.patch_vars[gid]:
+                    self.patch_vars[gid][needed].trace_add("write", lambda *_a, g=gid: self._upscaling_stretch_state(g))
+            self._upscaling_stretch_state(gid)
             # The AI 4K Filter: its switch (the row's own tick), then its style and Strength.
             ttk.Checkbutton(box, text=UPSCALING_FILTER_LABEL, variable=self.patch_vars[gid][SHARP_PICTURE_SETTING],
                             command=lambda g=gid: self._picture_changed(g)).pack(anchor="w", pady=(8, 0))
@@ -1239,6 +1270,23 @@ class App(tk.Tk):
         picture with the filter off)."""
         return (upscaling_style(upscaling_filter_on(self, gid), chosen_sharp_picture_style(self, gid)),
                 chosen_sharp_picture_strength(self, gid), chosen_upscaling_fit(self, gid) == "stretch")
+
+    def _upscaling_stretch_state(self, gid: str) -> None:
+        """Stretch to Screen is greyed out, with its note shown, while the game cannot stretch (Fish Tycoon without
+        Maximizable window). The picked choice is kept; the build writes Off meanwhile."""
+        allowed = upscaling_stretch_allowed(self, gid)
+        radio = vars(self).get("upscaling_stretch_radios", {}).get(gid)
+        if radio is not None:
+            radio.state(["!disabled"] if allowed else ["disabled"])
+        note = vars(self).get("upscaling_stretch_notes", {}).get(gid)
+        if note is not None:
+            if allowed:
+                note.pack_forget()
+            elif not note.winfo_manager():
+                note.pack(anchor="w", padx=(20, 0), after=radio.master if radio is not None else None)
+        pane = vars(self).get("picture_previews", {}).get(gid)
+        if pane is not None:
+            pane.changed()
 
     def _picture_strength_state(self, gid: str) -> None:
         """The filter's style and Strength are greyed out while its switch is off; the Strength slider is for the AI
@@ -1824,7 +1872,7 @@ class App(tk.Tk):
             "breeding_guide": {"show_spoilers": bool(getattr(self, "breeding_settings", {}).get("show_spoilers", False))},
             "unicode_font": chosen_unicode_font(self),
             "unicode_font_file": chosen_unicode_font_file(self),
-            "upscaling_fits": {gid: chosen_upscaling_fit(self, gid) for gid in GAMES},
+            "upscaling_fits": {gid: picked_upscaling_fit(self, gid) for gid in GAMES},
             "picture_styles": {gid: chosen_sharp_picture_style(self, gid) for gid in GAMES},
             "picture_strengths": {gid: chosen_sharp_picture_strength(self, gid) for gid in GAMES},
             "picture_hd": {gid: chosen_sharp_picture_hd(self, gid) for gid in GAMES},
