@@ -283,6 +283,7 @@ def hard_check(head: str, main: str = "origin/main", work: Path | None = None, d
     section = changelog_section((tree / "CHANGELOG.md").read_text(encoding="utf-8"), release.VERSION)
     if dry_run:
         notes = release_notes(section, manifests, main_sha)
+        say(f"5. (dry run) the title: {title or release_title(release.VERSION)}")
         say("5. (dry run) the notes:\n" + notes)
         return notes
     added = None
