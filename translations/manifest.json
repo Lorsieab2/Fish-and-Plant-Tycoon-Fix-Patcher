@@ -1,0 +1,27 @@
+{
+ "about": "Written by .github/workflows/translation-record.yml (scripts/translation_submissions.py record): every translation file here that passed the VirusTotal scan and the patcher's validator. The release ships, and Download from GitHub... offers, only files whose SHA-256 is listed clean here.",
+ "files": {
+  "translations/fish/fr.tsv": {
+   "code": "fr",
+   "credit": "(TEST) AI translation",
+   "detail": "0 of 73 engines flagged it",
+   "game": "fish",
+   "language": "(TEST) - French AI Translation",
+   "scanned": "2026-12-14T14:14:24Z",
+   "sha256": "ade576c281a19e1e018450d76c6a77cb82ac0da3e464b77b1a3b36df3af87b6e",
+   "test": true,
+   "verdict": "clean"
+  },
+  "translations/plant/fr.tsv": {
+   "code": "fr",
+   "credit": "(TEST) AI translation",
+   "detail": "0 of 73 engines flagged it",
+   "game": "plant",
+   "language": "(TEST) - French AI Translation",
+   "scanned": "2026-12-14T14:14:24Z",
+   "sha256": "ded90acb66c077cded67de2894461ae71f0d42a45ed4546d091b18918f87cbf3",
+   "test": true,
+   "verdict": "clean"
+  }
+ }
+}
