@@ -501,10 +501,12 @@ static int ua_block_fits_at(const unsigned int *row, int big_pitch, int opaque, 
     return 1;
 }
 
-/* Checks the art against the original pixels `orig` (straight ARGB): off blocks made from the pixels (smoothly); 0
-   when too many are off. */
-static int ua_check_art(unsigned int *art, int pitch, const unsigned int *orig, int w, int h) {
-    int x, y, bad = 0;
+/* Checks the art against the original pixels `orig` (straight ARGB, w x h): off blocks made from the pixels
+   (smoothly).  Returns the blocks off in `own` (x0, y0, x1, y1: the part this check answers for; the rest are
+   pixels read around it).  `whole`: the art is the whole picture, and nothing is made when too many are off. */
+static int ua_check_part(unsigned int *art, int pitch, const unsigned int *orig, int w, int h, const int own[4],
+                         int whole) {
+    int x, y, bad = 0, bad_own = 0;
     ua_plane p;
     memset(&p, 0, sizeof p);
     p.w = w;
@@ -519,11 +521,12 @@ static int ua_check_art(unsigned int *art, int pitch, const unsigned int *orig, 
                     ua_fill_block(art, pitch, x, y, orig[(size_t)y * w + x]);
                 }
                 ++bad;
+                bad_own += x >= own[0] && y >= own[1] && x < own[2] && y < own[3];
             }
         }
     }
     if (p.mask != NULL) {
-        if ((long long)bad * 100 <= (long long)UA_MAX_BAD * w * h) {
+        if (!whole || (long long)bad * 100 <= (long long)UA_MAX_BAD * w * h) {
             /* and the blocks two pixels around them: where the art is missing a part (a cell the patcher added to
                a sheet), the part's edge passes the check against its see-through neighbors */
             int pass;
@@ -551,7 +554,16 @@ static int ua_check_art(unsigned int *art, int pitch, const unsigned int *orig, 
         }
         free(p.mask);
     }
-    return (long long)bad * 100 <= (long long)UA_MAX_BAD * w * h;
+    return bad_own;
+}
+
+/* The whole art checked: 0 when too many blocks are off. */
+static int ua_check_art(unsigned int *art, int pitch, const unsigned int *orig, int w, int h) {
+    int own[4];
+    own[0] = own[1] = 0;
+    own[2] = w;
+    own[3] = h;
+    return (long long)ua_check_part(art, pitch, orig, w, h, own, 1) * 100 <= (long long)UA_MAX_BAD * w * h;
 }
 
 /* ---------------------------------------------------------------------------------------------- tracked surfaces */
@@ -560,17 +572,33 @@ static int ua_check_art(unsigned int *art, int pitch, const unsigned int *orig, 
    has no art: its draws are made from the screen.) */
 enum { UA_NEW, UA_ART, UA_NONE, UA_WAIT };
 
+/* BIG ART IN TILES (kit v8).  Art that fits the card's biggest texture (D3DCAPS9 MaxTextureWidth/Height) and
+   UA_WHOLE_PX is one texture, as before.  Bigger art (VF's people sheets: 2912x4550, 4x 11648x18200) is kept as
+   UA_TILE x UA_TILE tiles (smaller when the card's limit is): each tile is checked, cached on disk and put on the
+   GPU on its own, only when a draw needs it, and let go on its own (least recently drawn first).  A draw is cut
+   into a piece per tile its rectangle touches.  Any size works: the art file is never held whole (see ua_src). */
+#define UA_TILE 1024                    /* a big art's tiles (4x pixels), at most */
+#define UA_WHOLE_PX (16u << 20)         /* art up to this many pixels is one texture (and decoded whole) */
+#define UA_MARGIN 8                     /* pixels (1x) read around a tile when it is checked */
+static int ua_max_tw = 4096, ua_max_th = 4096;   /* the card's biggest texture (set with the device) */
+
 typedef struct ua_entry {
     void *surface;
     struct ua_entry *next;              /* in its bucket */
     char *name;                         /* the game's name of the picture */
     int w, h;
-    int state;                          /* UA_NEW art not tried (or let go), UA_ART on the GPU, UA_NONE none, UA_WAIT
-                                           being decoded */
+    int state;                          /* UA_NEW art not tried (or let go), UA_ART made (its tiles on the GPU or
+                                           to be loaded), UA_NONE none, UA_WAIT being decoded */
     unsigned int serial;                /* this art's number (a decoding's result finds its entry by it) */
     int changes;                        /* times the game changed the picture after its art was made */
-    unsigned int *ref;                  /* w x h: the surface's pixels the art stands for (raw) */
-    IDirect3DTexture9 *tex;             /* the art (straight ARGB, 4w x 4h) */
+    unsigned int *ref;                  /* w x h: the surface's pixels the art stands for (raw; shared, ua_ref_*) */
+    ua_format f;                        /* their format */
+    unsigned int crc;                   /* their checksum (the cache's key), once the worker made it */
+    int have_crc;
+    int nx, ny, tsw, tsh;               /* the art's tiles: nx x ny of tsw x tsh (4x pixels; the last ones smaller) */
+    IDirect3DTexture9 **tex;            /* nx * ny: each tile's texture (straight ARGB), NULL when not on the GPU */
+    unsigned int *tused;                /* ... the draw count when it was last drawn */
+    unsigned char *tpend;               /* ... 1 while the worker is loading it */
     void *parent;                       /* a recolored copy: the surface it was copied from, */
     unsigned int tint;                  /* and the color (0xRRGGBB) its pixels were multiplied by */
     int tone, bx, by;                   /* a toned copy of the sheet `name`: its tone (1..99) and place in the sheet */
@@ -583,6 +611,56 @@ static size_t ua_tex_bytes;
 static int ua_compressed;                /* HDCompressed=1: art kept as DXT5/DXT1 (see ua_upload_art) */
 #define UA_PX_BYTES ((size_t)(ua_compressed ? 1 : 4))   /* GPU bytes per art pixel (DXT1 counted as DXT5) */
 static unsigned int ua_clock, ua_serial;
+
+/* A picture's pixels shared by its entry and the worker's jobs (no copy per job): a count before the pixels. */
+static unsigned int *ua_ref_new(size_t n) {
+    unsigned char *p = (unsigned char *)malloc(16 + n * 4);
+    if (p == NULL) return NULL;
+    *(volatile LONG *)p = 1;
+    return (unsigned int *)(p + 16);
+}
+static unsigned int *ua_ref_hold(unsigned int *px) {
+    InterlockedIncrement((volatile LONG *)((unsigned char *)px - 16));
+    return px;
+}
+static void ua_ref_drop(unsigned int *px) {
+    if (px != NULL && InterlockedDecrement((volatile LONG *)((unsigned char *)px - 16)) == 0) {
+        free((unsigned char *)px - 16);
+    }
+}
+static int ua_ref_alone(const unsigned int *px) { return *(volatile LONG *)((const unsigned char *)px - 16) == 1; }
+
+/* Tile i's rectangle (x, y, w, h; 4x pixels) in art aw x ah of nx tiles a row of tsw x tsh. */
+static void ua_tile_at(int aw, int ah, int nx, int tsw, int tsh, int i, int r[4]) {
+    r[0] = (i % nx) * tsw;
+    r[1] = (i / nx) * tsh;
+    r[2] = aw - r[0] < tsw ? aw - r[0] : tsw;
+    r[3] = ah - r[1] < tsh ? ah - r[1] : tsh;
+}
+
+static void ua_tile_rect(const ua_entry *e, int i, int r[4]) {
+    ua_tile_at(e->w * UA_K, e->h * UA_K, e->nx, e->tsw, e->tsh, i, r);
+}
+
+static size_t ua_tile_bytes(const ua_entry *e, int i) {
+    int r[4];
+    ua_tile_rect(e, i, r);
+    return (size_t)r[2] * r[3] * UA_PX_BYTES;
+}
+
+/* The tiles of art w x h (4x) on this card. */
+static void ua_tiling(int aw, int ah, int *nx, int *ny, int *tsw, int *tsh) {
+    if (aw <= ua_max_tw && ah <= ua_max_th && (unsigned long long)aw * ah <= UA_WHOLE_PX) {
+        *tsw = aw;
+        *tsh = ah;
+    } else {
+        int t = UA_TILE < ua_max_tw ? UA_TILE : ua_max_tw;
+        if (ua_max_th < t) t = ua_max_th;
+        *tsw = *tsh = t & ~3;
+    }
+    *nx = (aw + *tsw - 1) / *tsw;
+    *ny = (ah + *tsh - 1) / *tsh;
+}
 
 static unsigned int ua_bucket(const void *surface) { return (unsigned int)(((UINT_PTR)surface >> 4) % UA_BUCKETS); }
 
@@ -604,10 +682,48 @@ static void ua_release(void *unknown) {
         (x) = NULL;          \
     } while (0)
 
+static void ua_drop_tile(ua_entry *e, int i) {
+    if (e->tex == NULL || e->tex[i] == NULL) return;
+    ua_tex_bytes -= ua_tile_bytes(e, i);
+    UA_RELEASE(e->tex[i]);
+}
+
 static void ua_drop_art(ua_entry *e) {
-    if (e->tex != NULL) ua_tex_bytes -= (size_t)e->w * e->h * UA_K * UA_K * UA_PX_BYTES;
-    UA_RELEASE(e->tex);
+    int i;
+    for (i = 0; e->tex != NULL && i < e->nx * e->ny; ++i) {
+        ua_drop_tile(e, i);
+        e->tpend[i] = 0;
+    }
     if (e->state == UA_ART) e->state = UA_NEW;
+}
+
+/* The entry's tiles for its size on this card (made again, its art let go, when they change); 0 when out of
+   memory. */
+static int ua_geometry(ua_entry *e) {
+    int nx, ny, tsw, tsh;
+    ua_tiling(e->w * UA_K, e->h * UA_K, &nx, &ny, &tsw, &tsh);
+    if (e->tex != NULL && nx == e->nx && ny == e->ny && tsw == e->tsw && tsh == e->tsh) return 1;
+    ua_drop_art(e);
+    free(e->tex);
+    free(e->tused);
+    free(e->tpend);
+    e->nx = nx;
+    e->ny = ny;
+    e->tsw = tsw;
+    e->tsh = tsh;
+    e->tex = (IDirect3DTexture9 **)calloc((size_t)nx * ny, sizeof *e->tex);
+    e->tused = (unsigned int *)calloc((size_t)nx * ny, sizeof *e->tused);
+    e->tpend = (unsigned char *)calloc((size_t)nx * ny, 1);
+    if (e->tex == NULL || e->tused == NULL || e->tpend == NULL) {
+        free(e->tex);
+        free(e->tused);
+        free(e->tpend);
+        e->tex = NULL;
+        e->tused = NULL;
+        e->tpend = NULL;
+        return 0;
+    }
+    return 1;
 }
 
 /* The surface is freed (or loaded again under another name): forget it. */
@@ -618,7 +734,10 @@ static void ua_forget(const void *surface) {
         if (e->surface == surface) {
             *at = e->next;
             ua_drop_art(e);
-            free(e->ref);
+            free(e->tex);
+            free(e->tused);
+            free(e->tpend);
+            ua_ref_drop(e->ref);
             free(e->name);
             free(e);
             return;
@@ -728,16 +847,27 @@ static const GUID UA_CLSID_WIC = {0xcacaf262, 0x9370, 0x4615, {0xa1, 0x3b, 0x9f,
 static const GUID UA_IID_WIC = {0xec5ec8a9, 0xc395, 0x4314, {0x9c, 0x77, 0x54, 0xd7, 0xa9, 0x35, 0xff, 0x70}};
 static const GUID UA_WIC_BGRA = {0x6fddc324, 0x4e03, 0x4bfe, {0xb1, 0x85, 0x3d, 0x77, 0x76, 0x8d, 0xc9, 0x0f}};
 
-/* The art file decoded (Windows Imaging Component, on the worker thread) as straight ARGB, w x h (malloc); NULL
-   when there is none. */
-static unsigned int *ua_decode(const wchar_t *path, int *w, int *h) {
+/* An art file open for reading (Windows Imaging Component, on the worker thread) as straight ARGB, row bands from
+   the top down. */
+typedef struct ua_wic {
+    IWICBitmapDecoder *decoder;
+    IWICBitmapFrameDecode *frame;
+    IWICFormatConverter *converter;
+    int w, h;
+} ua_wic;
+
+static void ua_wic_close(ua_wic *k) {
+    if (k->converter != NULL) IWICFormatConverter_Release(k->converter);
+    if (k->frame != NULL) IWICBitmapFrameDecode_Release(k->frame);
+    if (k->decoder != NULL) IWICBitmapDecoder_Release(k->decoder);
+    memset(k, 0, sizeof *k);
+}
+
+static int ua_wic_open(ua_wic *k, const wchar_t *path) {
     static IWICImagingFactory *factory;
     static int tried;
-    IWICBitmapDecoder *decoder = NULL;
-    IWICBitmapFrameDecode *frame = NULL;
-    IWICFormatConverter *converter = NULL;
-    unsigned int *pixels = NULL;
     UINT fw = 0, fh = 0;
+    memset(k, 0, sizeof *k);
     if (!tried) {
         HMODULE ole = LoadLibraryExW(L"ole32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
         ua_co_init_fn co_init = ole != NULL ? (ua_co_init_fn)GetProcAddress(ole, "CoInitializeEx") : NULL;
@@ -748,25 +878,47 @@ static unsigned int *ua_decode(const wchar_t *path, int *w, int *h) {
             factory = NULL;
         }
     }
-    if (factory == NULL) return NULL;
+    if (factory == NULL) return 0;
     if (SUCCEEDED(IWICImagingFactory_CreateDecoderFromFilename(factory, path, NULL, GENERIC_READ,
-                                                               WICDecodeMetadataCacheOnDemand, &decoder)) &&
-        SUCCEEDED(IWICBitmapDecoder_GetFrame(decoder, 0, &frame)) &&
-        SUCCEEDED(IWICBitmapFrameDecode_GetSize(frame, &fw, &fh)) && fw > 0 && fh > 0 && fw <= 16384 &&
-        fh <= 16384 && (unsigned long long)fw * fh <= (64ull << 20) &&
-        SUCCEEDED(IWICImagingFactory_CreateFormatConverter(factory, &converter)) &&
-        SUCCEEDED(IWICFormatConverter_Initialize(converter, (IWICBitmapSource *)frame, &UA_WIC_BGRA,
-                                                 WICBitmapDitherTypeNone, NULL, 0.0, WICBitmapPaletteTypeCustom)) &&
-        (pixels = (unsigned int *)malloc((size_t)fw * fh * 4)) != NULL &&
-        FAILED(IWICFormatConverter_CopyPixels(converter, NULL, fw * 4, fw * fh * 4, (BYTE *)pixels))) {
+                                                               WICDecodeMetadataCacheOnDemand, &k->decoder)) &&
+        SUCCEEDED(IWICBitmapDecoder_GetFrame(k->decoder, 0, &k->frame)) &&
+        SUCCEEDED(IWICBitmapFrameDecode_GetSize(k->frame, &fw, &fh)) && fw > 0 && fh > 0 && fw <= 1000000 &&
+        fh <= 1000000 && SUCCEEDED(IWICImagingFactory_CreateFormatConverter(factory, &k->converter)) &&
+        SUCCEEDED(IWICFormatConverter_Initialize(k->converter, (IWICBitmapSource *)k->frame, &UA_WIC_BGRA,
+                                                 WICBitmapDitherTypeNone, NULL, 0.0, WICBitmapPaletteTypeCustom))) {
+        k->w = (int)fw;
+        k->h = (int)fh;
+        return 1;
+    }
+    ua_wic_close(k);
+    return 0;
+}
+
+/* Rows y..y+n-1, whole, into out (w x n). */
+static int ua_wic_rows(ua_wic *k, int y, int n, unsigned int *out) {
+    WICRect r;
+    r.X = 0;
+    r.Y = y;
+    r.Width = k->w;
+    r.Height = n;
+    return SUCCEEDED(IWICFormatConverter_CopyPixels(k->converter, &r, (UINT)k->w * 4, (UINT)k->w * n * 4, (BYTE *)out));
+}
+
+/* The art file decoded whole as straight ARGB, w x h (malloc); NULL when there is none or it is over UA_WHOLE_PX
+   (big art is read through ua_src). */
+static unsigned int *ua_decode(const wchar_t *path, int *w, int *h) {
+    ua_wic k;
+    unsigned int *pixels = NULL;
+    *w = *h = 0;
+    if (!ua_wic_open(&k, path)) return NULL;
+    if ((unsigned long long)k.w * k.h <= UA_WHOLE_PX && (pixels = (unsigned int *)malloc((size_t)k.w * k.h * 4)) != NULL &&
+        !ua_wic_rows(&k, 0, k.h, pixels)) {
         free(pixels);
         pixels = NULL;
     }
-    if (converter != NULL) IWICFormatConverter_Release(converter);
-    if (frame != NULL) IWICBitmapFrameDecode_Release(frame);
-    if (decoder != NULL) IWICBitmapDecoder_Release(decoder);
-    *w = (int)fw;
-    *h = (int)fh;
+    *w = k.w;
+    *h = k.h;
+    ua_wic_close(&k);
     return pixels;
 }
 #endif
@@ -780,12 +932,18 @@ typedef struct ua_job {
     unsigned int serial;
     char *name;
     int w, h;
-    unsigned int *ref;                  /* the picture's pixels (raw, of format f) */
+    unsigned int *ref;                  /* the picture's pixels (raw, of format f; held, ua_ref_hold) */
     ua_format f;
+    unsigned int crc;                   /* their checksum, when have_crc (else the worker makes it) */
+    int have_crc;
     int tone, bx, by;                   /* a toned copy (see ua_tone_pixels) */
+    int nx, ny, tsw, tsh;               /* the art's tiles (as the entry's) */
+    unsigned char *want;                /* nx * ny: 1 for the tiles to put on the GPU */
+    int more;                           /* 1: more tiles of art already made (else the picture's first job) */
     IDirect3DDevice9Ex *dev;
     unsigned int dev_serial;
-    IDirect3DTexture9 *tex;             /* the result, or NULL: no art */
+    IDirect3DTexture9 **tex;            /* nx * ny: the results (the wanted tiles) */
+    int ok;                             /* 1: the art is there and right (else no art) */
 } ua_job;
 
 static CRITICAL_SECTION ua_jobs_lock;
@@ -895,14 +1053,14 @@ static void ua_dxt_alpha(const unsigned int px[16], unsigned char *out) {
     for (i = 0; i < 6; ++i) out[2 + i] = (unsigned char)(bits >> (8 * i));
 }
 
-/* The art as DXT5 (or DXT1) blocks into the locked texture; w, h multiples of 4. */
-static void ua_dxt(const unsigned int *art, int w, int h, int dxt1, unsigned char *bits, int pitch) {
+/* The art (`apitch` pixels a row) as DXT5 (or DXT1) blocks into the locked texture; w, h multiples of 4. */
+static void ua_dxt(const unsigned int *art, int w, int h, int apitch, int dxt1, unsigned char *bits, int pitch) {
     unsigned int px[16];
     int bx, by, i;
     for (by = 0; by < h; by += 4) {
         unsigned char *out = bits + (size_t)(by / 4) * pitch;
         for (bx = 0; bx < w; bx += 4) {
-            for (i = 0; i < 16; ++i) px[i] = art[(size_t)(by + i / 4) * w + bx + i % 4];
+            for (i = 0; i < 16; ++i) px[i] = art[(size_t)(by + i / 4) * apitch + bx + i % 4];
             if (!dxt1) {
                 ua_dxt_alpha(px, out);
                 out += 8;
@@ -913,20 +1071,23 @@ static void ua_dxt(const unsigned int *art, int w, int h, int dxt1, unsigned cha
     }
 }
 
-/* The checked art as a texture of `dev` (the device is multithreaded): as it is, or compressed (HDCompressed). */
-static IDirect3DTexture9 *ua_upload_art(IDirect3DDevice9Ex *dev, const unsigned int *art, int w, int h) {
+/* The checked art (w x h, `pitch` pixels a row) as a texture of `dev` (the device is multithreaded): as it is, or
+   compressed (HDCompressed). */
+static IDirect3DTexture9 *ua_upload_art(IDirect3DDevice9Ex *dev, const unsigned int *art, int w, int h, int pitch) {
     IDirect3DDevice9 *d = (IDirect3DDevice9 *)dev;
     IDirect3DTexture9 *sys = NULL, *tex = NULL;
     D3DLOCKED_RECT locked;
     D3DFORMAT fmt = D3DFMT_A8R8G8B8;
     int y;
     if (ua_compressed && w % 4 == 0 && h % 4 == 0 && w >= 16 && h >= 16) {
-        size_t i, n = (size_t)w * h;
+        int i;
         fmt = D3DFMT_DXT1;
-        for (i = 0; i < n; ++i) {
-            if ((art[i] >> 24) != 0xFFu) {
-                fmt = D3DFMT_DXT5;
-                break;
+        for (y = 0; y < h && fmt == D3DFMT_DXT1; ++y) {
+            for (i = 0; i < w; ++i) {
+                if ((art[(size_t)y * pitch + i] >> 24) != 0xFFu) {
+                    fmt = D3DFMT_DXT5;
+                    break;
+                }
             }
         }
     }
@@ -937,10 +1098,10 @@ static IDirect3DTexture9 *ua_upload_art(IDirect3DDevice9Ex *dev, const unsigned 
     }
     if (SUCCEEDED(IDirect3DTexture9_LockRect(sys, 0, &locked, NULL, 0))) {
         if (fmt != D3DFMT_A8R8G8B8) {
-            ua_dxt(art, w, h, fmt == D3DFMT_DXT1, (unsigned char *)locked.pBits, locked.Pitch);
+            ua_dxt(art, w, h, pitch, fmt == D3DFMT_DXT1, (unsigned char *)locked.pBits, locked.Pitch);
         } else {
             for (y = 0; y < h; ++y) {
-                memcpy((unsigned char *)locked.pBits + (size_t)y * locked.Pitch, art + (size_t)y * w, (size_t)w * 4);
+                memcpy((unsigned char *)locked.pBits + (size_t)y * locked.Pitch, art + (size_t)y * pitch, (size_t)w * 4);
             }
         }
         IDirect3DTexture9_UnlockRect(sys, 0);
@@ -958,46 +1119,67 @@ static IDirect3DTexture9 *ua_upload_art(IDirect3DDevice9Ex *dev, const unsigned 
 /* A toned copy of a sheet (VV: a toned sheet loaded as "vvfp_skin_NN_<sheet>"; VF: ua_toned, a part of a sheet
    recolored in memory): its art is the sheet's 4x art toned on the worker with the sheet's data in the art folder,
    written by each patcher at patch time (the format agreed by the FP, VV and VF chats, 2026-12-10):
-     hd_mask_<sheet>.png     1x, the sheet's size: the skin share 0..255 in red (r=g=b=a)
-     hd_lut_NN_<sheet>.png   256 wide, one row per cell (row = cell y * columns + cell x): the toned color of each
-                             luminance (77R + 150G + 29B) >> 8 of the untoned color, for tone NN
-     hd_cells_<sheet>.txt    "cw ch": the sheet's cell size
-   Each 4x pixel: lerp(art, lut[its cell][its luminance], the mask at that point (bilinear from 1x)).  The toned art
-   is then checked against the toned picture the game drew like any art (each 4x4 block must average back to it), so
-   data that is off loses detail, never shows wrong; only the tones on screen are made, and the art cache keeps them. */
-static void ua_tone_pixels(const unsigned int *art, int aw, int ah, const unsigned int *mask, const unsigned int *lut,
-                           int lut_rows, int cw, int ch, int bx, int by, int ow, int oh, unsigned int *out) {
-    int cols = cw > 0 ? (aw / UA_K) / cw : 0, mw = aw / UA_K, mh = ah / UA_K, X, Y, c;
+     hd_mask_<sheet>.png     1x, the sheet's size: the skin share 0..255 in red; with classes, the pixel's feature
+                             class 0..classes-1 in green (else green is not read; old masks have r=g=b=a)
+     hd_lut_NN_<sheet>.png   256 wide, one row per cell and class (row = cell * classes + class, cell = cell y *
+                             columns + cell x): the toned color of each luminance (77R + 150G + 29B) >> 8 of the
+                             untoned color, for tone NN
+     hd_cells_<sheet>.txt    "cw ch" or "cw ch classes": the sheet's cell size, and how many feature classes (skin,
+                             lips, ...: each its own tone curve) the mask's green tells apart; none or 1: one class
+                             (green not read, one row per cell -- exactly the first format)
+   Each 4x pixel: lerp(art, lut[its row][its luminance], the mask's red at that point (bilinear from 1x)), its class
+   the green of its own 1x pixel (a green of classes or more counts as class 0); a row past the table's is not toned.
+   The toned art is then checked against the toned picture the game drew like any art (each 4x4 block must average
+   back to it), so data that is off loses detail, never shows wrong; only the tones on screen are made, and the art
+   cache keeps them. */
+typedef struct ua_skin {
+    unsigned char *share, *cls;         /* mw x mh (the sheet, 1x): the mask's red, and its green (classes > 1) */
+    int mw, mh;
+    unsigned int *lut;                  /* 256 x lut_rows */
+    int lut_rows, cw, ch, classes;
+} ua_skin;
+
+/* The pixels `px` (ow x oh, the sheet's 4x art from (gx0, gy0)) toned in place. */
+static void ua_tone_pixels(const ua_skin *s, unsigned int *px, int gx0, int gy0, int ow, int oh) {
+    int cols = s->cw > 0 ? s->mw / s->cw : 0, mw = s->mw, mh = s->mh, X, Y, c;
+    const unsigned char *mask = s->share;
     for (Y = 0; Y < oh; ++Y) {
-        int gy = by * UA_K + Y;
+        int gy = gy0 + Y;
         float fy = ((float)gy + 0.5f) / UA_K - 0.5f;
         int y0 = fy < 0.0f ? 0 : (int)fy, y1 = y0 + 1 < mh ? y0 + 1 : mh - 1;
         float wy = fy < 0.0f ? 0.0f : fy - (float)y0;
         for (X = 0; X < ow; ++X) {
-            int gx = bx * UA_K + X, cell, lum, m;
+            int gx = gx0 + X, row, lum, m;
             float fx = ((float)gx + 0.5f) / UA_K - 0.5f, wx, top, bot;
             int x0 = fx < 0.0f ? 0 : (int)fx, x1 = x0 + 1 < mw ? x0 + 1 : mw - 1;
-            unsigned int a = art[(size_t)gy * aw + gx], t, r = 0;
+            unsigned int a = px[(size_t)Y * ow + X], t, r = 0;
             wx = fx < 0.0f ? 0.0f : fx - (float)x0;
-            top = (float)((mask[(size_t)y0 * mw + x0] >> 16) & 0xFFu) * (1.0f - wx) +
-                  (float)((mask[(size_t)y0 * mw + x1] >> 16) & 0xFFu) * wx;
-            bot = (float)((mask[(size_t)y1 * mw + x0] >> 16) & 0xFFu) * (1.0f - wx) +
-                  (float)((mask[(size_t)y1 * mw + x1] >> 16) & 0xFFu) * wx;
+            top = (float)mask[(size_t)y0 * mw + x0] * (1.0f - wx) + (float)mask[(size_t)y0 * mw + x1] * wx;
+            bot = (float)mask[(size_t)y1 * mw + x0] * (1.0f - wx) + (float)mask[(size_t)y1 * mw + x1] * wx;
             m = (int)(top * (1.0f - wy) + bot * wy + 0.5f);
-            cell = cols > 0 && (gx / UA_K) / cw < cols ? (gx / UA_K) / cw + ((gy / UA_K) / ch) * cols : lut_rows;
-            if (m <= 0 || cell >= lut_rows) {
-                out[(size_t)Y * ow + X] = a;
-                continue;
+            if (cols > 0 && (gx / UA_K) / s->cw < cols) {
+                int k = s->classes > 1 ? s->cls[(size_t)(gy / UA_K) * mw + gx / UA_K] : 0;
+                row = ((gx / UA_K) / s->cw + ((gy / UA_K) / s->ch) * cols) * s->classes + (k < s->classes ? k : 0);
+            } else {
+                row = s->lut_rows;
             }
+            if (m <= 0 || row >= s->lut_rows) continue;
             lum = (int)((77u * ((a >> 16) & 0xFFu) + 150u * ((a >> 8) & 0xFFu) + 29u * (a & 0xFFu)) >> 8);
-            t = lut[(size_t)cell * 256 + lum];
+            t = s->lut[(size_t)row * 256 + lum];
             for (c = 0; c < 24; c += 8) {
                 int v = (int)((a >> c) & 0xFFu), w = (int)((t >> c) & 0xFFu);
                 r |= (unsigned int)(v + ((w - v) * m + (w >= v ? 127 : -127)) / 255) << c;
             }
-            out[(size_t)Y * ow + X] = (a & 0xFF000000u) | r;
+            px[(size_t)Y * ow + X] = (a & 0xFF000000u) | r;
         }
     }
+}
+
+static void ua_skin_free(ua_skin *s) {
+    free(s->share);
+    free(s->cls);
+    free(s->lut);
+    memset(s, 0, sizeof *s);
 }
 
 /* "...vvfp_skin_NN_<sheet>" (or vffp_): the name made "...<sheet>" and NN returned; else 0. */
@@ -1230,7 +1412,7 @@ static int ua_pre_load_one(void) {
             CloseHandle(f);
             if (ok && (size_t)w * h * UA_PX_BYTES + ua_pre_bytes <= UA_PRELOAD_BUDGET &&
                 (art = ua_cache_read(file, w, h, head.art_size, head.art_time)) != NULL) {
-                IDirect3DTexture9 *tex = ua_upload_art(ua_pre_dev, art, w, h);
+                IDirect3DTexture9 *tex = ua_upload_art(ua_pre_dev, art, w, h, w);
                 free(art);
                 if (tex != NULL) {
                     wcscpy_s(ua_pre[ua_npre].name, 64, ua_pre_list[ua_pre_next]);
@@ -1296,51 +1478,430 @@ static int ua_skin_stamp(const wchar_t *art_path, int tone, unsigned long long *
     return 1;
 }
 
-/* The job's toned art (malloc, its w x h times 4) from the sheet's art and skin data; NULL when they don't fit. */
-static unsigned int *ua_tone_job(const wchar_t *art_path, const unsigned int *art, int aw, int ah, const ua_job *j) {
+/* ------------------------------------------------------------------------------- reading art of any size (kit v8) */
+
+/* An art file read by rectangles.  Art up to UA_WHOLE_PX is decoded whole.  Bigger art (VF's people sheets) is
+   decoded once, from the top down a band at a time, into a file of UA_RAW x UA_RAW pieces in the art cache
+   ("<keys>.uar", packed like the cached art, each piece with its checksum) that rectangles are then read from: no
+   art is ever held whole, and a part of a big sheet (a toned cell) is read without decoding the sheet again. */
+#define UA_RAW 512
+#define UA_RAW_SLOTS 16                 /* pieces kept while a picture is read (16 MB at most) */
+#define UA_RAW_MAGIC 0x31524155u        /* "UAR1" */
+
+typedef struct {
+    unsigned long long at;
+    unsigned int size, crc, packed, unused;
+} ua_raw_piece;
+
+typedef struct ua_src {
+    int w, h;
+    unsigned int *whole;                /* the art decoded whole, or NULL: read from the pieces */
+#ifndef UA_HARNESS
+    HANDLE file;
+    int nx, ny;
+    ua_raw_piece *pieces;
+    void *packed;
+    unsigned int *slot[UA_RAW_SLOTS];   /* pieces read lately, */
+    int slot_of[UA_RAW_SLOTS];          /* which, */
+    unsigned int slot_used[UA_RAW_SLOTS], clock;   /* and when */
+#endif
+} ua_src;
+
+#ifndef UA_HARNESS
+typedef struct {
+    unsigned int magic, w, h, raw, n, unused;
+    unsigned long long art_size, art_time;
+} ua_raw_head;
+
+static void ua_raw_size(int w, int h, int nx, int i, int *pw, int *ph) {
+    int x = (i % nx) * UA_RAW, y = (i / nx) * UA_RAW;
+    *pw = w - x < UA_RAW ? w - x : UA_RAW;
+    *ph = h - y < UA_RAW ? h - y : UA_RAW;
+}
+
+/* The pieces file of the art file `path` made. */
+static int ua_raw_make(const wchar_t *file, const wchar_t *path, unsigned long long size, unsigned long long time) {
+    wchar_t temp[1040];
+    ua_wic k;
+    ua_raw_head head;
+    ua_raw_piece *pieces = NULL;
+    unsigned int *band = NULL, *piece = NULL;
+    void *packed = NULL;
+    HANDLE f = INVALID_HANDLE_VALUE;
+    int nx, ny, by, bx, y, ok = 0;
+    LARGE_INTEGER at;
+    DWORD put = 0;
+    if (!ua_wic_open(&k, path)) return 0;
+    nx = (k.w + UA_RAW - 1) / UA_RAW;
+    ny = (k.h + UA_RAW - 1) / UA_RAW;
+    memset(&head, 0, sizeof head);
+    head.magic = UA_RAW_MAGIC;
+    head.w = (unsigned int)k.w;
+    head.h = (unsigned int)k.h;
+    head.raw = UA_RAW;
+    head.n = (unsigned int)(nx * ny);
+    head.art_size = size;
+    head.art_time = time;
+    swprintf_s(temp, 1040, L"%s.tmp", file);
+    pieces = (ua_raw_piece *)calloc((size_t)nx * ny, sizeof *pieces);
+    band = (unsigned int *)malloc((size_t)k.w * UA_RAW * 4);
+    piece = (unsigned int *)malloc((size_t)UA_RAW * UA_RAW * 4);
+    packed = malloc((size_t)UA_RAW * UA_RAW * 4);
+    if (pieces != NULL && band != NULL && piece != NULL && packed != NULL) {
+        f = CreateFileW(temp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    }
+    if (f != INVALID_HANDLE_VALUE) {
+        at.QuadPart = (LONGLONG)(sizeof head + (size_t)nx * ny * sizeof *pieces);
+        ok = SetFilePointerEx(f, at, NULL, FILE_BEGIN);
+        for (by = 0; ok && by < ny; ++by) {
+            ok = ua_wic_rows(&k, by * UA_RAW, k.h - by * UA_RAW < UA_RAW ? k.h - by * UA_RAW : UA_RAW, band);
+            for (bx = 0; ok && bx < nx; ++bx) {
+                ua_raw_piece *p = &pieces[by * nx + bx];
+                int pw, ph;
+                size_t bytes;
+                SIZE_T n = 0;
+                ua_raw_size(k.w, k.h, nx, by * nx + bx, &pw, &ph);
+                for (y = 0; y < ph; ++y) memcpy(piece + (size_t)y * pw, band + (size_t)y * k.w + (size_t)bx * UA_RAW, (size_t)pw * 4);
+                bytes = (size_t)pw * ph * 4;
+                p->at = (unsigned long long)at.QuadPart;
+                p->crc = ua_crc32(piece, bytes, 0);
+                if (ua_compressor != NULL && ua_compress(ua_compressor, piece, bytes, packed, bytes, &n) && n > 0 && n < bytes) {
+                    p->packed = 1;
+                    p->size = (unsigned int)n;
+                } else {
+                    p->size = (unsigned int)bytes;
+                }
+                ok = WriteFile(f, p->packed ? packed : (void *)piece, p->size, &put, NULL) && put == p->size;
+                at.QuadPart += p->size;
+            }
+        }
+        if (ok) {
+            at.QuadPart = 0;
+            ok = SetFilePointerEx(f, at, NULL, FILE_BEGIN) && WriteFile(f, &head, sizeof head, &put, NULL) &&
+                 put == sizeof head && WriteFile(f, pieces, (DWORD)(nx * ny * sizeof *pieces), &put, NULL) &&
+                 put == nx * ny * sizeof *pieces;
+        }
+        CloseHandle(f);
+        if (!ok || !MoveFileExW(temp, file, MOVEFILE_REPLACE_EXISTING)) {
+            DeleteFileW(temp);
+            ok = 0;
+        }
+    }
+    free(pieces);
+    free(band);
+    free(piece);
+    free(packed);
+    ua_wic_close(&k);
+    return ok;
+}
+
+static int ua_raw_open(ua_src *s, const wchar_t *file, unsigned long long size, unsigned long long time) {
+    ua_raw_head head;
+    DWORD got = 0;
+    s->file = CreateFileW(file, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_RANDOM_ACCESS, NULL);
+    if (s->file == INVALID_HANDLE_VALUE) {
+        s->file = NULL;
+        return 0;
+    }
+    if (ReadFile(s->file, &head, sizeof head, &got, NULL) && got == sizeof head && head.magic == UA_RAW_MAGIC &&
+        head.raw == UA_RAW && head.art_size == size && head.art_time == time && head.w > 0 && head.h > 0 &&
+        head.w <= 1000000 && head.h <= 1000000) {
+        s->w = (int)head.w;
+        s->h = (int)head.h;
+        s->nx = (s->w + UA_RAW - 1) / UA_RAW;
+        s->ny = (s->h + UA_RAW - 1) / UA_RAW;
+        if (head.n == (unsigned int)(s->nx * s->ny) &&
+            (s->pieces = (ua_raw_piece *)malloc((size_t)head.n * sizeof *s->pieces)) != NULL &&
+            ReadFile(s->file, s->pieces, (DWORD)(head.n * sizeof *s->pieces), &got, NULL) &&
+            got == head.n * sizeof *s->pieces && (s->packed = malloc((size_t)UA_RAW * UA_RAW * 4)) != NULL) {
+            return 1;
+        }
+    }
+    free(s->pieces);
+    s->pieces = NULL;
+    CloseHandle(s->file);
+    s->file = NULL;
+    return 0;
+}
+
+/* Piece i's pixels (read lately, or read now); NULL when the file is wrong. */
+static const unsigned int *ua_raw_piece_px(ua_src *s, int i) {
+    const ua_raw_piece *p = &s->pieces[i];
+    int k, at = 0, pw, ph;
+    size_t bytes;
+    SIZE_T out = 0;
+    DWORD got = 0;
+    LARGE_INTEGER to;
+    unsigned int *px;
+    for (k = 0; k < UA_RAW_SLOTS; ++k) {
+        if (s->slot[k] != NULL && s->slot_of[k] == i) {
+            s->slot_used[k] = ++s->clock;
+            return s->slot[k];
+        }
+    }
+    for (k = 1; k < UA_RAW_SLOTS && s->slot[at] != NULL; ++k) {   /* an empty slot, else the least recently read */
+        if (s->slot[k] == NULL || (int)(s->slot_used[k] - s->slot_used[at]) < 0) at = k;
+    }
+    if (s->slot[at] == NULL && (s->slot[at] = (unsigned int *)malloc((size_t)UA_RAW * UA_RAW * 4)) == NULL) return NULL;
+    px = s->slot[at];
+    s->slot_of[at] = -1;
+    ua_raw_size(s->w, s->h, s->nx, i, &pw, &ph);
+    bytes = (size_t)pw * ph * 4;
+    to.QuadPart = (LONGLONG)p->at;
+    if (p->size > bytes || !SetFilePointerEx(s->file, to, NULL, FILE_BEGIN)) return NULL;
+    if (p->packed) {
+        if (ua_decompressor == NULL || !ReadFile(s->file, s->packed, p->size, &got, NULL) || got != p->size ||
+            !ua_decompress(ua_decompressor, s->packed, p->size, px, bytes, &out) || out != bytes) {
+            return NULL;
+        }
+    } else if (!ReadFile(s->file, px, (DWORD)bytes, &got, NULL) || got != bytes) {
+        return NULL;
+    }
+    if (ua_crc32(px, bytes, 0) != p->crc) return NULL;
+    s->slot_of[at] = i;
+    s->slot_used[at] = ++s->clock;
+    return px;
+}
+#endif
+
+/* The art file `path` open for reading; 0 when there is none. */
+static int ua_src_open(ua_src *s, const wchar_t *path) {
+    memset(s, 0, sizeof *s);
+#ifndef UA_HARNESS
+    {
+        ua_wic k;
+        int big;
+        if (!ua_wic_open(&k, path)) return 0;
+        big = (unsigned long long)k.w * k.h > UA_WHOLE_PX;
+        ua_wic_close(&k);
+        if (big) {   /* (needs the art cache) */
+            wchar_t file[1040];
+            WIN32_FILE_ATTRIBUTE_DATA fa;
+            unsigned long long stamp[2];
+            if (!ua_cache_ready() || !GetFileAttributesExW(path, GetFileExInfoStandard, &fa)) return 0;
+            stamp[0] = ((unsigned long long)fa.nFileSizeHigh << 32) | fa.nFileSizeLow;
+            stamp[1] = ((unsigned long long)fa.ftLastWriteTime.dwHighDateTime << 32) | fa.ftLastWriteTime.dwLowDateTime;
+            swprintf_s(file, 1040, L"%s%08x-%08x.uar", ua_cache_dir, ua_crc32(path, wcslen(path) * sizeof(wchar_t), 0),
+                       ua_crc32(stamp, sizeof stamp, 0));
+            if (ua_raw_open(s, file, stamp[0], stamp[1])) return 1;
+            return ua_raw_make(file, path, stamp[0], stamp[1]) && ua_raw_open(s, file, stamp[0], stamp[1]);
+        }
+    }
+#endif
+    s->whole = ua_decode(path, &s->w, &s->h);
+    return s->whole != NULL;
+}
+
+static void ua_src_close(ua_src *s) {
+    free(s->whole);
+#ifndef UA_HARNESS
+    {
+        int k;
+        for (k = 0; k < UA_RAW_SLOTS; ++k) free(s->slot[k]);
+        if (s->file != NULL) CloseHandle(s->file);
+        free(s->pieces);
+        free(s->packed);
+    }
+#endif
+    memset(s, 0, sizeof *s);
+}
+
+/* The art's rectangle (x, y, w, h) into out (w x h); 0 when it cannot be read. */
+static int ua_src_read(ua_src *s, int x, int y, int w, int h, unsigned int *out) {
+    int j;
+    if (x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > s->w || y + h > s->h) return 0;
+    if (s->whole != NULL) {
+        for (j = 0; j < h; ++j) memcpy(out + (size_t)j * w, s->whole + (size_t)(y + j) * s->w + x, (size_t)w * 4);
+        return 1;
+    }
+#ifndef UA_HARNESS
+    {
+        int py, px;
+        for (py = y / UA_RAW; py <= (y + h - 1) / UA_RAW; ++py) {
+            for (px = x / UA_RAW; px <= (x + w - 1) / UA_RAW; ++px) {
+                int i = py * s->nx + px, pw, ph, x0, y0, x1, y1;
+                const unsigned int *p = ua_raw_piece_px(s, i);
+                if (p == NULL) return 0;
+                ua_raw_size(s->w, s->h, s->nx, i, &pw, &ph);
+                x0 = x > px * UA_RAW ? x : px * UA_RAW;
+                y0 = y > py * UA_RAW ? y : py * UA_RAW;
+                x1 = x + w < px * UA_RAW + pw ? x + w : px * UA_RAW + pw;
+                y1 = y + h < py * UA_RAW + ph ? y + h : py * UA_RAW + ph;
+                for (j = y0; j < y1; ++j) {
+                    memcpy(out + (size_t)(j - y) * w + (x0 - x), p + (size_t)(j - py * UA_RAW) * pw + (x0 - px * UA_RAW),
+                           (size_t)(x1 - x0) * 4);
+                }
+            }
+        }
+        return 1;
+    }
+#else
+    return 0;
+#endif
+}
+
+/* The sheet's skin data (its mask mw x mh, tone NN's table, its cells and classes); 0 when missing or not fitting. */
+static int ua_skin_load(const wchar_t *art_path, int tone, int mw, int mh, ua_skin *s) {
     wchar_t f[1040], lut_name[16];
-    unsigned int *mask = NULL, *lut = NULL, *out = NULL;
-    int mw = 0, mh = 0, lw = 0, lh = 0, cw = 0, ch = 0;
     char text[64];
     DWORD got = 0;
     HANDLE h;
-    if (!ua_skin_file(f, art_path, L"hd_cells_", L".txt")) return NULL;
+    ua_src src;
+    unsigned int *band = NULL;
+    int cw = 0, ch = 0, classes = 0, y = 0, x, n, lw = 0, lh = 0, ok = 0;
+    memset(s, 0, sizeof *s);
+    if (!ua_skin_file(f, art_path, L"hd_cells_", L".txt")) return 0;
     h = CreateFileW(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
-    if (h == INVALID_HANDLE_VALUE) return NULL;
+    if (h == INVALID_HANDLE_VALUE) return 0;
     if (!ReadFile(h, text, sizeof text - 1, &got, NULL)) got = 0;
     CloseHandle(h);
     text[got] = 0;
-    {   /* "cw ch" */
-        const char *s = text;
-        while (*s == ' ' || *s == '\t') ++s;
-        while (*s >= '0' && *s <= '9' && cw < 100000) cw = cw * 10 + (*s++ - '0');
-        while (*s == ' ' || *s == '\t' || *s == ',') ++s;
-        while (*s >= '0' && *s <= '9' && ch < 100000) ch = ch * 10 + (*s++ - '0');
+    {   /* "cw ch" or "cw ch classes" */
+        const char *t = text;
+        while (*t == ' ' || *t == '\t') ++t;
+        while (*t >= '0' && *t <= '9' && cw < 100000) cw = cw * 10 + (*t++ - '0');
+        while (*t == ' ' || *t == '\t' || *t == ',') ++t;
+        while (*t >= '0' && *t <= '9' && ch < 100000) ch = ch * 10 + (*t++ - '0');
+        while (*t == ' ' || *t == '\t' || *t == ',') ++t;
+        while (*t >= '0' && *t <= '9' && classes < 1000) classes = classes * 10 + (*t++ - '0');
     }
-    if (cw <= 0 || ch <= 0) return NULL;
-    swprintf_s(lut_name, 16, L"hd_lut_%02d_", j->tone);
-    if (ua_skin_file(f, art_path, L"hd_mask_", L".png")) mask = ua_decode(f, &mw, &mh);
-    if (ua_skin_file(f, art_path, lut_name, L".png")) lut = ua_decode(f, &lw, &lh);
-    if (mask != NULL && lut != NULL && mw * UA_K == aw && mh * UA_K == ah && lw == 256 && lh > 0 &&
-        (out = (unsigned int *)malloc((size_t)j->w * j->h * UA_K * UA_K * 4)) != NULL) {
-        ua_tone_pixels(art, aw, ah, mask, lut, lh, cw, ch, j->bx, j->by, j->w * UA_K, j->h * UA_K, out);
+    if (cw <= 0 || ch <= 0 || classes > 255) return 0;
+    if (classes == 0) classes = 1;
+    if (!ua_skin_file(f, art_path, L"hd_mask_", L".png") || !ua_src_open(&src, f)) return 0;
+    if (src.w == mw && src.h == mh) {   /* the mask's red and green, 64 rows at a time */
+        s->share = (unsigned char *)malloc((size_t)mw * mh);
+        s->cls = classes > 1 ? (unsigned char *)malloc((size_t)mw * mh) : NULL;
+        band = (unsigned int *)malloc((size_t)mw * 64 * 4);
+        if (s->share != NULL && band != NULL && (classes == 1 || s->cls != NULL)) {
+            for (y = 0; y < mh; y += 64) {
+                n = mh - y < 64 ? mh - y : 64;
+                if (!ua_src_read(&src, 0, y, mw, n, band)) break;
+                for (x = 0; x < mw * n; ++x) {
+                    s->share[(size_t)y * mw + x] = (unsigned char)(band[x] >> 16);
+                    if (s->cls != NULL) s->cls[(size_t)y * mw + x] = (unsigned char)(band[x] >> 8);
+                }
+            }
+            ok = y >= mh;
+        }
     }
-    free(mask);
-    free(lut);
-    return out;
+    free(band);
+    ua_src_close(&src);
+    swprintf_s(lut_name, 16, L"hd_lut_%02d_", tone);
+    if (!ok || !ua_skin_file(f, art_path, lut_name, L".png") || (s->lut = ua_decode(f, &lw, &lh)) == NULL || lw != 256 ||
+        lh <= 0) {
+        ua_skin_free(s);
+        return 0;
+    }
+    s->mw = mw;
+    s->mh = mh;
+    s->lut_rows = lh;
+    s->cw = cw;
+    s->ch = ch;
+    s->classes = classes;
+    return 1;
 }
 
-/* The picture's art file (by its name, then without "images\", then in "images\"), checked against its pixels:   from the cache when it is there (loaded ahead, or read back), else decoded, checked and cached. */
+/* Where the job's art is cached (on: the art cache is used). */
+typedef struct {
+    int on;
+    unsigned int key_path;
+    unsigned long long size, time;
+} ua_job_cache;
+
+#ifndef UA_HARNESS
+/* Tile i's cache key: the picture's pixels' (whole art: as before tiles). */
+static unsigned int ua_tile_key(const ua_job *j, int i) {
+    return j->nx * j->ny == 1 ? j->crc : ua_crc32(&i, sizeof i, j->crc);
+}
+#endif
+
+/* The job's art made tile by tile from the art file (`skin`: toned), each tile checked against the picture with
+   UA_MARGIN pixels around it, cached, and put on the GPU when wanted.  1 when the art is right (few enough blocks
+   off); else nothing is kept. */
+static int ua_make_tiles(ua_job *j, ua_src *src, const ua_skin *skin, const ua_job_cache *c) {
+    int nt = j->nx * j->ny, m = nt > 1 ? UA_MARGIN : 0, i, k, x, y, ok = 1;
+    int gw_max = j->tsw / UA_K + 2 * m, gh_max = j->tsh / UA_K + 2 * m;
+    long long bad = 0, limit = (long long)UA_MAX_BAD * j->w * j->h;
+    unsigned int *art = (unsigned int *)malloc((size_t)gw_max * gh_max * UA_K * UA_K * 4);
+    unsigned int *orig = (unsigned int *)malloc((size_t)gw_max * gh_max * 4);
+    unsigned int *flat = c->on && m > 0 ? (unsigned int *)malloc((size_t)j->tsw * j->tsh * 4) : NULL;
+    if (art == NULL || orig == NULL || (c->on && m > 0 && flat == NULL)) ok = 0;
+    for (i = 0; ok && i < nt; ++i) {
+        int r[4], x0, y0, x1, y1, gx0, gy0, gw, gh, own[4];
+        unsigned int *t;
+        ua_tile_at(j->w * UA_K, j->h * UA_K, j->nx, j->tsw, j->tsh, i, r);
+        x0 = r[0] / UA_K;
+        y0 = r[1] / UA_K;
+        x1 = (r[0] + r[2]) / UA_K;
+        y1 = (r[1] + r[3]) / UA_K;
+        gx0 = x0 - m > 0 ? x0 - m : 0;
+        gy0 = y0 - m > 0 ? y0 - m : 0;
+        gw = (x1 + m < j->w ? x1 + m : j->w) - gx0;
+        gh = (y1 + m < j->h ? y1 + m : j->h) - gy0;
+        own[0] = x0 - gx0;
+        own[1] = y0 - gy0;
+        own[2] = x1 - gx0;
+        own[3] = y1 - gy0;
+        if (!ua_src_read(src, (j->bx + gx0) * UA_K, (j->by + gy0) * UA_K, gw * UA_K, gh * UA_K, art)) {
+            ok = 0;
+            break;
+        }
+        if (skin != NULL) ua_tone_pixels(skin, art, (j->bx + gx0) * UA_K, (j->by + gy0) * UA_K, gw * UA_K, gh * UA_K);
+        for (y = 0; y < gh; ++y) {
+            for (x = 0; x < gw; ++x) orig[(size_t)y * gw + x] = ua_argb(&j->f, j->ref[(size_t)(gy0 + y) * j->w + gx0 + x]);
+        }
+        bad += ua_check_part(art, gw * UA_K, orig, gw, gh, own, nt == 1);
+        if (bad * 100 > limit && nt == 1) {
+            ok = 0;
+            break;
+        }
+        t = art + (size_t)(r[1] - gy0 * UA_K) * gw * UA_K + (r[0] - gx0 * UA_K);
+#ifndef UA_HARNESS
+        if (c->on) {
+            wchar_t file[1040];
+            const unsigned int *whole = t;
+            if (m > 0) {
+                for (y = 0; y < r[3]; ++y) memcpy(flat + (size_t)y * r[2], t + (size_t)y * gw * UA_K, (size_t)r[2] * 4);
+                whole = flat;
+            }
+            ua_cache_name(file, c->key_path, ua_tile_key(j, i), r[2], r[3]);
+            ua_cache_write(file, whole, r[2], r[3], c->size, c->time);
+        }
+#endif
+        if (j->want[i] && j->tex[i] == NULL) j->tex[i] = ua_upload_art(j->dev, t, r[2], r[3], gw * UA_K);
+    }
+    if (bad * 100 > limit) ok = 0;
+    if (!ok) {   /* (wrong art: nothing kept, the tiles cached so far too) */
+        for (k = 0; k < nt; ++k) {
+#ifndef UA_HARNESS
+            if (c->on && k < i) {
+                wchar_t file[1040];
+                int r[4];
+                ua_tile_at(j->w * UA_K, j->h * UA_K, j->nx, j->tsw, j->tsh, k, r);
+                ua_cache_name(file, c->key_path, ua_tile_key(j, k), r[2], r[3]);
+                DeleteFileW(file);
+            }
+#endif
+            UA_RELEASE(j->tex[k]);
+        }
+    }
+    free(art);
+    free(orig);
+    free(flat);
+    return ok;
+}
+
+/* The picture's art file (by its name, then without "images\", then in "images\"), checked against its pixels:
+   the wanted tiles from the cache when they are there (loaded ahead, or read back), else the art made, checked and
+   cached, tile by tile. */
 static void ua_do_job(ua_job *j) {
     static const char *const prefixes[3] = {"", "images\\", ""};
     const char *bare = j->name;
     wchar_t path[1024];
-    unsigned int *art = NULL, *orig;
-    int aw = 0, ah = 0, i;
+    int i;
+    ua_job_cache c;
+    memset(&c, 0, sizeof c);
 #ifndef UA_HARNESS
-    wchar_t cache_file[1040];
-    unsigned long long art_size = 0, art_time = 0;
-    int cached = 0;
     if (ua_cache_ready() && (ua_pre_dev != j->dev || ua_pre_serial != j->dev_serial)) {   /* (a new device) */
         ua_pre_drop();
         ua_pre_dev = j->dev;
@@ -1350,57 +1911,62 @@ static void ua_do_job(ua_job *j) {
 #endif
     while (*bare == '/' || *bare == '\\' || *bare == '.') ++bare;
     if (_strnicmp(bare, "images", 6) == 0 && (bare[6] == '/' || bare[6] == '\\')) bare += 7;
-    for (i = 0; i < 3 && art == NULL; ++i) {
+    for (i = 0; i < 3; ++i) {
         const char *name = i == 0 ? j->name : bare;
+        ua_src src;
+        ua_skin skin;
+        int fits;
         if (i == 2 && bare == j->name) break;
         if (!ua_art_path(path, prefixes[i], name)) continue;
 #ifndef UA_HARNESS
         if (ua_cache_state == 1) {
             WIN32_FILE_ATTRIBUTE_DATA fa;
+            int all = 1, k;
             if (!GetFileAttributesExW(path, GetFileExInfoStandard, &fa)) continue;
-            art_size = ((unsigned long long)fa.nFileSizeHigh << 32) | fa.nFileSizeLow;
-            art_time = ((unsigned long long)fa.ftLastWriteTime.dwHighDateTime << 32) | fa.ftLastWriteTime.dwLowDateTime;
-            if (j->tone > 0 && !ua_skin_stamp(path, j->tone, &art_size, &art_time)) continue;   /* (no skin data) */
-            ua_cache_name(cache_file, ua_crc32(path, wcslen(path) * sizeof(wchar_t), 0),
-                          ua_crc32(j->ref, (size_t)j->w * j->h * 4, (unsigned int)(j->w * 65536 + j->h)),
-                          j->w * UA_K, j->h * UA_K);
-            if ((j->tex = ua_pre_take(cache_file, art_size, art_time)) != NULL) return;   /* loaded ahead */
-            art = ua_cache_read(cache_file, j->w * UA_K, j->h * UA_K, art_size, art_time);
-            if (art != NULL) {
-                j->tex = ua_upload_art(j->dev, art, j->w * UA_K, j->h * UA_K);
-                free(art);
+            c.size = ((unsigned long long)fa.nFileSizeHigh << 32) | fa.nFileSizeLow;
+            c.time = ((unsigned long long)fa.ftLastWriteTime.dwHighDateTime << 32) | fa.ftLastWriteTime.dwLowDateTime;
+            if (j->tone > 0 && !ua_skin_stamp(path, j->tone, &c.size, &c.time)) continue;   /* (no skin data) */
+            if (!j->have_crc) {
+                j->crc = ua_crc32(j->ref, (size_t)j->w * j->h * 4, (unsigned int)(j->w * 65536 + j->h));
+                j->have_crc = 1;
+            }
+            c.key_path = ua_crc32(path, wcslen(path) * sizeof(wchar_t), 0);
+            c.on = 1;
+            for (k = 0; k < j->nx * j->ny; ++k) {
+                wchar_t file[1040];
+                int r[4];
+                unsigned int *art;
+                if (!j->want[k] || j->tex[k] != NULL) continue;
+                ua_tile_at(j->w * UA_K, j->h * UA_K, j->nx, j->tsw, j->tsh, k, r);
+                ua_cache_name(file, c.key_path, ua_tile_key(j, k), r[2], r[3]);
+                if ((j->tex[k] = ua_pre_take(file, c.size, c.time)) == NULL &&   /* loaded ahead, or read back */
+                    (art = ua_cache_read(file, r[2], r[3], c.size, c.time)) != NULL) {
+                    j->tex[k] = ua_upload_art(j->dev, art, r[2], r[3], r[2]);
+                    free(art);
+                }
+                all &= j->tex[k] != NULL;
+            }
+            if (all) {
+                j->ok = 1;
                 return;
             }
-            cached = 1;
         }
 #endif
-        art = ua_decode(path, &aw, &ah);
-        if (art != NULL && j->tone > 0) {   /* a toned copy: the sheet's art toned, its part cut out */
-            unsigned int *toned = aw >= (j->bx + j->w) * UA_K && ah >= (j->by + j->h) * UA_K
-                                      ? ua_tone_job(path, art, aw, ah, j) : NULL;
-            free(art);
-            art = toned;
-            aw = j->w * UA_K;
-            ah = j->h * UA_K;
+        if (!ua_src_open(&src, path)) continue;
+        if (j->tone > 0) {   /* a toned copy: its part of the sheet's art, toned */
+            fits = src.w % UA_K == 0 && src.h % UA_K == 0 && src.w >= (j->bx + j->w) * UA_K &&
+                   src.h >= (j->by + j->h) * UA_K && ua_skin_load(path, j->tone, src.w / UA_K, src.h / UA_K, &skin);
+        } else {
+            fits = src.w == j->w * UA_K && src.h == j->h * UA_K;
         }
-        if (art != NULL && (aw != j->w * UA_K || ah != j->h * UA_K)) {
-            free(art);
-            art = NULL;
+        if (fits) {
+            j->ok = ua_make_tiles(j, &src, j->tone > 0 ? &skin : NULL, &c);
+            if (j->tone > 0) ua_skin_free(&skin);
+            ua_src_close(&src);
+            return;
         }
+        ua_src_close(&src);
     }
-    if (art == NULL) return;
-    orig = (unsigned int *)malloc((size_t)j->w * j->h * 4);
-    if (orig != NULL) {
-        for (i = 0; i < j->w * j->h; ++i) orig[i] = ua_argb(&j->f, j->ref[i]);
-        if (ua_check_art(art, aw, orig, j->w, j->h)) {
-            j->tex = ua_upload_art(j->dev, art, aw, ah);
-#ifndef UA_HARNESS
-            if (cached && j->tex != NULL) ua_cache_write(cache_file, art, aw, ah, art_size, art_time);
-#endif
-        }
-        free(orig);
-    }
-    free(art);
 }
 
 static DWORD WINAPI ua_worker(LPVOID unused) {
@@ -1438,7 +2004,7 @@ static DWORD WINAPI ua_worker(LPVOID unused) {
             __try {
                 ua_do_job(j);
             } __except (EXCEPTION_EXECUTE_HANDLER) {
-                j->tex = NULL;
+                j->ok = 0;
             }
             EnterCriticalSection(&ua_jobs_lock);
             j->next = ua_done;
@@ -1465,29 +2031,44 @@ static int ua_worker_ready(void) {
     return 1;
 }
 
-/* Hands the entry's picture to the worker (its pixels as they are now: the entry's reference). */
-static void ua_enqueue(ua_entry *e, const ua_format *f) {
+/* Hands the entry's picture to the worker (its pixels as they are now: the entry's reference, shared) for the
+   tiles in `want` (nx * ny, taken over): the art's first job (more 0), or more tiles of art already made (more 1). */
+static void ua_send(ua_entry *e, unsigned char *want, int more) {
     ua_job *j, **at;
     size_t n = strlen(e->name);
-    if (ua_dev == NULL || !ua_worker_ready() || (j = (ua_job *)calloc(1, sizeof *j)) == NULL) return;
-    j->ref = (unsigned int *)malloc((size_t)e->w * e->h * 4);
-    j->name = (char *)malloc(n + 1);
-    if (j->ref == NULL || j->name == NULL) {
-        free(j->ref);
-        free(j->name);
-        free(j);
+    int i;
+    if (ua_dev == NULL || !ua_worker_ready() || (j = (ua_job *)calloc(1, sizeof *j)) == NULL) {
+        free(want);
         return;
     }
-    memcpy(j->ref, e->ref, (size_t)e->w * e->h * 4);
+    j->name = (char *)malloc(n + 1);
+    j->tex = (IDirect3DTexture9 **)calloc((size_t)e->nx * e->ny, sizeof *j->tex);
+    if (j->name == NULL || j->tex == NULL) {
+        free(j->name);
+        free(j->tex);
+        free(j);
+        free(want);
+        return;
+    }
     memcpy(j->name, e->name, n + 1);
+    j->ref = ua_ref_hold(e->ref);
     j->surface = e->surface;
     j->serial = e->serial;
     j->w = e->w;
     j->h = e->h;
-    j->f = *f;
+    j->f = e->f;
+    j->crc = e->crc;
+    j->have_crc = e->have_crc;
     j->tone = e->tone;
     j->bx = e->bx;
     j->by = e->by;
+    j->nx = e->nx;
+    j->ny = e->ny;
+    j->tsw = e->tsw;
+    j->tsh = e->tsh;
+    j->want = want;
+    j->more = more;
+    for (i = 0; i < e->nx * e->ny; ++i) e->tpend[i] |= want[i];
     j->dev = ua_dev;
     IDirect3DDevice9Ex_AddRef(ua_dev);
     j->dev_serial = ua_dev_serial;
@@ -1498,20 +2079,54 @@ static void ua_enqueue(ua_entry *e, const ua_format *f) {
     ++ua_jobs;
     LeaveCriticalSection(&ua_jobs_lock);
     SetEvent(ua_jobs_wake);
-    e->state = UA_WAIT;
+    if (!more) e->state = UA_WAIT;
 }
 
+/* The tiles the art's rectangle (u0, v0)-(u1, v1) (4x pixels) touches that are neither on the GPU nor being loaded
+   (malloc, nx * ny); NULL when there are none. */
+static unsigned char *ua_want_rect(const ua_entry *e, int u0, int v0, int u1, int v1) {
+    unsigned char *want = NULL;
+    int tx, ty, tx0 = u0 / e->tsw, ty0 = v0 / e->tsh, tx1 = (u1 - 1) / e->tsw, ty1 = (v1 - 1) / e->tsh;
+    if (tx1 >= e->nx) tx1 = e->nx - 1;
+    if (ty1 >= e->ny) ty1 = e->ny - 1;
+    for (ty = ty0 < 0 ? 0 : ty0; ty <= ty1; ++ty) {
+        for (tx = tx0 < 0 ? 0 : tx0; tx <= tx1; ++tx) {
+            int i = ty * e->nx + tx;
+            if (e->tex[i] != NULL || e->tpend[i]) continue;
+            if (want == NULL && (want = (unsigned char *)calloc((size_t)e->nx * e->ny, 1)) == NULL) return NULL;
+            want[i] = 1;
+        }
+    }
+    return want;
+}
+
+/* The picture's first job: its art made, the tiles the draw of its rectangle (sx, sy, sw, sh) touches put on the
+   GPU (the others when they are drawn). */
+static void ua_enqueue(ua_entry *e, const ua_format *f, int sx, int sy, int sw, int sh) {
+    unsigned char *want;
+    e->f = *f;
+    if (!ua_geometry(e)) return;
+    want = ua_want_rect(e, sx * UA_K, sy * UA_K, (sx + sw) * UA_K, (sy + sh) * UA_K);
+    if (want != NULL) ua_send(e, want, 0);
+}
+
+/* Lets go of the least recently drawn tiles until `need` more bytes fit the budget. */
 static void ua_evict(size_t need) {
     while (ua_tex_bytes + need > UA_TEX_BUDGET) {
         ua_entry *oldest = NULL, *e;
-        int b;
+        int b, i, at = 0;
         for (b = 0; b < UA_BUCKETS; ++b) {
             for (e = ua_table[b]; e != NULL; e = e->next) {
-                if (e->tex != NULL && (oldest == NULL || (int)(e->used - oldest->used) < 0)) oldest = e;
+                for (i = 0; e->tex != NULL && i < e->nx * e->ny; ++i) {
+                    if (e->tex[i] != NULL && (oldest == NULL || (int)(e->tused[i] - oldest->tused[at]) < 0)) {
+                        oldest = e;
+                        at = i;
+                    }
+                }
             }
         }
         if (oldest == NULL) return;
-        ua_drop_art(oldest);
+        ua_drop_tile(oldest, at);
     }
 }
 
@@ -1526,24 +2141,42 @@ static void ua_collect(void) {
     while (list != NULL) {
         ua_job *j = list;
         ua_entry *e = ua_find(j->surface);
+        int k, nt = j->nx * j->ny;
         list = j->next;
-        if (e != NULL && e->serial == j->serial && e->state == UA_WAIT) {
-            if (j->tex == NULL) {
+        if (e != NULL && e->serial == j->serial && e->tex != NULL && e->nx == j->nx && e->ny == j->ny &&
+            e->tsw == j->tsw && e->tsh == j->tsh && (j->more ? e->state == UA_ART : e->state == UA_WAIT)) {
+            int got = j->ok;
+            for (k = 0; k < nt; ++k) {
+                if (!j->want[k]) continue;
+                e->tpend[k] = 0;
+                got &= j->tex[k] != NULL;
+            }
+            if (j->have_crc) {
+                e->crc = j->crc;
+                e->have_crc = 1;
+            }
+            if (!got) {   /* no art (or it could not be put on the GPU) */
+                ua_drop_art(e);
                 e->state = UA_NONE;
             } else if (j->dev_serial != ua_dev_serial) {
-                e->state = UA_NEW;   /* (made for a device since let go: made again) */
+                if (!j->more) e->state = UA_NEW;   /* (made for a device since let go: made again) */
             } else {
-                size_t bytes = (size_t)e->w * e->h * UA_K * UA_K * UA_PX_BYTES;
-                ua_evict(bytes);
-                e->tex = j->tex;
-                j->tex = NULL;
                 e->state = UA_ART;
-                ua_tex_bytes += bytes;
+                for (k = 0; k < nt; ++k) {
+                    if (j->tex[k] == NULL || e->tex[k] != NULL) continue;
+                    ua_evict(ua_tile_bytes(e, k));
+                    e->tex[k] = j->tex[k];
+                    j->tex[k] = NULL;
+                    e->tused[k] = ua_clock;
+                    ua_tex_bytes += ua_tile_bytes(e, k);
+                }
             }
         }
-        ua_release(j->tex);
+        for (k = 0; k < nt; ++k) ua_release(j->tex[k]);
+        free(j->tex);
+        free(j->want);
         ua_release(j->dev);
-        free(j->ref);
+        ua_ref_drop(j->ref);
         free(j->name);
         free(j);
     }
@@ -1555,11 +2188,14 @@ static void ua_collect(void) {
 static int ua_take_ref(ua_entry *e, const void *surface) {
     int w = UA_SURF_W(surface), h = UA_SURF_H(surface), pitch = UA_PITCH(surface), y;
     const unsigned char *pixels = (const unsigned char *)UA_PIXELS(surface);
-    if (w <= 0 || h <= 0 || w > 4096 || h > 4096 || pixels == NULL) return 0;
-    if (e->ref == NULL || e->w != w || e->h != h) {
-        ua_drop_art(e);
-        free(e->ref);
-        e->ref = (unsigned int *)malloc((size_t)w * h * 4);
+    if (w <= 0 || h <= 0 || w > 65536 || h > 65536 || (unsigned long long)w * h > (64ull << 20) || pixels == NULL) {
+        return 0;
+    }
+    e->have_crc = 0;
+    if (e->ref == NULL || e->w != w || e->h != h || !ua_ref_alone(e->ref)) {   /* (a job still reads the old) */
+        if (e->ref == NULL || e->w != w || e->h != h) ua_drop_art(e);
+        ua_ref_drop(e->ref);
+        e->ref = ua_ref_new((size_t)w * h);
         if (e->ref == NULL) return 0;
         e->w = w;
         e->h = h;
@@ -1601,7 +2237,7 @@ static ua_entry *ua_art_for(void *surface, const ua_format *f, int sx, int sy, i
             e->serial = ++ua_serial;
             e->state = ++e->changes > UA_MAX_CHANGES || e->parent != NULL ? UA_NONE : UA_NEW;
             if (!ua_take_ref(e, surface)) e->state = UA_NONE;
-            if (e->state == UA_NEW && e->name != NULL) ua_enqueue(e, f);
+            if (e->state == UA_NEW && e->name != NULL) ua_enqueue(e, f, sx, sy, sw, sh);
             return NULL;
         }
     }
@@ -1616,7 +2252,7 @@ static ua_entry *ua_art_for(void *surface, const ua_format *f, int sx, int sy, i
             ua_format pf;
             if (ua_read_format(e->parent, &pf) && ua_take_ref(pe, e->parent)) {
                 pe->serial = ++ua_serial;
-                ua_enqueue(pe, &pf);
+                ua_enqueue(pe, &pf, sx, sy, sw, sh);
             }
             ua_fn.unlock(e->parent);
         }
@@ -1625,7 +2261,7 @@ static ua_entry *ua_art_for(void *surface, const ua_format *f, int sx, int sy, i
         return pe;
     }
     if (e->name == NULL) return NULL;
-    if (e->state == UA_NEW) ua_enqueue(e, f);
+    if (e->state == UA_NEW) ua_enqueue(e, f, sx, sy, sw, sh);
     return e->state == UA_ART ? e : NULL;
 }
 
@@ -1748,24 +2384,32 @@ static void ua_drop_draws(void) {
     ua_ndraws = 0;
 }
 
-/* Notes the draw of the art's rectangle (u0, v0)-(u1, v1) (4x pixels) to the shadow's (x0, y0)-(x1, y1); 0 when
-   it cannot be noted. */
-static int ua_push(const ua_entry *art, unsigned int tint, int blend, float alpha, float x0, float y0, float x1,
-                   float y1, float u0, float v0, float u1, float v1) {
-    ua_draw *d;
-    if (ua_ndraws == ua_draws_cap) {
-        int cap = ua_draws_cap ? ua_draws_cap * 2 : 256;
-        ua_draw *more = (ua_draw *)realloc(ua_draws, (size_t)cap * sizeof *more);
+/* Room for n more draws; 0 when there is none. */
+static int ua_room(int n) {
+    if (ua_ndraws + n > ua_draws_cap) {
+        int cap = ua_draws_cap ? ua_draws_cap : 256;
+        ua_draw *more;
+        while (cap < ua_ndraws + n) cap *= 2;
+        more = (ua_draw *)realloc(ua_draws, (size_t)cap * sizeof *more);
         if (more == NULL) return 0;
         ua_draws = more;
         ua_draws_cap = cap;
     }
+    return 1;
+}
+
+/* Notes the draw of the texture's (tw x th) rectangle (u0, v0)-(u1, v1) to the shadow's (x0, y0)-(x1, y1); 0 when
+   it cannot be noted. */
+static int ua_push_tex(IDirect3DTexture9 *tex, int tw, int th, unsigned int tint, int blend, float alpha, float x0,
+                       float y0, float x1, float y1, float u0, float v0, float u1, float v1) {
+    ua_draw *d;
+    if (!ua_room(1)) return 0;
     d = &ua_draws[ua_ndraws++];
-    d->tex = art->tex;
+    d->tex = tex;
     IDirect3DTexture9_AddRef(d->tex);
     d->blend = blend;
-    d->tw = art->w * UA_K;
-    d->th = art->h * UA_K;
+    d->tw = tw;
+    d->th = th;
     d->x0 = x0;
     d->y0 = y0;
     d->x1 = x1;
@@ -1776,6 +2420,51 @@ static int ua_push(const ua_entry *art, unsigned int tint, int blend, float alph
     d->v1 = v1;
     d->alpha = alpha;
     d->tint = tint;
+    return 1;
+}
+
+/* Notes the draw of the art's rectangle (u0, v0)-(u1, v1) (4x pixels; u0 > u1 or v0 > v1 mirrored) to the shadow's
+   (x0, y0)-(x1, y1): a piece for each tile it touches.  0 when it cannot be noted -- a tile it needs is not on the
+   GPU (it is asked of the worker; the draw is made from the screen meanwhile). */
+static int ua_push_art(ua_entry *e, unsigned int tint, int blend, float alpha, float x0, float y0, float x1, float y1,
+                       float u0, float v0, float u1, float v1) {
+    float ulo = u0 < u1 ? u0 : u1, uhi = u0 < u1 ? u1 : u0, vlo = v0 < v1 ? v0 : v1, vhi = v0 < v1 ? v1 : v0;
+    float du = (x1 - x0) / (u1 - u0), dv = (y1 - y0) / (v1 - v0);
+    int tx0 = (int)ulo / e->tsw, ty0 = (int)vlo / e->tsh, tx1 = ((int)ceil(uhi) - 1) / e->tsw,
+        ty1 = ((int)ceil(vhi) - 1) / e->tsh, tx, ty;
+    if (e->tex == NULL || uhi <= ulo || vhi <= vlo) return 0;
+    if (tx1 >= e->nx) tx1 = e->nx - 1;
+    if (ty1 >= e->ny) ty1 = e->ny - 1;
+    for (ty = ty0; ty <= ty1; ++ty) {
+        for (tx = tx0; tx <= tx1; ++tx) {
+            if (e->tex[ty * e->nx + tx] == NULL) {
+                unsigned char *want = ua_want_rect(e, (int)ulo, (int)vlo, (int)ceil(uhi), (int)ceil(vhi));
+                if (want != NULL) ua_send(e, want, 1);
+                return 0;
+            }
+        }
+    }
+    if (!ua_room((tx1 - tx0 + 1) * (ty1 - ty0 + 1))) return 0;
+    for (ty = ty0; ty <= ty1; ++ty) {
+        for (tx = tx0; tx <= tx1; ++tx) {
+            int i = ty * e->nx + tx, r[4];
+            float a0, a1, b0, b1, pu0, pu1, pv0, pv1;
+            ua_tile_rect(e, i, r);
+            a0 = ulo > (float)r[0] ? ulo : (float)r[0];
+            a1 = uhi < (float)(r[0] + r[2]) ? uhi : (float)(r[0] + r[2]);
+            b0 = vlo > (float)r[1] ? vlo : (float)r[1];
+            b1 = vhi < (float)(r[1] + r[3]) ? vhi : (float)(r[1] + r[3]);
+            if (a1 <= a0 || b1 <= b0) continue;
+            pu0 = u0 < u1 ? a0 : a1;   /* the piece's edges, mirrored as the draw is */
+            pu1 = u0 < u1 ? a1 : a0;
+            pv0 = v0 < v1 ? b0 : b1;
+            pv1 = v0 < v1 ? b1 : b0;
+            e->tused[i] = ua_clock;
+            ua_push_tex(e->tex[i], r[2], r[3], tint, blend, alpha, x0 + (pu0 - u0) * du, y0 + (pv0 - v0) * dv,
+                        x0 + (pu1 - u0) * du, y0 + (pv1 - v0) * dv, pu0 - (float)r[0], pv0 - (float)r[1],
+                        pu1 - (float)r[0], pv1 - (float)r[1]);
+        }
+    }
     return 1;
 }
 
@@ -1875,7 +2564,7 @@ static void ua_after_blit(void *src, const int *c) {
     if (!ua_read_format(src, &f) || (mode = ua_blit_mode(src, &f)) < 0) return;
     art = ua_art_for(src, &f, c[0], c[1], c[2], c[3], &tint);
     if (art == NULL) return;   /* made from the screen when the frame is shown */
-    if (ua_push(art, tint, mode, 1.0f, (float)(UA_K * c[4]), (float)(UA_K * c[5]), (float)(UA_K * (c[4] + c[2])),
+    if (ua_push_art(art, tint, mode, 1.0f, (float)(UA_K * c[4]), (float)(UA_K * c[5]), (float)(UA_K * (c[4] + c[2])),
                 (float)(UA_K * (c[5] + c[3])), (float)(UA_K * c[0]), (float)(UA_K * c[1]),
                 (float)(UA_K * (c[0] + c[2])), (float)(UA_K * (c[1] + c[3])))) {
         ua_settle(c[4], c[5], c[2], c[3]);
@@ -1941,23 +2630,23 @@ static void ua_drew(void *src, int sx, int sy, int sw, int sh, int dx, int dy, i
         v0 = v1;
         v1 = t;
     }
-    if (ua_push(art, art_tint, (flags & UA_DREW_BLEND) != 0 || a < 1.0f, a, (float)(UA_K * dx), (float)(UA_K * dy),
+    if (ua_push_art(art, art_tint, (flags & UA_DREW_BLEND) != 0 || a < 1.0f, a, (float)(UA_K * dx), (float)(UA_K * dy),
                 (float)(UA_K * (dx + dw)), (float)(UA_K * (dy + dh)), u0, v0, u1, v1)) {
         ua_settle(dx - widen, dy - widen, dw + 2 * widen, dh + 2 * widen);
     }
 }
 
 /* A solid color for ua_filled: a 4x4 white texture (made with the device) drawn times the fill's color. */
-static ua_entry ua_white;
+static IDirect3DTexture9 *ua_white;
 
 /* After the game filled the screen's rectangle (x, y, w, h) with `argb` -- blended by its alpha when `blend`
    (SDL_BLENDMODE_BLEND: the color over what was there), else replacing it -- the same fill in the shadow, so
    art under a night, dusk or haze tint stays upscaled.  Call ua_sync(x, y, w, h) before a blended fill. */
 static void ua_filled(int x, int y, int w, int h, unsigned int argb, int blend) {
     float a = blend ? (float)((argb >> 24) & 0xFFu) / 255.0f : 1.0f;
-    if (!ua_live || ua_reset || ua_dev == NULL || ua_white.tex == NULL || w <= 0 || h <= 0) return;
+    if (!ua_live || ua_reset || ua_dev == NULL || ua_white == NULL || w <= 0 || h <= 0) return;
     if (blend && a <= 0.0f) return;
-    if (ua_push(&ua_white, argb & 0xFFFFFFu, 1, a, (float)(UA_K * x), (float)(UA_K * y), (float)(UA_K * (x + w)),
+    if (ua_push_tex(ua_white, UA_K, UA_K, argb & 0xFFFFFFu, 1, a, (float)(UA_K * x), (float)(UA_K * y), (float)(UA_K * (x + w)),
                 (float)(UA_K * (y + h)), 0.0f, 0.0f, (float)UA_K, (float)UA_K)) {
         ua_settle(x, y, w, h);
     }
@@ -2041,7 +2730,7 @@ static void ua_free_device(void) {
     ua_rt_free(&ua_S);
     UA_RELEASE(ua_Tsys);
     UA_RELEASE(ua_T);
-    UA_RELEASE(ua_white.tex);
+    UA_RELEASE(ua_white);
     UA_RELEASE(ua_ps_ed2);
     UA_RELEASE(ua_ps_ed1);
     UA_RELEASE(ua_ps_apply);
@@ -2128,6 +2817,8 @@ static int ua_make_device(HWND hwnd, int cw, int ch) {
             caps.VertexShaderVersion < D3DVS_VERSION(3, 0)) {
             return 0;
         }
+        ua_max_tw = (int)(caps.MaxTextureWidth < 65536 ? caps.MaxTextureWidth : 65536);   /* (bigger art: tiles) */
+        ua_max_th = (int)(caps.MaxTextureHeight < 65536 ? caps.MaxTextureHeight : 65536);
     }
     if (FAILED(IDirect3DDevice9_CreateVertexShader(dev, (const DWORD *)g_ua_vs_quad, &ua_vs)) ||
         FAILED(IDirect3DDevice9_CreateVertexShader(dev, (const DWORD *)g_ua_vs_draw, &ua_vs_draw)) ||
@@ -2158,8 +2849,7 @@ static int ua_make_device(HWND hwnd, int cw, int ch) {
         size_t avail = (size_t)IDirect3DDevice9_GetAvailableTextureMem((IDirect3DDevice9 *)ua_dev) / 2;
         /* the art budget: half the card's free texture memory, 256 MB to 1.5 GB (art loaded ahead a third more) */
         ua_tex_budget = avail < (256u << 20) ? (256u << 20) : avail > (1536u << 20) ? (1536u << 20) : avail;
-        ua_white.w = ua_white.h = 1;
-        ua_white.tex = ua_upload_art(ua_dev, white, 4, 4);
+        ua_white = ua_upload_art(ua_dev, white, 4, 4, 4);
     }
     return 1;
 }
