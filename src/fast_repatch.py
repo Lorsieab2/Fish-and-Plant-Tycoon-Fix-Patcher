@@ -117,7 +117,9 @@ def fingerprint(which: str, scale: int, staging: Path, art: Path, blue_dead: boo
     feed("ft.dat", _file_sha256(dat) if which == "fish" and dat.is_file() else None)
     for entry in package_hd_art.read_listing(art)["pictures"]:
         key = entry["source"]
-        if not key.startswith("Images/"):   # read from its own path when no loose picture of its name is found
+        # a top-level "Images/<name>" is covered by the Images loop above; anything else (another folder, or a
+        # subfolder of Images, which fp_hd_art.sources reads at its own path) is hashed here
+        if not (key.startswith("Images/") and key.count("/") == 1):
             source = staging.joinpath(*key.split("/"))
             if source.exists() and (long_paths.inside_link(source, staging) or long_paths.is_link(source)):
                 raise LinkedInput(str(source))

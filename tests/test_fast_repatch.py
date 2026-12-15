@@ -45,7 +45,7 @@ class MadeUpArt(unittest.TestCase):
     """A Fish copy whose pictures are one loose, one in Assets\\ft.dat and one the patcher's own."""
 
     PICTURES = {"Images/loose.png": b"loose game picture", "Images/inside.png": b"ft.dat game picture",
-                "ftfp/Images/mine.png": b"the patcher's picture"}
+                "ftfp/Images/mine.png": b"the patcher's picture", "Images/sub/deep.png": b"nested game picture"}
 
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -54,6 +54,8 @@ class MadeUpArt(unittest.TestCase):
         (self.vanilla / "Images").mkdir(parents=True)
         (self.vanilla / "Images" / "loose.png").write_bytes(self.PICTURES["Images/loose.png"])
         (self.vanilla / "Images" / "mine.png").write_bytes(self.PICTURES["ftfp/Images/mine.png"])
+        (self.vanilla / "Images" / "sub").mkdir()
+        (self.vanilla / "Images" / "sub" / "deep.png").write_bytes(self.PICTURES["Images/sub/deep.png"])
         (self.vanilla / "Assets").mkdir()
         with zipfile.ZipFile(self.vanilla / "Assets" / "ft.dat", "w") as z:
             z.writestr("Images/inside.png", self.PICTURES["Images/inside.png"])
@@ -122,8 +124,8 @@ class MadeUpArt(unittest.TestCase):
     def test_a_first_install_records_every_file_it_wrote(self) -> None:
         self.assertFalse(self.old_state["reused"])
         self.assertEqual(sorted(self.old_state["files"]), sorted(p.name for p in self.hd(self.old).iterdir()))
-        self.assertEqual(len(self.old_state["files"]), 5)          # three pictures, listing.json and index.txt
-        self.assertEqual(self.old_state["result"]["pictures"], 3)
+        self.assertEqual(len(self.old_state["files"]), 6)          # four pictures, listing.json and index.txt
+        self.assertEqual(self.old_state["result"]["pictures"], 4)
 
     def test_nothing_changed_reuses_the_art(self) -> None:
         reused, _, _ = self.again()
@@ -214,7 +216,10 @@ class MadeUpArt(unittest.TestCase):
         def added(copy: Path) -> None:
             (copy / "Images" / "inside.png").write_bytes(self.PICTURES["Images/inside.png"])
 
-        for change in (loose, inside, added):
+        def nested(copy: Path) -> None:      # a listed picture in a subfolder of Images (Codex on #136)
+            (copy / "Images" / "sub" / "deep.png").write_bytes(b"a mod's picture")
+
+        for change in (loose, inside, added, nested):
             with self.subTest(change=change.__name__):
                 self.assertFalse(self.again(change=change)[0])
                 self.clean()
