@@ -575,6 +575,9 @@ typedef struct ua_entry {
     unsigned int tint;                  /* and the color (0xRRGGBB) its pixels were multiplied by */
     int tone, bx, by;                   /* a toned copy of the sheet `name`: its tone (1..99) and place in the sheet */
     unsigned int used;                  /* the draw count when it was last drawn */
+    int arrived;                        /* its art reached the GPU and was not drawn since */
+    unsigned int fresh;                 /* the frame it was first drawn in after that: its draws then may make again
+                                           a screen that did not change (blocks made from it before the art came) */
 } ua_entry;
 
 static ua_entry *ua_table[UA_BUCKETS];
@@ -1538,6 +1541,7 @@ static void ua_collect(void) {
                 e->tex = j->tex;
                 j->tex = NULL;
                 e->state = UA_ART;
+                e->arrived = 1;
                 ua_tex_bytes += bytes;
             }
         }
@@ -1737,6 +1741,7 @@ typedef struct ua_draw {
     float u0, v0, u1, v1;               /* in the art: the rectangle's edges */
     float alpha;
     unsigned int tint;
+    int fresh;                          /* its art's first frame (ua_entry.fresh): it may do better than the screen */
 } ua_draw;
 
 static ua_draw *ua_draws;
@@ -1750,7 +1755,7 @@ static void ua_drop_draws(void) {
 
 /* Notes the draw of the art's rectangle (u0, v0)-(u1, v1) (4x pixels) to the shadow's (x0, y0)-(x1, y1); 0 when
    it cannot be noted. */
-static int ua_push(const ua_entry *art, unsigned int tint, int blend, float alpha, float x0, float y0, float x1,
+static int ua_push(ua_entry *art, unsigned int tint, int blend, float alpha, float x0, float y0, float x1,
                    float y1, float u0, float v0, float u1, float v1) {
     ua_draw *d;
     if (ua_ndraws == ua_draws_cap) {
@@ -1776,6 +1781,11 @@ static int ua_push(const ua_entry *art, unsigned int tint, int blend, float alph
     d->v1 = v1;
     d->alpha = alpha;
     d->tint = tint;
+    if (art->state == UA_ART && art->arrived != 0) {   /* the first frame it is drawn in since its art arrived */
+        art->fresh = ua_frame_no;
+        art->arrived = 0;
+    }
+    d->fresh = art->state == UA_ART && art->fresh == ua_frame_no;
     return 1;
 }
 
@@ -2004,6 +2014,9 @@ static ua_rt ua_D;                      /* each block's decision (800x600) */
 static ua_rt ua_mid;                    /* the fit's rows (window width x 2400) */
 static ua_rt ua_W;                      /* the fitted picture (the window's size), copied to the back buffer */
 static int ua_fit_whole;                /* ... to be made again whole */
+static int ua_last[4];                  /* the picture's rectangle in it, last shown */
+static int ua_shown;                    /* the window shows ua_W as it is (a frame that made nothing again is not
+                                           shown again) */
 static int ua_mid_w;
 static IDirect3DTexture9 *ua_T, *ua_Tsys;  /* the screen (alpha: block to make again), and its upload */
 
@@ -2057,6 +2070,7 @@ static void ua_free_device(void) {
     UA_RELEASE(ua_d3d);
     ua_hwnd = NULL;
     ua_mid_w = 0;
+    ua_shown = 0;
     ++ua_dev_serial;
     ua_reset = 1;
     if (ua_worker_state == 1) SetEvent(ua_jobs_wake);   /* (the worker lets go of art it loaded ahead for it) */
@@ -2520,16 +2534,31 @@ static int ua_frame(void) {
     } else {
         ua_scan();
     }
-    /* made again: where the screen changed or blocks are to be made from it, and where a draw's art can do better
-       than the blocks made from the screen before */
-    for (t = 0; t < UA_TX * UA_TY; ++t) {
-        ua_t_dirty[t] = ua_t_up[t] | ua_t_redo[t];
-        ua_t_up[t] |= ua_t_redo[t] | ua_t_redone[t];
-    }
+    /* made again only where the screen changed, and (once, the first frame it is drawn in) where art that just
+       arrived can do better than the blocks made from the screen before.  A tile whose pixels are what they were is left as it was made: the same
+       draws each frame over an unchanged screen redo nothing (nor do pixels the game wrote again as they were). */
+    for (t = 0; t < UA_TX * UA_TY; ++t) ua_t_dirty[t] = ua_t_up[t];
     for (i = 0; i < ua_ndraws; ++i) {
+        if (!ua_draws[i].fresh) continue;
         ua_draw_tiles(&ua_draws[i], &x0, &y0, &x1, &y1);
         for (ty = y0; ty < y1; ++ty) {
             for (tx = x0; tx < x1; ++tx) ua_t_dirty[ty * UA_TX + tx] |= ua_t_lesser[ty * UA_TX + tx];
+        }
+    }
+    for (t = 0; t < UA_TX * UA_TY; ++t) {
+        /* uploaded: a tile made again (whole: its marks are this frame's), and one whose marks went up last frame
+           (cleared on the GPU, once) */
+        ua_t_up[t] = ua_t_dirty[t] | ua_t_redone[t];
+        if (!ua_t_dirty[t]) {         /* (left as it was: its marks and smooth cells dropped) */
+            x0 = (t % UA_TX) * UA_TS;
+            y0 = (t / UA_TX) * UA_TS;
+            if (ua_t_redo[t]) {
+                for (y = y0; y < y0 + UA_TS; ++y) memset(ua_redo + (size_t)y * UA_W + x0, 0, UA_TS);
+                ua_t_redo[t] = 0;
+            }
+            for (y = y0 / UA_CS; y < (y0 + UA_TS) / UA_CS; ++y) {
+                memset(ua_c_smooth + y * UA_CX + x0 / UA_CS, 0, UA_TS / UA_CS);
+            }
         }
     }
     if (!ua_upload_screen()) return 0;
@@ -2637,7 +2666,7 @@ static void ua_pass(IDirect3DPixelShader9 *ps, IDirect3DTexture9 *from, IDirect3
    or where the shadow was made again; then into the back buffer.  0 on failure. */
 static int ua_render(int px, int py, int pw, int ph) {
     static RECT rows[UA_MAX_CELLS], columns[UA_MAX_CELLS];
-    static int last[4];
+    int *last = ua_last;
     IDirect3DDevice9 *dev = (IDirect3DDevice9 *)ua_dev;
     IDirect3DSurface9 *back = NULL;
     float c[8], k[8];
@@ -2683,12 +2712,31 @@ static int ua_render(int px, int py, int pw, int ph) {
     return 1;
 }
 
+/* After ua_frame (`frame` 1) or for a repaint (0): the window's picture fitted where the shadow was made again and
+   presented.  A frame that made nothing again is not presented: the window already shows it.  0 on failure. */
+static int ua_present(int px, int py, int pw, int ph, int frame) {
+    HRESULT hr;
+    if (frame && ua_shown && ua_fit_n == 0 && !ua_fit_whole && ua_last[0] == px && ua_last[1] == py &&
+        ua_last[2] == pw && ua_last[3] == ph) {
+        return 1;
+    }
+    ua_shown = 0;
+    if (!ua_render(px, py, pw, ph)) return 0;
+    hr = IDirect3DDevice9Ex_PresentEx(ua_dev, NULL, NULL, NULL, NULL, 0);
+    if (hr == D3DERR_DEVICELOST || hr == D3DERR_DEVICEHUNG || hr == D3DERR_DEVICEREMOVED ||
+        hr == D3DERR_OUTOFVIDEOMEMORY || FAILED(hr)) {
+        return 0;
+    }
+    ua_shown = hr == S_OK;   /* (occluded and the like: presented again next frame) */
+    return 1;
+}
+
 /* Shows the shadow in the window (cw x ch client) at the picture's rectangle (`frame` 1: this frame's, the screen
    locked; 0: what was shown last, for a repaint between frames).  1 shown (or minimized); 0 our device failed: the
    caller calls ua_fail and lets the game show its picture. */
 static int ua_show(HWND hwnd, int cw, int ch, int px, int py, int pw, int ph, int frame) {
-    HRESULT hr;
     if (IsIconic(hwnd)) {
+        ua_shown = 0;
         if (frame) {   /* (not followed while minimized: made again from the screen when shown again) */
             ua_drop_draws();
             ua_reset = 1;
@@ -2697,10 +2745,7 @@ static int ua_show(HWND hwnd, int cw, int ch, int px, int py, int pw, int ph, in
     }
     if (pw <= 0 || ph <= 0 || !ua_ready(hwnd, cw, ch)) return 0;
     if (frame && !ua_frame()) return 0;
-    if (!ua_render(px, py, pw, ph)) return 0;
-    hr = IDirect3DDevice9Ex_PresentEx(ua_dev, NULL, NULL, NULL, NULL, 0);
-    return !(hr == D3DERR_DEVICELOST || hr == D3DERR_DEVICEHUNG || hr == D3DERR_DEVICEREMOVED ||
-             hr == D3DERR_OUTOFVIDEOMEMORY || FAILED(hr));
+    return ua_present(px, py, pw, ph, frame);
 }
 
 /* ------------------------------------------------------------------------------------------------- set-up */

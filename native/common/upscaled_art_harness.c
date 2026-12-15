@@ -545,9 +545,9 @@ static int run_scenario(unsigned int seed, int frames, int kind) {
                 ua_scan();
                 QueryPerformanceCounter(&p1);
                 pass[5] += 1000.0 * (double)(p1.QuadPart - p0.QuadPart) / (double)freq.QuadPart;
-                for (t = 0; t < UA_TX * UA_TY; ++t) {
-                    ua_t_up[t] |= ua_t_redo[t] | ua_t_redone[t];
-                    ua_t_dirty[t] |= ua_t_up[t] | ua_t_redo[t];
+                for (t = 0; t < UA_TX * UA_TY; ++t) {   /* (as ua_frame, art arriving aside) */
+                    ua_t_dirty[t] = ua_t_up[t];
+                    ua_t_up[t] |= ua_t_redone[t];
                 }
 #define PASS(k, code) QueryPerformanceCounter(&p0); code; if (getenv("UA_CPU") == NULL) wait_for_gpu(); QueryPerformanceCounter(&p1); \
     pass[k] += 1000.0 * (double)(p1.QuadPart - p0.QuadPart) / (double)freq.QuadPart;
@@ -623,6 +623,113 @@ static int run_scenario(unsigned int seed, int frames, int kind) {
         if (copy != NULL) IDirect3DSurface9_Release(copy);
         free(a);
     }
+    ua_free_device();
+    DestroyWindow(window);
+    return 0;
+}
+
+/* ------------------------------------------------------------------------- static */
+
+/* A screen that stays the same (the same draws each frame: a background, sprites with art copied, blended, mirrored
+   and scaled, a picture with no art, "text" pixels the hooks never see; `night`: a whole-screen tinting fill over it
+   all), and from the middle on a popup (a new picture with art, drawn each frame).  Nothing on the screen changes but
+   the popup's arrival, so nothing should be made again but where it appears (and once more where its art arrives).
+   Prints per-frame averages before, as and after the popup appears: the DLL's CPU time, the time until the GPU is
+   done, and the window pixels made again (the fit's area), and the blocks off at the end (must be 0). */
+static double fit_area(void) {
+    double a = 0;
+    int i;
+    for (i = 0; i < ua_fit_n; ++i) {
+        a += (double)(ua_fit_r[i].right - ua_fit_r[i].left) * (ua_fit_r[i].bottom - ua_fit_r[i].top);
+    }
+    return a * 16.0;   /* (4x pixels) */
+}
+
+static int run_static(int night, int frames) {
+    fake_surface *background, *sprites[4], *plain, *popup = NULL;
+    double cpu[3] = {0, 0, 0}, gpu[3] = {0, 0, 0}, area[3] = {0, 0, 0};
+    int count[3] = {0, 0, 0}, busy[3] = {0, 0, 0}, f, k, x, y, off = 0, at = frames / 2;
+    LARGE_INTEGER t0, t1;
+    const unsigned int *shadow;
+    rng_state = 11;
+    window = CreateWindowExW(0, L"STATIC", L"upscaled art harness", WS_POPUP, 0, 0, CW, CH, NULL, NULL, NULL, NULL);
+    if (window == NULL) return 2;
+    screen = make_surface(UA_W, UA_H, 0);
+    background = load_picture(UA_W, UA_H, 0, 1, 1);
+    for (k = 0; k < 4; ++k) sprites[k] = load_picture(60 + 10 * k, 50 + 8 * k, 1, 1, 1);
+    plain = load_picture(50, 30, 0, 0, 0);
+    use_screen();
+    if (!ua_start() || !show_frame()) {
+        printf("no Direct3D 9Ex device\n");
+        return 3;
+    }
+    for (f = -3; f < frames; ++f) {
+        int x0, y0, w0, h0, phase = f < at ? 0 : (f < at + 3 ? 1 : 2);
+        if (f == at) popup = load_picture(300, 200, 0, 1, 1);
+        dll_ms = 0;
+        wait_for_gpu();
+        game_blit(background, 0, 0, UA_W, UA_H, 0, 0);
+        game_blit(sprites[0], 0, 0, sprites[0]->w, sprites[0]->h, 40, 50);
+        game_blit(sprites[1], 0, 0, sprites[1]->w, sprites[1]->h, 500, 380);
+        game_drew(sprites[2], 620, 90, 0, 0, sprites[2]->w, sprites[2]->h, 0.7f, 0xFFFFFFu, UA_DREW_FLIP_X);
+        game_ex(sprites[3], 150, 300, 0, 0, sprites[3]->w, sprites[3]->h, 1.5f, 1.0f, 0);
+        game_blit(plain, 0, 0, plain->w, plain->h, 700, 540);
+        if (popup != NULL) game_blit(popup, 0, 0, popup->w, popup->h, 250, 200);
+        {
+            unsigned int state = 99;
+            for (k = 0; k < 300; ++k) {
+                state = state * 1103515245u + 12345u;
+                ((unsigned int *)screen->pixels)[(size_t)((state >> 8) % UA_H) * UA_W + (state >> 4) % UA_W] =
+                    state | 0xFF000000u;
+            }
+        }
+        if (night) {   /* the game's tinting fill over the whole screen (as the Fish fill hook mirrors it) */
+            dll_in();
+            ua_sync(0, 0, UA_W, UA_H);
+            dll_out();
+            for (k = 0; k < UA_W * UA_H; ++k) {
+                unsigned int *px = (unsigned int *)screen->pixels + k;
+                *px = blend1(*px, 0xFF102040u, 0x50);
+            }
+            dll_in();
+            ua_filled(0, 0, UA_W, UA_H, 0x50102040u, 1);
+            dll_out();
+        }
+        /* the frame shown as ua_show shows it (split, to see the area made again) */
+        use_screen();
+        QueryPerformanceCounter(&t0);
+        dll_in();
+        ua_fit(CW, CH, 0, 1, &x0, &y0, &w0, &h0);
+        if (!ua_ready(window, CW, CH) || !ua_frame()) return 4;
+        dll_out();
+        if (f >= 0) {
+            area[phase] += fit_area();
+            busy[phase] += ua_fit_n > 0;
+        }
+        dll_in();
+        if (!ua_present(x0, y0, w0, h0, 1)) return 4;
+        dll_out();
+        wait_for_gpu();
+        QueryPerformanceCounter(&t1);
+        if (f >= 0) {
+            cpu[phase] += dll_ms;
+            gpu[phase] += 1000.0 * (double)(t1.QuadPart - t0.QuadPart) / (double)freq.QuadPart;
+            ++count[phase];
+        }
+        if (f < 0 || f == at) wait_for_art();   /* (the art ready for the frames after) */
+    }
+    shadow = read_shadow();
+    if (shadow == NULL) return 4;
+    for (y = 0; y < UA_H; ++y) {
+        for (x = 0; x < UA_W; ++x) off += !block_fits(shadow, x, y);
+    }
+    for (k = 0; k < 3; ++k) {
+        printf("%s %s: dll %.3f ms shown+gpu %.3f ms made again %.0f px, in %d of %d frames\n",
+               night ? "night" : "static", k == 0 ? "still" : (k == 1 ? "popup" : "after"),
+               cpu[k] / (count[k] ? count[k] : 1), gpu[k] / (count[k] ? count[k] : 1),
+               area[k] / (count[k] ? count[k] : 1), busy[k], count[k]);
+    }
+    printf("static off %d\n", off);
     ua_free_device();
     DestroyWindow(window);
     return 0;
@@ -916,6 +1023,7 @@ int main(int argc, char **argv) {
     if (argc == 2 && strcmp(argv[1], "toned") == 0) return run_toned();
     if (argc == 3 && strcmp(argv[1], "filled") == 0) return run_filled((unsigned int)strtoul(argv[2], NULL, 16));
     if (argc == 3 && strcmp(argv[1], "mirrored") == 0) return run_mirrored((unsigned int)atoi(argv[2]));
+    if (argc == 4 && strcmp(argv[1], "static") == 0) return run_static(strcmp(argv[2], "night") == 0, atoi(argv[3]));
     if ((argc == 4 || argc == 5) && strcmp(argv[1], "scenario") == 0) {
         int kind = argc == 5 ? (strcmp(argv[4], "fade") == 0 ? 1 : (strcmp(argv[4], "change") == 0 ? 2 : (strcmp(argv[4], "calm") == 0 ? 3 : 0))) : 0;
         return run_scenario((unsigned int)atoi(argv[2]), atoi(argv[3]), kind);
