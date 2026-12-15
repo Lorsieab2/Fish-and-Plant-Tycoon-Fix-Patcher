@@ -123,6 +123,7 @@ FILES = [
     "src/picture_formats.py",
     "src/pictures_screens.py",
     "src/picture_studio.py",
+    "src/fast_repatch.py",
     "src/fp_hd_art.py",
     "src/package_hd_art.py",
     "src/waifu2x_upscale.py",
