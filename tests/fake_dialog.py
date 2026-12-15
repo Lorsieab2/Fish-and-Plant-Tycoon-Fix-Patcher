@@ -16,6 +16,7 @@ DS_SETFONT = 0x40
 SB_HORZ, SB_VERT, SB_BOTH = 0, 1, 3
 SIF_RANGE, SIF_PAGE, SIF_POS, SIF_DISABLENOSCROLL, SIF_TRACKPOS = 0x1, 0x2, 0x4, 0x8, 0x10
 WM_INITDIALOG, WM_SIZE, WM_HSCROLL, WM_VSCROLL = 0x110, 0x5, 0x114, 0x115
+WM_COMMAND, WM_NEXTDLGCTL, BN_CLICKED = 0x111, 0x28, 0
 SB_THUMBTRACK, SB_LINEDOWN = 5, 1
 BAR = 17                                     # SM_CXVSCROLL / SM_CYHSCROLL
 FRAME, CAPTION = 8, 31                       # the frame around the client area: each side, and the caption
@@ -27,6 +28,7 @@ class Child:
     def __init__(self, hwnd: int, ident: int, style: int, rect: list[int]) -> None:
         self.hwnd, self.id, self.style, self.rect = hwnd, ident, style, rect
         self.proc = OLD_PROC + hwnd
+        self.enabled = True
 
 
 class FakeDialog:
@@ -37,6 +39,7 @@ class FakeDialog:
         self.bars = {SB_HORZ: [0, 0, 1, 0, 0], SB_VERT: [0, 0, 1, 0, 0]}   # nMin, nMax, nPage, nPos, nTrackPos
         self.proc = OLD_PROC
         self.user = 0
+        self.focus = 0                             # the control with the keyboard focus (0: none)
         self._read(template)
 
     # ---------------------------------------------------------- the template
@@ -220,6 +223,26 @@ class FakeDialog:
             c = next((c for c in self.children if c.id == e.arg(1)), None)
             return c.hwnd if c else 0
 
+        def enable(_e):
+            w, on = self._window(e.arg(0)), bool(e.arg(1))
+            if w is None or w is self:
+                return 0
+            was_disabled = int(not w.enabled)
+            w.enabled = on
+            if not on and self.focus == e.arg(0):
+                self.focus = 0                                                 # Windows drops it: nowhere
+            return was_disabled
+
+        def set_focus(_e):
+            old, self.focus = self.focus, e.arg(0)
+            return old
+
+        def send(_e):
+            if e.arg(0) == DIALOG and e.arg(1) == WM_NEXTDLGCTL and e.arg(3):  # lParam TRUE: wParam is the control
+                self.focus = e.arg(2)
+            self.calls.append(("SendMessage", e.arg(1), e.arg(2), e.arg(3)))
+            return 0
+
         def record(name):
             return lambda _e: self.calls.append((name,)) or 1
 
@@ -241,8 +264,9 @@ class FakeDialog:
             "CallWindowProcW": (lambda _e: 0, 20), "DefWindowProcW": (lambda _e: 0, 16),
             "GetDlgItem": (dlg_item, 8), "SetDlgItemTextW": (record("SetDlgItemTextW"), 12),
             "SendDlgItemMessageW": (lambda _e: 0, 20), "SetDlgItemInt": (record("SetDlgItemInt"), 16),
-            "SetFocus": (lambda _e: 0, 4), "SetForegroundWindow": (lambda _e: 1, 4),
-            "EnableWindow": (lambda _e: 0, 8), "CheckDlgButton": (lambda _e: 1, 12),
+            "SetFocus": (set_focus, 4), "SetForegroundWindow": (lambda _e: 1, 4),
+            "GetFocus": (lambda _e: self.focus, 0), "SendMessageW": (send, 16),
+            "EnableWindow": (enable, 8), "CheckDlgButton": (lambda _e: 1, 12),
         }
 
 

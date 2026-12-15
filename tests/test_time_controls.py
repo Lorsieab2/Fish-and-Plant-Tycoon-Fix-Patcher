@@ -145,6 +145,22 @@ def dialog_scrolls(case: unittest.TestCase, g: Game, template: int, proc: int, p
             g.emu.hook(w.thunks[("user32.dll", name)], handler, pop)
     d = fake_dialog.check_scroll_both(case, g.emu, w.call, install, template, proc, param)
     case.assertEqual(d.title, "Time Controls")
+    # Pause / Resume pressed with the keyboard disable themselves: the focus goes to the other one
+    # (WM_NEXTDLGCTL), so Tab, Esc and Enter keep working
+    first = TC_PAUSE if d.child(TC_PAUSE).enabled else TC_RESUME           # whichever the state allows
+    for pressed in (first, TC_PAUSE + TC_RESUME - first):
+        other = TC_PAUSE + TC_RESUME - pressed
+        button, target = d.child(pressed), d.child(other)
+        case.assertTrue(button.enabled)
+        d.focus = button.hwnd
+        w.call(proc, fake_dialog.DIALOG, fake_dialog.WM_COMMAND, fake_dialog.BN_CLICKED << 16 | pressed, button.hwnd)
+        case.assertFalse(button.enabled, f"{pressed} disabled")
+        case.assertEqual(d.focus, target.hwnd, f"{pressed}: the focus is on {other}")
+        case.assertTrue(target.enabled and target.style & fake_dialog.WS_VISIBLE)
+        case.assertIn(("SendMessage", fake_dialog.WM_NEXTDLGCTL, target.hwnd, 1), d.calls)
+
+
+TC_PAUSE, TC_RESUME = 201, 202
 
 
 @T._needs("fish")

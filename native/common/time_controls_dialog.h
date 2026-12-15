@@ -54,11 +54,15 @@ static void tc_refresh(HWND dlg, const tc_game *g) {
     wchar_t text[160];
     int paused = 0, at = g->current(&paused), i;
     const wchar_t *name = at >= 0 ? g->speeds[at].name : L"a speed of its own";
+    HWND on = GetDlgItem(dlg, paused ? TC_RESUME : TC_PAUSE), off = GetDlgItem(dlg, paused ? TC_PAUSE : TC_RESUME);
     if (paused) _snwprintf_s(text, 160, _TRUNCATE, L"Time is paused. Resume goes on at %s.", name);
     else _snwprintf_s(text, 160, _TRUNCATE, L"Time runs at %s.", name);
     SetDlgItemTextW(dlg, TC_STATUS, text);
-    EnableWindow(GetDlgItem(dlg, TC_PAUSE), !paused);
-    EnableWindow(GetDlgItem(dlg, TC_RESUME), paused);
+    EnableWindow(on, TRUE);
+    /* A disabled button can't keep the focus (Tab, Esc and Enter would do nothing): hand it to the
+       other one first, through the dialog manager so the default button follows. */
+    if (GetFocus() == off) SendMessageW(dlg, WM_NEXTDLGCTL, (WPARAM)on, TRUE);
+    EnableWindow(off, FALSE);
     for (i = 0; i < g->count; ++i) CheckDlgButton(dlg, TC_SPEED + i, i == at ? BST_CHECKED : BST_UNCHECKED);
 }
 
