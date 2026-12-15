@@ -153,11 +153,17 @@ def _reuse(old: Path, new: Path, files: dict) -> bool:
     try:
         if not long_paths.extended(old).is_dir() or long_paths.is_link(old) or not files:
             return False
+        old_root, new_root = os.path.abspath(old), os.path.abspath(new)
         for relative in files:
             parts = relative.split("/")
-            if any(part in ("", ".", "..") for part in parts):
+            # only plain names: no "", ".", "..", drive ("C:"), root or backslash, so nothing outside the two
+            # HD folders is ever read or written (a hand-edited marker could name any file)
+            if any(part in ("", ".", "..") or "\\" in part or ":" in part for part in parts):
                 return False
             source, target = old.joinpath(*parts), new.joinpath(*parts)
+            if (os.path.commonpath([old_root, os.path.abspath(source)]) != old_root
+                    or os.path.commonpath([new_root, os.path.abspath(target)]) != new_root):
+                return False
             if long_paths.inside_link(source, old):
                 return False
             size, sha = files[relative]

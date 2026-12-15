@@ -146,10 +146,16 @@ class MadeUpArt(unittest.TestCase):
 
     def test_a_missing_or_broken_record_installs_in_full(self) -> None:
         marker = self.old / fast_repatch.MARKERS["fish"]
+        (self.base / "outside.txt").write_bytes(b"outside")
         for text in (None, "not json", "[]", json.dumps({"hd_art_install": "x"}),
                      json.dumps({"hd_art_install": {**self.old_state, "files": []}}),
                      json.dumps({"hd_art_install": {**self.old_state, "files": {"index.txt": "x"}}}),
                      json.dumps({"hd_art_install": {**self.old_state, "files": {"../index.txt": [1, "x"]}}}),
+                     # a file outside the HD folders (Codex on #136): never opened, so never truncated
+                     json.dumps({"hd_art_install": {**self.old_state, "files": {
+                         str(self.base / "outside.txt"): [7, _sha(b"outside")]}}}),
+                     json.dumps({"hd_art_install": {**self.old_state, "files": {
+                         "sub\\..\\..\\outside.txt": [7, _sha(b"outside")]}}}),
                      # a result missing what the patchers read, or of another type (Codex on #136): no KeyError
                      json.dumps({"hd_art_install": {**self.old_state, "result": {}}}),
                      json.dumps({"hd_art_install": {**self.old_state,
@@ -163,6 +169,7 @@ class MadeUpArt(unittest.TestCase):
                     marker.write_text(text, encoding="utf-8")
                 reused, _, _ = self.again()
                 self.assertFalse(reused)
+                self.assertEqual((self.base / "outside.txt").read_bytes(), b"outside")
                 self.clean()
 
     def test_an_unreadable_input_installs_in_full_and_records_nothing_to_reuse(self) -> None:
