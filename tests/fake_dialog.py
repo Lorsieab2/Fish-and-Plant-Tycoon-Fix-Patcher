@@ -235,6 +235,9 @@ class FakeDialog:
             "ScrollWindowEx": (scroll_window, 32), "UpdateWindow": (lambda _e: 1, 4),
             "PostMessageW": (lambda _e: self.calls.append(("PostMessage", e.arg(1))) or 1, 16),
             "RegisterWindowMessageW": (lambda _e: REFRESH, 4),
+            # scroll_both.h's focus check (a control focused by the keyboard is scrolled into view)
+            "GetAncestor": (lambda _e: DIALOG, 8), "IsChild": (lambda _e: int(self._window(e.arg(1)) is not None), 8),
+            "GetKeyboardState": (lambda _e: 0, 4),
             "CallWindowProcW": (lambda _e: 0, 20), "DefWindowProcW": (lambda _e: 0, 16),
             "GetDlgItem": (dlg_item, 8), "SetDlgItemTextW": (record("SetDlgItemTextW"), 12),
             "SendDlgItemMessageW": (lambda _e: 0, 20), "SetDlgItemInt": (record("SetDlgItemInt"), 16),

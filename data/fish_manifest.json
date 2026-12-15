@@ -70015,8 +70015,8 @@
           {
             "path": "DS Store Items.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/DS Store Items.dll",
-            "size": 166400,
-            "sha256": "77ACA5E4976843BEB0012C3804B555A709F91EC5CFB5A2DC1C8D8DE7C639ED30"
+            "size": 166912,
+            "sha256": "12D26B6A8585FDC51363443AA8F2CB0C1F87710D329057FAFE40B592857C610E"
           },
           {
             "path": "Images/DS_EEL_Grid.png",
@@ -71108,8 +71108,8 @@
           {
             "path": "Time Controls.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Time Controls.dll",
-            "size": 128512,
-            "sha256": "A755BCAC57A4BDBDE3AC7F04C283D95DC9AB11324A06C1600EF377D317CD54DB"
+            "size": 129536,
+            "sha256": "6B9A19F7519CAA83743421020D6809AF960F0DC3BD532D62D4891F74908D7534"
           }
         ]
       }
