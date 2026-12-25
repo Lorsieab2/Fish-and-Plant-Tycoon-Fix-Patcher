@@ -10129,8 +10129,8 @@
           {
             "path": "Unused Flowers.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Unused Flowers.dll",
-            "size": 98304,
-            "sha256": "16416F780F00A8FF55FAC79B08C1E495E8107621CCAA44B7A6EF6DC22C69FE5F"
+            "size": 98816,
+            "sha256": "CA67082AC831B492918CE0E0217E264F91362097A2558532785AB9ACB94A6097"
           },
           {
             "path": "Images/flowers64x64_grid.png",

@@ -351,6 +351,8 @@ def hand_over(rt, slot: int) -> tuple[str, int | None]:
     block = bytes(emu.uc.mem_read(scratch, 0x2000))
     seen += [struct.unpack_from("<I", block, k)[0] for k in range(0, 0x2000, 4)]
     for op in insn.operands:
+        if op.type == capstone.x86.X86_OP_MEM and op.mem.base == capstone.x86.X86_REG_ESP and op.mem.index == 0:
+            seen.append(emu.read32(esp + op.mem.disp))      # "mov [esp + n], text": kept in a local
         if op.type == capstone.x86.X86_OP_MEM and op.mem.base == 0 and op.mem.index == 0:
             try:
                 seen.append(emu.read32(op.mem.disp & 0xFFFFFFFF))

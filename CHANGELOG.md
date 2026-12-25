@@ -5,6 +5,7 @@
 - **Fixed: the HD art's full-screen backgrounds were not shown on some graphics cards.** On computers whose graphics driver refuses one kind of temporary picture (seen with Intel graphics), the game's backgrounds (17 pictures in Fish Tycoon, 27 in Plant Tycoon, among them the menus, loading and help screens) kept the original art while everything else was HD, and "HD Graphics Log.txt" said there was "no graphics memory" for them. They are now loaded in a way these drivers accept.
 - **Fixed: Fish Tycoon's colored text was white with the HD art on.** Text drawn in a color (the yellow "Counts: On" button, the black shadow behind the tank counts and other lines) keeps its color, as without the HD art.
 - **Fixed: some HD pictures were lighter than the game's own.** 43 of Plant Tycoon's 251 HD pictures and 5 of Fish Tycoon's 328 had pale soft parts and light edges: the insects' wings, the collection jars, shadows, ornaments, buttons, villagers. They now have the original art's colors at 2x and 4x. Every HD picture was compared with the game's own art. The HD art ZIPs of this version replace the earlier ones.
+- **Fixed: a translation could break Plant Tycoon's unused flowers.** With Add Unused Flowers on and a translation that changes the name "Nightingale", the 14 flowers' art records were read from the wrong place (wrong or missing flower pictures, or a crash). They are now kept apart from the texts a translation moves.
 
 ## v1.0.34
 

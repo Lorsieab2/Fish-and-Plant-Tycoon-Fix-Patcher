@@ -64,8 +64,11 @@ typedef struct flower_art {
 #define MIRABILIS_ANCHOR_Y -12
 #endif
 
-static const flower_art ART[NEW_COUNT] = {
-    { 24, 5, 81, 107, 6, 0, 0 },     /* Nightingale: the blue rose */
+/* Indexed by the flower gene itself, the game's own 0-23 left empty: indexed from 24, the compiler folds "- 24" into
+   the table's address, which was then exactly the address of the text "Nightingale", and Translations.dll (it moves
+   every pointer to a translated text) moved the table with it. */
+static const flower_art ART[LAST_NEW + 1] = {
+    [FIRST_NEW] = { 24, 5, 81, 107, 6, 0, 0 },     /* Nightingale: the blue rose */
     { 25, 5, 81, 107, 33, 0, 0 },    /* Rosetta: the pink rose */
     { 26, 5, 81, 107, 24, 0, 0 },    /* Lilac: the lilac star */
     { 27, 5, 81, 107, 27, 0, 0 },    /* Veronica: the blue-white star */
@@ -224,7 +227,7 @@ static int __stdcall index_fix(int flower, int index, int state, int family_pric
 #include "flower_stubs.h"
 
 static const flower_art *__cdecl art_for(int flower) {
-    return is_new(flower) ? &ART[flower - FIRST_NEW] : NULL;
+    return is_new(flower) ? &ART[flower] : NULL;
 }
 
 static void __cdecl mark_discovered(int foliage, int flower) {
