@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fixed: the HD art's full-screen backgrounds were not shown on some graphics cards.** On computers whose graphics driver refuses one kind of temporary picture (seen with Intel graphics), the game's backgrounds (17 pictures in Fish Tycoon, 27 in Plant Tycoon, among them the menus, loading and help screens) kept the original art while everything else was HD, and "HD Graphics Log.txt" said there was "no graphics memory" for them. They are now loaded in a way these drivers accept.
+
 ## v1.0.34
 
 - **New: HD art for both games** (the owner, 2026-12-11). Each game has an **HD art** choice on the Upscaling tab: Disabled, 2x or 4x. The game's pictures, redrawn at 2x or 4x by the waifu2x AI upscaler, are drawn at their normal size, so the game looks sharper without anything getting bigger. HD art works together with the AI 4K Filter or Pixel-Sharp and the filter's Strength; with the filter off, it is shown with Pixel-Sharp. It is drawn whenever the filter would be: Plant Tycoon full screen or in a window bigger or smaller than 800x600, and Fish Tycoon in a maximized or resized window (Maximizable Window). It needs a graphics card with Shader Model 3; without one, the game shows the AI 4K Filter as before. Disabled by default and in Default Patches; Owner's Defaults sets 4x, with the AI 4K Filter at Strength 50 as before.

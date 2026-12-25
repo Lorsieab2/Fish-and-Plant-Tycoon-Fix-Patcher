@@ -466,6 +466,8 @@ class FakeD3D:
             e.write32(args[1], self.make("IDirect3DSurface9", texture=this))
         elif name == "CreateOffscreenPlainSurface":
             w_, h_, fmt, pool, out_at = args[:5]
+            if fmt == DXT5:
+                return 0x8876086C       # D3DERR_INVALIDCALL: Intel's driver makes no compressed plain surface
             e.write32(out_at, self.make("IDirect3DSurface9", w=w_, h=h_, fmt=fmt, pool=pool, device=this))
         elif name == "LockRect":
             info = self.objects[this]
@@ -618,13 +620,14 @@ class Drawing(unittest.TestCase):
         self.assertTrue(any(d == hd and n == "PresentEx" for d, n, _a in later), "frame 2 is HD's")
         textures = {o: i for o, i in d3d.objects.items() if i["iface"] == "IDirect3DTexture9" and i["device"] == hd}
         # the listed picture: its 4x art, a BC3 texture of 32x32, uploaded once (its rows in one band, the art is
-        # small) through a staging surface
+        # small) through a staging texture (a compressed offscreen plain surface is refused by Intel's driver)
         art = [o for o, i in textures.items() if (i["w"], i["h"], i["fmt"], i["pool"]) == (32, 32, DXT5, POOL_DEFAULT)]
         self.assertEqual(len(art), 1)
-        staging = [o for o, i in d3d.objects.items() if i["iface"] == "IDirect3DSurface9" and i.get("device") == hd
-                   and (i.get("fmt"), i.get("pool")) == (DXT5, POOL_SYSTEMMEM)]
+        staging = [o for o, i in textures.items() if (i["fmt"], i["pool"]) == (DXT5, POOL_SYSTEMMEM)]
         self.assertEqual(len(staging), 1)
-        self.assertEqual(len(d3d.on(hd, "UpdateSurface")), 1)
+        copies = d3d.on(hd, "UpdateSurface")
+        self.assertEqual(len(copies), 1)
+        self.assertEqual([d3d.objects[copies[0][i]]["texture"] for i in (0, 2)], [staging[0], art[0]])
         # the unlisted one: its own 8x8 pixels (the stock picture), smoothed up
         own = [o for o, i in textures.items() if (i["w"], i["h"], i["usage"]) == (8, 8, USAGE_DYNAMIC)]
         self.assertEqual(len(own), 1)
