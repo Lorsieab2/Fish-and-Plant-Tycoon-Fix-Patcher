@@ -466,6 +466,8 @@ class FakeD3D:
             e.write32(args[1], self.make("IDirect3DSurface9", texture=this))
         elif name == "CreateOffscreenPlainSurface":
             w_, h_, fmt, pool, out_at = args[:5]
+            if fmt == DXT5:
+                return 0x8876086C       # D3DERR_INVALIDCALL: Intel's driver makes no compressed plain surface
             e.write32(out_at, self.make("IDirect3DSurface9", w=w_, h=h_, fmt=fmt, pool=pool, device=this))
         elif name == "LockRect":
             info = self.objects[this]
@@ -548,7 +550,7 @@ class Drawing(unittest.TestCase):
         w.run_loader()
         self.assertIn("HD Graphics: on\r\n", w.log("Sharp Picture.dll") or "")
 
-        screen = Picture(w, game, 800, 600, alpha=game == "plant")
+        screen = self.screen = Picture(w, game, 800, 600, alpha=game == "plant")
         listed = Picture(w, game, 8, 8, alpha=True, flags=0x10000)
         unlisted = Picture(w, game, 8, 8, alpha=True, flags=0x10000)
         # the game's own CPU drawing is not run here: each body returns at once (the loader with its picture)
@@ -618,13 +620,14 @@ class Drawing(unittest.TestCase):
         self.assertTrue(any(d == hd and n == "PresentEx" for d, n, _a in later), "frame 2 is HD's")
         textures = {o: i for o, i in d3d.objects.items() if i["iface"] == "IDirect3DTexture9" and i["device"] == hd}
         # the listed picture: its 4x art, a BC3 texture of 32x32, uploaded once (its rows in one band, the art is
-        # small) through a staging surface
+        # small) through a staging texture (a compressed offscreen plain surface is refused by Intel's driver)
         art = [o for o, i in textures.items() if (i["w"], i["h"], i["fmt"], i["pool"]) == (32, 32, DXT5, POOL_DEFAULT)]
         self.assertEqual(len(art), 1)
-        staging = [o for o, i in d3d.objects.items() if i["iface"] == "IDirect3DSurface9" and i.get("device") == hd
-                   and (i.get("fmt"), i.get("pool")) == (DXT5, POOL_SYSTEMMEM)]
+        staging = [o for o, i in textures.items() if (i["fmt"], i["pool"]) == (DXT5, POOL_SYSTEMMEM)]
         self.assertEqual(len(staging), 1)
-        self.assertEqual(len(d3d.on(hd, "UpdateSurface")), 1)
+        copies = d3d.on(hd, "UpdateSurface")
+        self.assertEqual(len(copies), 1)
+        self.assertEqual([d3d.objects[copies[0][i]]["texture"] for i in (0, 2)], [staging[0], art[0]])
         # the unlisted one: its own 8x8 pixels (the stock picture), smoothed up
         own = [o for o, i in textures.items() if (i["w"], i["h"], i["usage"]) == (8, 8, USAGE_DYNAMIC)]
         self.assertEqual(len(own), 1)
@@ -662,6 +665,40 @@ class Drawing(unittest.TestCase):
 
     def test_plant(self) -> None:
         self.check("plant")
+
+    def test_fish_colored_text_keeps_its_color(self) -> None:
+        """The game's own colored font copy (0x402730), blitted by SDL_UpperBlit as its text draw does: a black
+        shadow, then yellow.  HD draws each times its color (the shader for plain blits takes none, so all colored
+        text was white), white text with that exact shader as before."""
+        w, d3d, _first = self.run_game("fish")
+        emu, hd = w.emu, d3d.devices[1]
+        own = Picture(w, "fish", 8, 8, alpha=True, flags=0x10000)
+        screen = self.screen.address
+        image, font = w._alloc(16), w._alloc(0x440)
+        emu.write32(image, own.address)
+        emu.write32(font + 0xC, image)
+        emu.hook(0x42A793, lambda e: w._alloc(e.arg(0)), 0)             # operator new: the CRT's heap is not started
+        sdl = next(m for m in w.modules if m.name.lower() == "sdl.dll")
+        emu.hook(sdl.exports["SDL_UpperBlit"], lambda e: 0, 0)        # the CPU's own copy is not needed here
+        rect, at = w._alloc(8), w._alloc(8)
+        for color in (0xFF000000, 0xFF40D0FF, 0xFFFFFFFF):
+            copy = w.call(0x402730, color, ecx=font, what="the colored font copy")
+            emu.uc.mem_write(rect, struct.pack("<4h", 0, 0, 8, 8))
+            emu.uc.mem_write(at, struct.pack("<4h", 300, 100, 8, 8))
+            w.call(emu.read32(0x44018C), copy, rect, screen, at, what="SDL_UpperBlit")
+        start = len(d3d.calls)
+        w.call(emu.read32(0x4401C8), screen, what="SDL_Flip")
+        shader, drawn = None, []
+        for d, n, a in d3d.calls[start:]:
+            if d == hd and n == "SetPixelShader":
+                shader = a[0]
+            elif d == hd and n == "DrawPrimitiveUP" and a[0] == 4:
+                for q in range(0, len(a[4]), 6 * 56):
+                    if struct.unpack_from("<2f", a[4], q) == (1200.0, 400.0):
+                        drawn.append((struct.unpack_from("<I", a[4], q + 16)[0], shader))
+        self.assertEqual([c for c, _s in drawn], [0xFF000000, 0xFFFFD040, 0xFFFFFFFF])
+        self.assertEqual(drawn[0][1], drawn[1][1])
+        self.assertNotEqual(drawn[1][1], drawn[2][1], "colored text not with the shader that takes no color")
 
     def test_odd_width_stretch_covers_every_column(self) -> None:
         """Stretch to Screen in a maximised window at 150% (client 1707x996): both of Fish's devices present with

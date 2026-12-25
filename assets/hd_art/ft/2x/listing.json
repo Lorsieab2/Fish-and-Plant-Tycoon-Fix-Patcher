@@ -3859,8 +3859,8 @@
    "source_sha256": "bc9f8ce3945c9843fb78f4f4e81883c6cd7ac5310e07ee4efbb3088f180d5bf5",
    "scale": 2,
    "model": "waifu2x/swin_unet/art/scale2x",
-   "pipeline_version": "1.0",
-   "cache_key": "30eae66516734f9c2fc9fa1717fc9538",
+   "pipeline_version": "1.1",
+   "cache_key": "a831ebe046ac27e579139139181675e7",
    "logical_w": 40,
    "logical_h": 40,
    "kind": "whole",
@@ -3873,7 +3873,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "1ab2f7d4a85e1e4855d15acef7e3621b8e96a8c374561bda45548a103c98e3b7"
+   "png_sha256": "279662ec24d3e3c5ec6818340d14cf90e28b05a5e654576ca7f60a783872df84"
   },
   {
    "file": "Images__handopen.png.png",
@@ -10525,8 +10525,8 @@
    "source_sha256": "ce24ce5f279149510599f1aee34521d5eb89109de9bbc14569e26b492c64a9a1",
    "scale": 2,
    "model": "waifu2x/swin_unet/art/scale2x",
-   "pipeline_version": "1.0",
-   "cache_key": "dc8945cc45ebf6a63bb38b4f5c32b8c3",
+   "pipeline_version": "1.1",
+   "cache_key": "4ab73f1fca242d4f29271094d2c02870",
    "logical_w": 780,
    "logical_h": 70,
    "kind": "grid",
@@ -10539,7 +10539,7 @@
    "cols": 13,
    "rows": 2,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "880f7bbf0eb67b2e580c887dbb494a5ed02f929ebc9479539e01aacc690ea46c",
+   "png_sha256": "d12a509a3a3c9032602faee98d75ea903d45d06a4a0ee8950362c7ee2e419cdc",
    "note": "patcher art; patcher sheet"
   },
   {
@@ -14925,8 +14925,8 @@
    "source_sha256": "09f8064750f38b24e374b8ff774f541400869e3c00525515e7454a3e91df57b6",
    "scale": 2,
    "model": "waifu2x/swin_unet/art/scale2x",
-   "pipeline_version": "1.0",
-   "cache_key": "755b4b76eb8fea60dfb2c9e2483462b2",
+   "pipeline_version": "1.1",
+   "cache_key": "8a7da62aaa9ca2b38a776db02aa5d6d1",
    "logical_w": 65,
    "logical_h": 64,
    "kind": "whole",
@@ -14939,7 +14939,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "153297b51c622c93c8fdd178f6df64fd21a4519b21a7f8fec8817db60a36e936",
+   "png_sha256": "17befff87be9838ace38f582deab4043c1d0a5b1af974c0dba16bc66f8807b17",
    "note": "patcher art"
   },
   {
@@ -22515,8 +22515,8 @@
    "source_sha256": "9328e59d447f608ffc401aaf051ada5a4b1fa9cb1245733a876dc559d0cb2aef",
    "scale": 2,
    "model": "waifu2x/swin_unet/art/scale2x",
-   "pipeline_version": "1.0",
-   "cache_key": "479a1aaa593bd61d7f92e9867fcf40c2",
+   "pipeline_version": "1.1",
+   "cache_key": "d755c6bc89fb6ba388712cd0ed28b7c1",
    "logical_w": 54,
    "logical_h": 15,
    "kind": "grid",
@@ -22529,7 +22529,7 @@
    "cols": 3,
    "rows": 1,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "4bc7c1189d007911992a7cda3424752aea4a0eb0d30f3612e61725b64b478bc7",
+   "png_sha256": "9c69e98b533fe5060ac892ce42739ee2e9beea38c69518cd726c149b07b1e4ea",
    "note": "patcher art; patcher strip"
   },
   {
@@ -22538,8 +22538,8 @@
    "source_sha256": "a38674b21561366ccb8cb0e61f0b67af7c6a9b033cc7bf3eb079af99455ae0d0",
    "scale": 2,
    "model": "waifu2x/swin_unet/art/scale2x",
-   "pipeline_version": "1.0",
-   "cache_key": "1e66cce6ab09335cae45ee8c07413137",
+   "pipeline_version": "1.1",
+   "cache_key": "024315a5d0e12bed1c0a5dcdaa695276",
    "logical_w": 54,
    "logical_h": 15,
    "kind": "grid",
@@ -22552,7 +22552,7 @@
    "cols": 3,
    "rows": 1,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "5ef57f3ba650ef236e6e193bc25806a2398c900ade992c62525f4a54efb482ad",
+   "png_sha256": "6ec037d8d38552ca7b94e4f49de39b5573a203dbbefeceeb76235498de99055e",
    "note": "patcher art; patcher strip"
   },
   {

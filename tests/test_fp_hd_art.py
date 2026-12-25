@@ -5,6 +5,7 @@ the vanilla games' own picture sources. The PNGs themselves are not needed."""
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import sys
 import tempfile
@@ -160,12 +161,40 @@ class CommittedListings(unittest.TestCase):
                 folders = {e["source"].rpartition("/")[0] for e in self.listing(game, scale)["pictures"]}
                 self.assertLessEqual(folders, {"Images", f"{fp_hd_art.PREFIX[game]}/Images"}, (game, scale))
 
+    def test_the_black_matted_pictures_have_the_games_colors(self) -> None:
+        """hd_art_pipeline 1.0 left them lighter than the game's own (pale wings, light rims and shadows)."""
+        for game in ("fish", "plant"):
+            for scale in fp_hd_art.SCALES:
+                old = [e["source"] for e in self.listing(game, scale)["pictures"]
+                       if e["edge_unmatted"] and e["pipeline_version"] == "1.0"]
+                self.assertEqual(old, [], (game, scale))
+
     def test_the_dead_sheets_blue_dead_tints(self) -> None:
         self.assertEqual(fp_hd_art.dead_sheets("fish", self.listing("fish", 4)),
                          {"fish_adult_dead_grid.png", "fish_teen_dead_grid.png", "fish_ds_adult_dead_grid.png"})
         plant = fp_hd_art.dead_sheets("plant", self.listing("plant", 4))
         self.assertGreater(len(plant), 10)
         self.assertTrue(all(n.endswith("_dead.png") for n in plant))
+
+
+@unittest.skipUnless(importlib.util.find_spec("scipy"), "needs scipy (the art pipeline's)")
+class MatchSource(unittest.TestCase):
+    def test_a_lightened_picture_gets_the_sources_colors_back(self) -> None:
+        import numpy as np
+        from hd_art_pipeline import hd_art_build as build
+        y, x = np.mgrid[:24, :24]
+        alpha = np.clip(1.6 - np.hypot(x - 11.5, y - 11.5) / 7, 0, 1)                   # a soft round shadow
+        source = np.dstack([alpha * 200, alpha * 60, alpha * 30, alpha * 255]).round().astype(np.uint8)
+        light = source.copy()
+        light[..., :3] = np.where(alpha[..., None] > 0, (200, 60, 30), 0)               # what un-matting makes of it
+        for k in (2, 4):
+            hd = light.repeat(k, 0).repeat(k, 1)
+            seen = lambda p: build._box_down(np.dstack([p[..., :3] / 255.0 * (p[..., 3:] / 255.0), p[..., 3:] / 255.0]), k)
+            want = np.dstack([source[..., :3] / 255.0 * (source[..., 3:] / 255.0), source[..., 3:] / 255.0])
+            self.assertGreater(np.abs(seen(hd) - want).max(), 0.15, k)
+            fixed = build.match_source(hd, source, k)
+            self.assertEqual(fixed.shape, hd.shape)
+            self.assertLess(np.abs(seen(fixed) - want).max(), 0.04, k)
 
 
 @unittest.skipUnless((VANILLA_GAMES / "Fish Tycoon" / "Assets" / "ft.dat").is_file()

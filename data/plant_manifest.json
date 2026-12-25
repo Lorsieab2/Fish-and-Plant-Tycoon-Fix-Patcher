@@ -10129,8 +10129,8 @@
           {
             "path": "Unused Flowers.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Unused Flowers.dll",
-            "size": 98304,
-            "sha256": "16416F780F00A8FF55FAC79B08C1E495E8107621CCAA44B7A6EF6DC22C69FE5F"
+            "size": 98816,
+            "sha256": "CA67082AC831B492918CE0E0217E264F91362097A2558532785AB9ACB94A6097"
           },
           {
             "path": "Images/flowers64x64_grid.png",
@@ -10777,7 +10777,7 @@
             "path": "Sharp Picture.dll",
             "destination": "Plant Tycoon Fix Patcher DLLs/Sharp Picture.dll",
             "size": 158208,
-            "sha256": "DE6D19C440389E89C5CA5CA9D0128F151E517AE6A65EF0F596EEFB13B6723662"
+            "sha256": "73F0B64A9106843FEF3BC0EC62EE80FFE1C1A555B658CA5DA0D7D281FA1ACF8A"
           }
         ]
       }

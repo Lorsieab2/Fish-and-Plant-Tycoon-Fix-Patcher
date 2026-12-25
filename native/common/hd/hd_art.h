@@ -183,33 +183,38 @@ static IDirect3DTexture9 *hd_art_create(int w, int h, D3DFORMAT format) {
     return t;
 }
 
-/* Rows [y, y + n) of the art into its GPU texture, through a SYSTEMMEM staging surface of just those rows that is
+/* Rows [y, y + n) of the art into its GPU texture, through a SYSTEMMEM staging texture of just those rows that is
    released at once, so no CPU copy of the art stays in the game's 32-bit address space (the GPU keeps the only one).
+   A texture, not an offscreen plain surface: Intel's driver makes no DXT5 plain surface of any size
+   (D3DERR_INVALIDCALL), so every BC3 picture, the full-screen backgrounds, kept its original art there.
    DXT5: y and n are multiples of 4 (n reaching the bottom may not be), src holds 4x4 block rows.  0: failed. */
 static int hd_art_fill(IDirect3DTexture9 *t, int w, D3DFORMAT format, const unsigned char *src, int src_pitch, int y,
                        int n) {
     IDirect3DDevice9 *dev = (IDirect3DDevice9 *)hd_dev;
-    IDirect3DSurface9 *staging = NULL, *dst = NULL;
+    IDirect3DTexture9 *staging = NULL;
+    IDirect3DSurface9 *from = NULL, *dst = NULL;
     D3DLOCKED_RECT locked;
     POINT at;
     int i, ok = 0, dxt = format == D3DFMT_DXT5;
     int rows = dxt ? (n + 3) / 4 : n, first = dxt ? y / 4 : y, row_bytes = dxt ? (w + 3) / 4 * 16 : w * 4;
-    if (FAILED(IDirect3DDevice9_CreateOffscreenPlainSurface(dev, w, n, format, D3DPOOL_SYSTEMMEM, &staging, NULL))) {
+    if (FAILED(IDirect3DDevice9_CreateTexture(dev, w, n, 1, 0, format, D3DPOOL_SYSTEMMEM, &staging, NULL))) {
         return 0;
     }
-    if (SUCCEEDED(IDirect3DSurface9_LockRect(staging, &locked, NULL, 0))) {
+    if (SUCCEEDED(IDirect3DTexture9_LockRect(staging, 0, &locked, NULL, 0))) {
         for (i = 0; i < rows; ++i) {
             memcpy((unsigned char *)locked.pBits + (size_t)i * locked.Pitch, src + (size_t)(first + i) * src_pitch,
                    (size_t)row_bytes);
         }
-        IDirect3DSurface9_UnlockRect(staging);
+        IDirect3DTexture9_UnlockRect(staging, 0);
         at.x = 0;
         at.y = y;
         ok = SUCCEEDED(IDirect3DTexture9_GetSurfaceLevel(t, 0, &dst)) &&
-             SUCCEEDED(IDirect3DDevice9_UpdateSurface(dev, staging, NULL, dst, &at));
+             SUCCEEDED(IDirect3DTexture9_GetSurfaceLevel(staging, 0, &from)) &&
+             SUCCEEDED(IDirect3DDevice9_UpdateSurface(dev, from, NULL, dst, &at));
+        if (from != NULL) IDirect3DSurface9_Release(from);
         if (dst != NULL) IDirect3DSurface9_Release(dst);
     }
-    IDirect3DSurface9_Release(staging);
+    IDirect3DTexture9_Release(staging);
     return ok;
 }
 

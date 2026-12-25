@@ -34,8 +34,8 @@
    "source_sha256": "7fee7cc0a92235be2d6c81c316f6c920fafa974f6866a63ae105267fe3d57443",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "9f689a0ee82c8e82e0b18b7d7deb6623",
+   "pipeline_version": "1.1",
+   "cache_key": "4ae5889be5c9bd21efba688158e7b6ae",
    "logical_w": 728,
    "logical_h": 606,
    "kind": "whole",
@@ -48,7 +48,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "f09c076fff9a6da7c4fdf16c7bad1d1b39eabcaef68726815522d2618000d5d0"
+   "png_sha256": "c731c8288c445f99bcab946cd0718e6b34723c81aa6f85da3f9bf83c65a1c5a4"
   },
   {
    "file": "Images__Ananas_dead.png.png",
@@ -166,8 +166,8 @@
    "source_sha256": "cd5e13f89fbe6527c40ea8baa4b371e4241461f36b3b781f3ca3c71c6c85c43b",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "5801d45d675b7d47b8a70edd5acd04b6",
+   "pipeline_version": "1.1",
+   "cache_key": "6d0b0b860ac3b045fd9f95331e57c0cf",
    "logical_w": 150,
    "logical_h": 50,
    "kind": "grid",
@@ -180,7 +180,7 @@
    "cols": 3,
    "rows": 1,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "57889a401aae0823c377d20de7f27c8826e1445f8355d281aa26464a476044e2",
+   "png_sha256": "2ef9a855c463c08c25115b4e411d4d3e91379c19acdd3981da4f31e6f4ed57e0",
    "note": "button: normal, mouse over, pressed"
   },
   {
@@ -277,8 +277,8 @@
    "source_sha256": "d3f24a7c86ca055641df2a279bbb4b912676a71415b6b33aa03816bf62a68f39",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "305c18afbed31d55f30da2a4c9770fa5",
+   "pipeline_version": "1.1",
+   "cache_key": "501331407fa5cd0ff65bf8ead78a4fec",
    "logical_w": 150,
    "logical_h": 50,
    "kind": "grid",
@@ -291,7 +291,7 @@
    "cols": 3,
    "rows": 1,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "868883d81426c591a3a411126e6f34484d8ab1a3b71222ada708ca57fcd1d095",
+   "png_sha256": "f206928accf4ea62d7cad47770d8c9828fac2b17724e458b38d19ad3ba7c86e2",
    "note": "button: normal, mouse over, pressed"
   },
   {
@@ -630,8 +630,8 @@
    "source_sha256": "009a878a33ddab541bdc7673eaaf1e4c2bf97caef9b8081f7cc0f2f948a08532",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "a6fac274862b1954ab0b9955cf95eea7",
+   "pipeline_version": "1.1",
+   "cache_key": "38b2bf697043b2b8b71b7c2e6805b060",
    "logical_w": 88,
    "logical_h": 73,
    "kind": "whole",
@@ -644,7 +644,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "daf3210987757a43a2a165bfd56257db6d82e1a2a9801551e36529aec41bd42a"
+   "png_sha256": "6652fd0999f68eca2a543d557d4771f6639406442f6213733d7a0d2751146d83"
   },
   {
    "file": "Images__bfg_logo.png.png",
@@ -830,8 +830,8 @@
    "source_sha256": "9bf7b4ac5f4ef15a0c184dc72012bcb93bf0008c6dd9e273c2ada3303c4d4374",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "4dc2edc974e12dd99624a3f31f4dc063",
+   "pipeline_version": "1.1",
+   "cache_key": "a2a5f5a734c1c016bb9252f49b32ec5a",
    "logical_w": 455,
    "logical_h": 104,
    "kind": "whole",
@@ -844,7 +844,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "ed9b1f151cbbbad75909106481913d0d34e4df889c04a3f968089fbdd014c952"
+   "png_sha256": "25f58c5cfc9b827e5c13cd8cd150863be2a860a2d10687b03e8944c7229c3272"
   },
   {
    "file": "Images__Bop_dead.png.png",
@@ -896,8 +896,8 @@
    "source_sha256": "da4725f89891ff317f9a45982cd81635a1414e2c224edd3d1fe599994c34e9a1",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "e4b88a3fb21b35a5c4414d6dba877669",
+   "pipeline_version": "1.1",
+   "cache_key": "33699148fa2e9cc464b25786f28ded1d",
    "logical_w": 85,
    "logical_h": 70,
    "kind": "whole",
@@ -910,7 +910,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "21889b14fa70546d8d96d63666561a2e311650cbec91534678351735421cad9b"
+   "png_sha256": "2e2c94ad4dc74b6e80d0329d4a25a5f88a8b3f87381129301a97860580f2b7a8"
   },
   {
    "file": "Images__bugZapper1.png.png",
@@ -918,8 +918,8 @@
    "source_sha256": "e0a543aecedf5667e269042ac28ef8b6a89a7471363749b6095787bd1086ce13",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "4c0a26ea9b5bb18bbae3ff55ed143344",
+   "pipeline_version": "1.1",
+   "cache_key": "817ab6f77b77b7d169b0c038327a52fa",
    "logical_w": 70,
    "logical_h": 89,
    "kind": "whole",
@@ -932,7 +932,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "aacbf94fa1c647e6e2d39d034604fa8398de10baeecc2468c5b94bad32667941"
+   "png_sha256": "5e70611c430dbdfee47d2d66dac5698c935e459763e2e9b87d3139bf3e5033c3"
   },
   {
    "file": "Images__bushDetailE2.png.png",
@@ -1028,8 +1028,8 @@
    "source_sha256": "90bf774a54866dddc9378a8888d3c4bf7aed768f859580bfdf67717abaf12265",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "e0de73a3ef6ec2500fababa4ae552dcd",
+   "pipeline_version": "1.1",
+   "cache_key": "a17bfb8d89d23696e030738415172a9b",
    "logical_w": 300,
    "logical_h": 200,
    "kind": "whole",
@@ -1042,7 +1042,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "b04e358c94203e78b3e08dcd57d469c7dbf03d7ce07df33e955d9507f65c736e"
+   "png_sha256": "baa20525febb9c59a986effbff5d22f0cce78124cdcb96828e5f7c70cff3a09b"
   },
   {
    "file": "Images__Cactus 1 parts_dead.png.png",
@@ -1050,8 +1050,8 @@
    "source_sha256": "3470dce6c7a6c5f421807f2785578718d6b33a57759a3ddeb8742f7572acd73e",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "8ce65493f2eef99410d18371b5ab171c",
+   "pipeline_version": "1.1",
+   "cache_key": "080672d8bf1d8cd80f9efe9bae70de7b",
    "logical_w": 300,
    "logical_h": 200,
    "kind": "whole",
@@ -1064,7 +1064,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "fef13e4760d3b692bbc0f7a7a2fed92fdcac44e51d1f2d9dca94c6ee059df17e"
+   "png_sha256": "0505a957c19b80e5f1f46d0ccf050c05158085a83f20c4bc6b87441de0164768"
   },
   {
    "file": "Images__Cactus 1 parts_mask.png.png",
@@ -1182,8 +1182,8 @@
    "source_sha256": "326da2bc400ec8ba56bfa017b60171cbe5c4f0c71182785e4846062885a22ae5",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "e70ce691120489f6477623828dac4f85",
+   "pipeline_version": "1.1",
+   "cache_key": "3a85b3dc03a074c206014504b324fc9f",
    "logical_w": 143,
    "logical_h": 84,
    "kind": "whole",
@@ -1196,7 +1196,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "cef125e1a09794ab11300bc001d571c64c1a9ef1c3c315ccf4ef6cf3c845a0cb"
+   "png_sha256": "f6b70a97eec5fd5c98485e6e1c4a088f38af5c79c907b3db0df1426a22c0d3d2"
   },
   {
    "file": "Images__change_button.png.png",
@@ -1227,8 +1227,8 @@
    "source_sha256": "269deaf8714192478136179df69a0501c3cf22e74880a3f815127c80709e8158",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "270bd0608d8309ccc6b25f4f96afafb5",
+   "pipeline_version": "1.1",
+   "cache_key": "d665df4902715410c64bc3690c3428f6",
    "logical_w": 106,
    "logical_h": 38,
    "kind": "grid",
@@ -1241,7 +1241,7 @@
    "cols": 2,
    "rows": 1,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "bbdfd9b233bbe9ea52049aface2e6f308b36fc295128d05958c5b7c6f7d6f21f",
+   "png_sha256": "7b3b2459be15a0ca4fd83f920b0c77f8f5da71a0f703e64195e0aa0f08d6fc1e",
    "note": "screen piece"
   },
   {
@@ -1317,8 +1317,8 @@
    "source_sha256": "1c24864fa6d8501a2353e7fee5409b8d232a512dc1b9cb79c28c301743e8293b",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "20e78702513be59db76c1d77c6be23c2",
+   "pipeline_version": "1.1",
+   "cache_key": "9d81c6e5a7d71f2d74003a860155a84f",
    "logical_w": 800,
    "logical_h": 600,
    "kind": "whole",
@@ -1331,7 +1331,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "0a09f8485208cad89d3db438483a13914ffa4def3e23dc14446c68675f681b54"
+   "png_sha256": "5d51fae525bf3789e5225d507134b86eb041d8658c58801eee7d7632a3c35372"
   },
   {
    "file": "Images__collectionLeafGrid.png.png",
@@ -1633,8 +1633,8 @@
    "source_sha256": "e9a006abbcbdc85ae6242dfd92cfec5f59990e4a0eca09f7a82977bf8437af1e",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "ada44e4499f8d849013cb3f039a52696",
+   "pipeline_version": "1.1",
+   "cache_key": "c3d59a368bb3b0a29d2b19282c0bcd13",
    "logical_w": 885,
    "logical_h": 47,
    "kind": "grid",
@@ -1647,7 +1647,7 @@
    "cols": 15,
    "rows": 1,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "2882cea907dbd1039f127645bea74aa2953d84fc4fdf2da6d662653ecc8db485",
+   "png_sha256": "857485c65680df25ad4b05d571c8f3b53504d6611e9dfdfe33b4047957c35cf4",
    "note": "sprite record"
   },
   {
@@ -1683,8 +1683,8 @@
    "source_sha256": "6ea07088f7adb8188a007dc4bd6da6dce7df8fc6e133fc3fc98845ed06d5932d",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "b168a6f954710147ffe404b27493bcce",
+   "pipeline_version": "1.1",
+   "cache_key": "b26a0de55108fc11025592ca980ccc9a",
    "logical_w": 310,
    "logical_h": 550,
    "kind": "grid",
@@ -1701,7 +1701,7 @@
    "cols": 9,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "67de89f7811599b5f2e9f3fb13be096d3e8f30c7f52bfb8f21ecd544c8a6482b",
+   "png_sha256": "9ba3d4a6d04c8c48889de022e82dc34668b8bca31d9c7fa9d9112ee105060975",
    "note": "sprite record"
   },
   {
@@ -1710,8 +1710,8 @@
    "source_sha256": "1dbbb8679ecf0bd99243c76c52a6371260c752f1485af88e89e5f1c8d4f8b53d",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "487e456466336f6b11238aac125290b5",
+   "pipeline_version": "1.1",
+   "cache_key": "747c15c97a4f2d6fc871fb337e6f5dea",
    "logical_w": 544,
    "logical_h": 550,
    "kind": "grid",
@@ -1724,7 +1724,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "0b1550aba05a376685e3ef265dbbdbdf7709c2476292af8e9b46d9f7771f6e24",
+   "png_sha256": "dd54c639be49f481598cb21f499254d8e231d81c503a01e1fb40ee7cb12a33b1",
    "note": "part of the female_bodies grid (2 x 1 files)"
   },
   {
@@ -1733,8 +1733,8 @@
    "source_sha256": "e2632bb83fe645710c0d168adf297beab6921b7a2bc07984003369f64ae54ea8",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "11da34fadc657c3686faecd45ab285eb",
+   "pipeline_version": "1.1",
+   "cache_key": "11dbf204ff3f9bdc4f13f3829f8cd6b7",
    "logical_w": 544,
    "logical_h": 550,
    "kind": "grid",
@@ -1747,7 +1747,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "a90f77fc8d00a46eaaa2af07da5b6259f3afd5b2e308cc49202808f3cc94b6c4",
+   "png_sha256": "b7b2062b83b0aa288ea35d1d4e92015f65ef4e6764d82501630b548cd0bacb93",
    "note": "part of the female_bodies grid (2 x 1 files)"
   },
   {
@@ -1756,8 +1756,8 @@
    "source_sha256": "d7a4f09b0d685bc2127b663a2eaa5998ed6f2a52b63eabe69ddfb5226a37b22b",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "c8e090907bbc7ff465b6dc8e549d2c05",
+   "pipeline_version": "1.1",
+   "cache_key": "17e0e997c059342e0c9b46aa3c14aca2",
    "logical_w": 238,
    "logical_h": 1660,
    "kind": "grid",
@@ -1774,7 +1774,7 @@
    "cols": 7,
    "rows": 30,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "f34d43d2bab3c530ae5a4fd2eadb81ea92836d76ab27edc499f2e8a49328a62f",
+   "png_sha256": "840aba1b0ccf4ec09abd481e3b7e10b60f7b8aec5d5771d07a625d29c6ee1839",
    "note": "sprite record"
   },
   {
@@ -2207,8 +2207,8 @@
    "source_sha256": "6affc387c46638a9561cd808fcfc5354360081b78da57e80f5afa8a9bc2ae32c",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "c8bfa0fa739ddba135421a2383dc7d64",
+   "pipeline_version": "1.1",
+   "cache_key": "efad958e78d7a60030f972453fd073b8",
    "logical_w": 222,
    "logical_h": 179,
    "kind": "whole",
@@ -2221,7 +2221,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "7f97c109d64eea2a3e44a42a74399515a16cf91b6b84d49af7c2c8ce7731ae99"
+   "png_sha256": "2bdd83f666f382afcdd167ddd0118e52029f2fed0d1401ebe7e877058ac0c083"
   },
   {
    "file": "Images__fountainBGOverlay.png.png",
@@ -2319,8 +2319,8 @@
    "source_sha256": "0e3796bd1f82e808bfc199298b6a9f32d5d8bfc9af418cccd26151e055acbe14",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "a8173e8f05993e04f04aaa0d7a783d77",
+   "pipeline_version": "1.1",
+   "cache_key": "64920b1d19d8318baaf39b650cb411c6",
    "logical_w": 108,
    "logical_h": 48,
    "kind": "whole",
@@ -2333,7 +2333,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "bab786e5df9848504410ca28e654263b81505d709d364944fd34e77fa28d1236"
+   "png_sha256": "40fb9066c94de3a44fc0e88747c8f056dfad7881b300816a6650858745faa367"
   },
   {
    "file": "Images__gate2.png.png",
@@ -2341,8 +2341,8 @@
    "source_sha256": "7d9bc2d1a5e68c20ec03682a58ed65f25efc859d20d6e8e61baafad388efaef0",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "4368dd1532169644ff713788f9b6d92e",
+   "pipeline_version": "1.1",
+   "cache_key": "8c6e1d9c8f9b681868353c0ad2e5a0c4",
    "logical_w": 121,
    "logical_h": 84,
    "kind": "whole",
@@ -2355,7 +2355,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "82ac4e33cc1835555fbbd35a6774f83aee6c1fe38183a6b5e1900db96587f602"
+   "png_sha256": "325d014202a36b887ec6b68eebe000683413978a84e67e4e724bde8ea2fe5720"
   },
   {
    "file": "Images__gate3.png.png",
@@ -2716,8 +2716,8 @@
    "source_sha256": "e5bd36c99eee761091baf58a3918a320cedeb689dceb735e2cc8c9cf3cae340a",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "a0c7d0e095a2c314613e2a88fb6c9b22",
+   "pipeline_version": "1.1",
+   "cache_key": "89b70a162597f1ea7b7dfc4a8448154c",
    "logical_w": 366,
    "logical_h": 43,
    "kind": "grid",
@@ -2730,7 +2730,7 @@
    "cols": 3,
    "rows": 1,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "254bf26e0eaba6e8e0e91f23d13b349f81c80d8d78ce0801fbfe7a0847abf03d",
+   "png_sha256": "e69023d7f7bfe69066320136599edd5a647fe590b6284bf0de6418b143eb7ce5",
    "note": "button: normal, mouse over, pressed"
   },
   {
@@ -2739,8 +2739,8 @@
    "source_sha256": "7a52e4d042ae1418c10387dd02768c19f70cb89d8382c6452333ba974bd03689",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "69cc914929d8930a1c369c931b7f137d",
+   "pipeline_version": "1.1",
+   "cache_key": "3aedd40d9323b422b1e68dc795946e57",
    "logical_w": 800,
    "logical_h": 600,
    "kind": "whole",
@@ -2753,7 +2753,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "9879bb08076cb9e422ba77b6359d6bc36b450209c27399e63e92c0f98d324c1b"
+   "png_sha256": "0ee39cd833ae0e334fdbba73fe29f0c65dced8f2249f9f732d27e99f94891434"
   },
   {
    "file": "Images__idea_grid.png.png",
@@ -2872,8 +2872,8 @@
    "source_sha256": "4789335ec0d208f90703637818c9ca230ae4028cef7aaba61b494a512a5435d5",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "004fb596a4e235624edaa7b48ca2059a",
+   "pipeline_version": "1.1",
+   "cache_key": "75a40ebc5a86ac242fd67e7a031848ee",
    "logical_w": 150,
    "logical_h": 50,
    "kind": "grid",
@@ -2886,7 +2886,7 @@
    "cols": 3,
    "rows": 1,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "7bbaea3d42ae7d6391f05ddd0b6dfa108424d1982e88684687a4c04e2c2ce2ce",
+   "png_sha256": "6114a7c04e471ab1e7e447ed22b069ef616ee7e32d3369c489e45fcd29031008",
    "note": "button: normal, mouse over, pressed"
   },
   {
@@ -3159,8 +3159,8 @@
    "source_sha256": "e0320ce024000eb3bb0a5bff9d870e56bc8dacb96841c452024455c256e9d57c",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "0d919d0d817635fb70980ca23970fc63",
+   "pipeline_version": "1.1",
+   "cache_key": "9fded6f16f5c432f5ac4025509df8e8f",
    "logical_w": 310,
    "logical_h": 550,
    "kind": "grid",
@@ -3177,7 +3177,7 @@
    "cols": 9,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "3f42ff11e8b7fc66c033ee3e1ca94a1849e1ccd30a5b382a010e48c52c819deb",
+   "png_sha256": "c8074f47b182d17087a43f7d747724008980ab5a932cb79e72728a35012f4b0c",
    "note": "sprite record"
   },
   {
@@ -3186,8 +3186,8 @@
    "source_sha256": "9b4eeacfc880669220f5ccda9194e1fa0d7a4ce8749f0c85c3704f069d1f44f5",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "6c2fd67de284706fe1cdad526ece337f",
+   "pipeline_version": "1.1",
+   "cache_key": "4a3877c143317f157a74c1acf1609c5a",
    "logical_w": 544,
    "logical_h": 550,
    "kind": "grid",
@@ -3200,7 +3200,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "395bcb745cea31bd0730739af24a662eaeafcf11b10fd59d01b8f13f93d8690b",
+   "png_sha256": "af7c02eb1e550ea186482cf817a863db870759f74ddb043d0cc617a6f319cb17",
    "note": "part of the male_bodies grid (2 x 1 files)"
   },
   {
@@ -3209,8 +3209,8 @@
    "source_sha256": "7911c1f3d678a0247df489f9b1f98ca0ec5632836eeac8b5800e408183752fa1",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "48dabd3bb71d01101dbfb5517e9ed0e7",
+   "pipeline_version": "1.1",
+   "cache_key": "9de2b7d6b54a1f98529979adb1e30b99",
    "logical_w": 544,
    "logical_h": 550,
    "kind": "grid",
@@ -3223,7 +3223,7 @@
    "cols": 16,
    "rows": 10,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "d9f7dc4ecb0da6cc3d56e43727a87b67dec559d1e1a7d50c712fdcddf2b4b038",
+   "png_sha256": "33d477621e35fdfe8640d4ca9eae1afa0d80884781f48e849133232e84d786fd",
    "note": "part of the male_bodies grid (2 x 1 files)"
   },
   {
@@ -3232,8 +3232,8 @@
    "source_sha256": "bc05b4753fbd62e3d003964a9c137d66376abd1f9c4ddd89792a041a21e25014",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "51c37d45d9ec18d57cc577305cc12245",
+   "pipeline_version": "1.1",
+   "cache_key": "3b85327d99d73c5303080d4a00c580f1",
    "logical_w": 238,
    "logical_h": 1660,
    "kind": "grid",
@@ -3250,7 +3250,7 @@
    "cols": 7,
    "rows": 30,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "de804dc6c4a5643c715268c2f5e8022c6a6d412caf3e8b2da7d4173e3def071c",
+   "png_sha256": "5c1b5e7d4880b3300fcfe005866b291e49e2430b6156c411d7ffc1fd5261dd18",
    "note": "sprite record"
   },
   {
@@ -3370,8 +3370,8 @@
    "source_sha256": "3d4b78798b93c77ebc5b0787bd23742bd1ee5c4cef2192bdb0b63a811b694c09",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "642f7cb165875b87a9a6c9d62baca3cf",
+   "pipeline_version": "1.1",
+   "cache_key": "d99d78e672d63c9575f6c260e029df2d",
    "logical_w": 800,
    "logical_h": 116,
    "kind": "whole",
@@ -3384,7 +3384,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "f54aaebb903161d664b2a4b7e56a278209c303efa3103444e8ef293a07c8a683"
+   "png_sha256": "cbf4774a2545601c61e6208c0ef54f7c868c272209d808520ef9c1e57af1bad1"
   },
   {
    "file": "Images__Oak Tree.png.png",
@@ -3570,8 +3570,8 @@
    "source_sha256": "7c64802052e15d3c7123ad7b0a6e83fcd80895b09e19f28225073ddaca2664a2",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "aa0f35ae704dfb5829ef425f38db51d4",
+   "pipeline_version": "1.1",
+   "cache_key": "52432c5d6aed8112e33183db558a4cb7",
    "logical_w": 275,
    "logical_h": 185,
    "kind": "grid",
@@ -3588,7 +3588,7 @@
    "cols": 5,
    "rows": 3,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "5279592d901564bb8b013c46909a3180bcc06b01da5fe0d8e7aba7a2f00f22ba",
+   "png_sha256": "ec94d55ac8c7d78ff77f9f4af72dbd0541fdcf6c34c8a5bcd27437b7ef8b3809",
    "note": "sprite record"
   },
   {
@@ -3663,8 +3663,8 @@
    "source_sha256": "ecb596ca09bb654644cddaeef30e47d76bdab215cf3e1920fe426393f9d8af63",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "09cb1f44f8e840a1f305aa46fbac250c",
+   "pipeline_version": "1.1",
+   "cache_key": "2f7f49699cc81963dbabff93c31f8d09",
    "logical_w": 286,
    "logical_h": 136,
    "kind": "whole",
@@ -3677,7 +3677,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "ce9a5455548b7b7ee56d2d2f396ac9e8eb31ee2631350da6088d19accaf5cf5f"
+   "png_sha256": "ae9ab19b29a159aff85c5319216076d2f48257fc3e0d6e8b85c0126c87cc3558"
   },
   {
    "file": "Images__Pitcher Plant_dead.png.png",
@@ -6994,8 +6994,8 @@
    "source_sha256": "54aef91674629474b63d80cee1be4ec8cc013fdc9856d6cb8f2b480b457623fe",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "220859d63255c13fbe94f2671358b5c9",
+   "pipeline_version": "1.1",
+   "cache_key": "d6412aa2bae75b44dcf50a02a9016ddc",
    "logical_w": 32,
    "logical_h": 32,
    "kind": "whole",
@@ -7008,7 +7008,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "607b7b303ba195c866cfebde44f09d8ddb1149e463b4776c19225786685db4a7"
+   "png_sha256": "df69a17f6c403a6bbbd6a370747d9da0b52b4ef84461c845453dc2288bdf7a72"
   },
   {
    "file": "Images__radioselected.png.png",
@@ -7038,8 +7038,8 @@
    "source_sha256": "caf8bae6847402a2c3343c0848d29685958a8ea9134b57de553f15b5b96324f1",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "d190180b3fea89cb75bafa0cb4275831",
+   "pipeline_version": "1.1",
+   "cache_key": "63bc25d7d323f3e4d0ad8eb11cc442ee",
    "logical_w": 299,
    "logical_h": 50,
    "kind": "whole",
@@ -7052,7 +7052,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "fb2c4c6bbc657d555abc135b804057a7912a82f22b7ec07275e46d214c2c939c"
+   "png_sha256": "5647e599bd3eeff176ba8503e4ae268a669ac887c0e93ba29696979fdf1f422f"
   },
   {
    "file": "Images__Ridged Cactus_dead.png.png",
@@ -7104,8 +7104,8 @@
    "source_sha256": "ff3a76a6f56064244bbaf011d1cb9d5b5523f36a81613dc296e4d46f99bdeae3",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "79f2eb85211f407107df9bff8e08e8e2",
+   "pipeline_version": "1.1",
+   "cache_key": "bfd6e7cf9a51a92ed10c6a91b36f396e",
    "logical_w": 150,
    "logical_h": 50,
    "kind": "grid",
@@ -7118,7 +7118,7 @@
    "cols": 3,
    "rows": 1,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "fa1b479e5307fd6427b66aba3d79c013cfdcf0306c2563f978774446a23cc71d",
+   "png_sha256": "213f00c3754ee1e0eeb68a5765d62c6970f232c13514c4e0fce9319865908750",
    "note": "button: normal, mouse over, pressed"
   },
   {
@@ -7289,8 +7289,8 @@
    "source_sha256": "44e2a7d0d02c65d421bd2d01b2ea8a92d1e9e78f04001efd99433ff09cb1a15b",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "695f3ed42487b48cf7822efa69b90fdc",
+   "pipeline_version": "1.1",
+   "cache_key": "5acff5f6e8fece9011997bbcd2fb0a30",
    "logical_w": 145,
    "logical_h": 89,
    "kind": "whole",
@@ -7303,7 +7303,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "b291ee5662a64d0cffd45ce0591ef0270b201fa8ff6ffba1611c425814c28828"
+   "png_sha256": "2ff96fed4b0b6df1930dcae1ebc1ffcaa142176d731991c3f562ca37833629a9"
   },
   {
    "file": "Images__singleTable1.png.png",
@@ -7355,8 +7355,8 @@
    "source_sha256": "fec6347a260d47edbaafbfaff790c1d40e49b85f104d2178e3dfb071dd3a7a1f",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "64100f9e51521f32d607eae4cc61ad30",
+   "pipeline_version": "1.1",
+   "cache_key": "82995ebb9ed5588d126c65cae93c8ee6",
    "logical_w": 420,
    "logical_h": 840,
    "kind": "grid",
@@ -7369,7 +7369,7 @@
    "cols": 12,
    "rows": 24,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "a72664e3888e4f6a67e9fb1a32b79d867aa98ea4dda311c119c68ea2de17e4d6",
+   "png_sha256": "f799b359f1977767613fe31064c902a4c7485a61f672a95f690fac965a6e32b9",
    "note": "sprite record"
   },
   {
@@ -7423,8 +7423,8 @@
    "source_sha256": "4ded388289aa3263abd4a89a5e3f8e50b3b436dc36d8cd5c46c09028cf4ef9eb",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "b80743ea45213055b281a678793688ef",
+   "pipeline_version": "1.1",
+   "cache_key": "3ab4e905e71343f231a2285f3fd55873",
    "logical_w": 112,
    "logical_h": 156,
    "kind": "grid",
@@ -7437,7 +7437,7 @@
    "cols": 2,
    "rows": 6,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "25a97d781c1a29aff3aa1df3f162c03bafd3c20058d9fde1a137ad2c9a4117b0",
+   "png_sha256": "6cebf55288cde7b2dcca033de20be7433f551155c1305b8b0012e8486a57fc79",
    "note": "sprite record"
   },
   {
@@ -7829,8 +7829,8 @@
    "source_sha256": "647afb8142911af01b7579bf3cb8abf306d1cc39f780842aeee4f8db2599a2db",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "9cf40b2eb40290876653a76564d7eca5",
+   "pipeline_version": "1.1",
+   "cache_key": "b7c7ca6b545121fc34e4727dc3fff2d3",
    "logical_w": 288,
    "logical_h": 175,
    "kind": "whole",
@@ -7843,7 +7843,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "4878eaad5ae5ef0749536a2901697c09d2a12b64123aacd082f904fb775ecd0d"
+   "png_sha256": "fc7418c0521f8ca7253a1740808efeeaee583e5d8b120e7d0a45898236762dc0"
   },
   {
    "file": "Images__Test Plant Parts_dead.png.png",
@@ -7961,8 +7961,8 @@
    "source_sha256": "64dd0ea52dce7dbfdc3f2a5fe8c9ec33a66ed0fc086134a53670c380c3d0a7aa",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "0896e4721f3ec6b85cbaf3f269723c90",
+   "pipeline_version": "1.1",
+   "cache_key": "10a2b5395f04182d8e21df69a84b337d",
    "logical_w": 465,
    "logical_h": 99,
    "kind": "whole",
@@ -7975,7 +7975,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "46db44b140bb1a748a12de1ae690f68eb77182dd16783c36aa8d3a34bb74c5d1"
+   "png_sha256": "c5cb8ed4f1fb3e4c553dc6c855c6cc73d20ce719ed4b22a53d5a9a38d3359fbe"
   },
   {
    "file": "Images__Tiger Fern_dead.png.png",
@@ -8118,8 +8118,8 @@
    "source_sha256": "50f720d964db19c050f85791dcf516a38e2efd168ef67d39441c1e185d4ec2ae",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "20495e7c2f90fe219d8ff35b34078ff6",
+   "pipeline_version": "1.1",
+   "cache_key": "f6228c49053806f453f259d62ef2ed73",
    "logical_w": 99,
    "logical_h": 120,
    "kind": "whole",
@@ -8132,7 +8132,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "9f3447c37e7015c1318237d48b6182b179b8751657a2c2b2b6611c9aae6d802b"
+   "png_sha256": "97635fa80eff25c867a6eaca13907cbb292ccfaad88a3271ddd2a5b931ef3a40"
   },
   {
    "file": "Images__waterBarrel1.png.png",
@@ -8297,8 +8297,8 @@
    "source_sha256": "8d236ceb323db9061cb510a41be779d1cf0dd816f77ad6eca3ba071c3fb02d63",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "93f5ffffa1f69c1e682813286793e4fd",
+   "pipeline_version": "1.1",
+   "cache_key": "e15bed642d44f5f48eb5af545434549b",
    "logical_w": 489,
    "logical_h": 39,
    "kind": "grid",
@@ -8311,7 +8311,7 @@
    "cols": 3,
    "rows": 1,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "0b0450bf30f0a4630109bd7b112d507e286bd59f56c2b9d763a6115437a2dbb7",
+   "png_sha256": "057cd30ec801788e7677904d88b9fca0fd26779ee398a71f6bbe87879a325549",
    "note": "button: normal, mouse over, pressed"
   },
   {
@@ -8343,8 +8343,8 @@
    "source_sha256": "e2edf625e44c1da009bc072a0cae149ef17a5e698408474577031bd80bba7db4",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "dc73c70ec37f18c5f77f16b816ed5f59",
+   "pipeline_version": "1.1",
+   "cache_key": "f42c4513eb29ccc34802d2cc2628726f",
    "logical_w": 266,
    "logical_h": 33,
    "kind": "whole",
@@ -8357,7 +8357,7 @@
    "cols": 1,
    "rows": 1,
    "mapping": "texel = logical * k",
-   "png_sha256": "15fed25615b1a8b307dbc9a9c041adb57f0be8e1fef5c19b1f912a09f83c95ea"
+   "png_sha256": "60eea8046ad99f69831d264716a2f314ec869d6e647128827d690d7312fa63da"
   },
   {
    "file": "Images__Willow Tree.png.png",
@@ -8545,8 +8545,8 @@
    "source_sha256": "1ca680538a1ff454349d3797c22b05bac737d374b1ff765aa671ebab32febee8",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "bc190e63e129344c10fb9a2bb62f78ec",
+   "pipeline_version": "1.1",
+   "cache_key": "dcde179e4bfb13dc6b11d212c9650b10",
    "logical_w": 489,
    "logical_h": 39,
    "kind": "grid",
@@ -8559,7 +8559,7 @@
    "cols": 3,
    "rows": 1,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "1d58f98f939582cf1c5743cdffe566b76db1be38554dc20b4e51408507ad78e4",
+   "png_sha256": "d697346c4741d8ecfc829fbf8027b52b1e83bfdea824f641650a809255389f50",
    "note": "patcher art; patcher strip"
   },
   {
@@ -8568,8 +8568,8 @@
    "source_sha256": "65fdfa52bd12dcac62da99e35aefece81a877b1c2cdd5960dec14eb8a55b26db",
    "scale": 4,
    "model": "waifu2x/swin_unet/art/scale4x",
-   "pipeline_version": "1.0",
-   "cache_key": "a5bbf8b22d4046ddefb361f097d67bd6",
+   "pipeline_version": "1.1",
+   "cache_key": "2947461d6acbd6af1b62b2e9d334d188",
    "logical_w": 489,
    "logical_h": 39,
    "kind": "grid",
@@ -8582,7 +8582,7 @@
    "cols": 3,
    "rows": 1,
    "mapping": "cell (c, r) logical rect (c*cell_w, r*cell_h, cell_w, cell_h) -> texels (c*(cell_w*k+2*gutter)+gutter, r*(cell_h*k+2*gutter)+gutter, cell_w*k, cell_h*k); a sub-rect (x, y) inside the cell maps to (x*k, y*k) from that origin",
-   "png_sha256": "683cc13faf514294821bf94013c7d51a8bb847c1bcf2dbfeeeee72833ce3a699",
+   "png_sha256": "951c7244cc93d7aec9c04a50ca7aa7dfe3a9ab2f7fe4458ce79b4867a09003db",
    "note": "patcher art; patcher strip"
   },
   {

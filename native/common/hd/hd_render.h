@@ -221,9 +221,11 @@ enum { HD_OP_DRAW = 1, HD_OP_BOX, HD_OP_FILL, HD_OP_POINTS, HD_OP_INIT };
 /* COPY: SDL's NONE and opaque fills; SDL: SDL's BLEND; RGB: the Ex blitter's blend exactly (ps_ex and ps_box, ONE /
    INVSRCALPHA, color only); TRUNC: the game's
    truncating blends (the source's term premultiplied the game's way, ONE / INVSRCALPHA, color only). */
-enum { HD_BLEND_COPY = 0, HD_BLEND_SDL, HD_BLEND_RGB, HD_BLEND_TRUNC, HD_BLEND_SDL_PIXEL, HD_BLEND_SDL12_PIXEL };
+enum { HD_BLEND_COPY = 0, HD_BLEND_SDL, HD_BLEND_RGB, HD_BLEND_TRUNC, HD_BLEND_SDL_PIXEL, HD_BLEND_SDL12_PIXEL,
+       HD_BLEND_SDL12_COLOR };
 /* SDL_PIXEL: SDL's per-pixel-alpha blit exactly (ps_sdl): ONE / INVSRCALPHA, every channel.  SDL12_PIXEL (FP): SDL
-   1.2's, the same arithmetic, the destination's alpha left as it was (the color only). */
+   1.2's, the same arithmetic, the destination's alpha left as it was (the color only).  SDL12_COLOR (FP): SDL12_PIXEL
+   from a colored font copy, drawn by ps_tex: ps_sdl takes no color, so all colored text was white. */
 enum { HD_PS_TEX = 0, HD_PS_TINT };
 
 typedef struct {
@@ -763,7 +765,8 @@ static void hd_rec_blit(void *src, const hd_rect *srect, void *dst, const hd_rec
     c->src = s;
     c->srect = *srect;
     c->dst = *drect;
-    c->blend = (unsigned char)(blend == HD_BLEND_SDL && mod == 0xFFFFFFFFu ? HD_BLEND_SDL_PIXEL : blend);
+    c->blend = (unsigned char)(blend == HD_BLEND_SDL && mod == 0xFFFFFFFFu ? HD_BLEND_SDL_PIXEL
+                               : blend == HD_BLEND_SDL12_PIXEL && mod != 0xFFFFFFFFu ? HD_BLEND_SDL12_COLOR : blend);
     c->mod = mod;
     HD_COUNT(blits);
 }
