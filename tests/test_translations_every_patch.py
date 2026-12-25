@@ -53,6 +53,8 @@ CASES = [
     ("plant", "Store Upgrades and Items.dll", "plant_tycoon_upgrades", "Extra Seed Box", "Bo\xeete", "B" * 15),
     ("plant", "Unused Flowers.dll", "plant_tycoon_flowers", "Nightingale", "Rossignol", "R" * 25),
     ("plant", "Prune Zoom.dll", "plant_tycoon_prune_zoom", "Undo", "Annuler", "A" * 1001),
+    ("fish", "Time Controls.dll", "fish_tycoon_time_controls", "Time Controls...", "Contr\xf4le du temps...", "C" * 1001),
+    ("plant", "Time Controls.dll", "plant_tycoon_time_controls", "Time Controls...", "Contr\xf4le du temps...", "C" * 1001),
 ]
 
 
@@ -114,6 +116,25 @@ class EveryDll(unittest.TestCase):
         self.assertEqual(rt.start(), 1, rt.log)
         for slot in slots:
             self.assertEqual(rt.emu.wstring(rt.emu.read32(slot)), "Tu as d\xe9j\xe0 les emplacements !")
+
+    def test_every_line_of_the_time_controls_window_is_translated(self) -> None:
+        dll = "Time Controls.dll"
+        for game in ("fish", "plant"):
+            data = (ROOT / "assets" / f"{game}_tycoon_time_controls" / dll).read_bytes()
+            texts = [m for m in ts.MOD_STRINGS if (m.game, m.dll) == (game, dll) and m.wide]
+            self.assertGreater(len(texts), 10)
+            lines = {m.english: f"{n} \xe9t\xe9" + (" %s" if "%s" in m.english else "") for n, m in enumerate(texts)}
+            slots = {m.english: _pointer_slots(te.relocate(data, BASE), BASE, m.english.encode("utf-16-le") + b"\0\0")
+                     for m in texts}
+            rt = runtime(game, make(game, [(ts.mod_key(m), m.english, lines[m.english]) for m in texts] + [GAME_LINE]),
+                         dlls={dll: (data, BASE)})
+            rt.emu.call_count *= 10                           # that many lines take more than the usual limit
+            self.assertEqual(rt.start(), 1, rt.log)
+            for english, line in lines.items():
+                with self.subTest(game=game, text=english):
+                    self.assertTrue(slots[english], f"{dll} has no pointer to {english!r}")
+                    for slot in slots[english]:
+                        self.assertEqual(rt.emu.wstring(rt.emu.read32(slot)), line)
 
     def test_unused_flowers_builds_its_names_again(self) -> None:
         dll = "Unused Flowers.dll"
