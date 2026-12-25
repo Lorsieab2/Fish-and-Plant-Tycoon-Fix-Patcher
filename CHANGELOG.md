@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.36
+
+- **Fixed: small colored details in the HD art's large pictures were gray or brown.** The large pictures (backgrounds, menus, help pages: 17 in Fish Tycoon, 27 in Plant Tycoon) are compressed so they fit in graphics memory, and where two different colors met, such as red plants on green, the compression mixed them. Plain colors were slightly off too. The colors are now kept, at 2x and 4x. The HD art ZIPs of this version replace the earlier ones: extract the new ones into the patcher's folder and patch again.
+
 ## v1.0.35
 
 - **Fixed: the HD art's full-screen backgrounds were not shown on some graphics cards.** On computers whose graphics driver refuses one kind of temporary picture (seen with Intel graphics), the game's backgrounds (17 pictures in Fish Tycoon, 27 in Plant Tycoon, among them the menus, loading and help screens) kept the original art while everything else was HD, and "HD Graphics Log.txt" said there was "no graphics memory" for them. They are now loaded in a way these drivers accept.

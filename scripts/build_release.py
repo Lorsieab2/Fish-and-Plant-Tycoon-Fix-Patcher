@@ -10,7 +10,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUTS = ROOT / "outputs"
-VERSION = "v1.0.35"
+VERSION = "v1.0.36"
 NAME = f"Fish-and-Plant-Tycoon-Fix-Patcher-{VERSION}.zip"
 # GitHub refuses a release asset of 2 GiB or more, and both games' HD art is about 2.4 GiB, so the release is the
 # patcher's ZIP (no HD art) plus one ZIP per game and scale ("Fish HD Art 2x", fp_hd_art.release_label), whose files

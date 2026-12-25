@@ -21,9 +21,15 @@ import fp_hd_art  # noqa: E402
 import package_hd_art  # noqa: E402
 from ldw_paths import VANILLA_GAMES  # noqa: E402
 
-# VV's src/package_hd_art.py at main bf0bbd524 (PR #1032, the listing-name checks; git blob 71da79e9), line endings
+try:
+    import numpy
+except ImportError:
+    numpy = None
+HAS_NUMPY = numpy is not None
+
+# VV's src/package_hd_art.py at 6eb678e38 (PR #1064, the compressed pictures' colors; git blob 7a0a3f33), line endings
 # as LF.
-VV_PACKAGER_SHA256 = "275ab33909280bc7009a5c21075ee7f44cfb2ab8a379a83b4c9bf7c7e3401500"
+VV_PACKAGER_SHA256 = "1583a14b23328bd1dcf50ce4a293d239b91b4b91c1447168d1ebf02bab83a65a"
 
 
 def _sha(data: bytes) -> str:
@@ -44,6 +50,30 @@ class Packager(unittest.TestCase):
     def test_package_hd_art_is_vvs_byte_for_byte(self) -> None:
         data = (ROOT / "src" / "package_hd_art.py").read_bytes().replace(b"\r\n", b"\n")
         self.assertEqual(_sha(data), VV_PACKAGER_SHA256)
+
+
+@unittest.skipUnless(HAS_NUMPY, "the BC3 encoder needs numpy")
+class CompressedColors(unittest.TestCase):
+    """The compressed copy of a big picture is what the game shows, so its colors must be the picture's own."""
+
+    def worst(self, block) -> float:
+        shown = package_hd_art.bc3_decode(package_hd_art.bc3_blocks(block), 4, 4)
+        return float(numpy.abs(shown[..., :3] - block[..., :3].astype(float)).max())
+
+    def test_two_colors_in_one_block_both_stay(self) -> None:
+        # red coral on green leaves turned gray-brown (v1.0.34 and v1.0.35)
+        for one, two in (((220, 30, 20), (20, 200, 30)), ((250, 210, 10), (20, 60, 200)), ((230, 20, 230), (30, 160, 40))):
+            with self.subTest(colors=(one, two)):
+                block = numpy.full((4, 4, 4), 255, numpy.uint8)
+                block[..., :3] = one
+                block[1:3, :, :3] = two
+                self.assertLessEqual(self.worst(block), 6)
+
+    def test_a_flat_color_stays(self) -> None:
+        for value in range(0, 256, 15):
+            block = numpy.full((4, 4, 4), 255, numpy.uint8)
+            block[..., :3] = (value, 128, 255 - value)
+            self.assertLessEqual(self.worst(block), 2, value)
 
 
 class MadeUpGame(unittest.TestCase):

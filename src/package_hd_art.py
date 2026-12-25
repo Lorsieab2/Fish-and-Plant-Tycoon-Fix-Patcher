@@ -197,16 +197,111 @@ def _from565(v):
     return np.stack([(r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2)], axis=-1).astype(np.float32)
 
 
+# A .dds's encoder, in its header's reserved bytes 64-75: make_bc3 makes one from another encoder again.
+BC3_ENCODER = b"VVFP BC3 v2\0"
+
+
+def _flat_table(bits: int):
+    """For each 8-bit value, the two endpoints (of `bits` bits) whose first in-between color (2/3 and 1/3) is nearest."""
+    import numpy as np
+    n = 1 << bits
+    v = np.arange(n)
+    wide = (v << (8 - bits)) | (v >> (2 * bits - 8))
+    a, b = np.meshgrid(wide, wide, indexing="ij")
+    mix = (2 * a + b) / 3
+    best = [int(np.argmin(np.abs(mix - value) + np.abs(a - b) * 1e-3)) for value in range(256)]
+    return np.array([(k // n, k % n) for k in best], np.uint32)
+
+
+def _nearest_colors(rgb, c0, c1):
+    """(each texel's nearest of the block's four colors, as its code; each block's squared error)."""
+    import numpy as np
+    p0, p1 = _from565(c0), _from565(c1)
+    least = code = None
+    for k, palette in enumerate((p0, p1, (2 * p0 + p1) / 3, (p0 + 2 * p1) / 3)):
+        away = rgb - palette[:, None, :]
+        error = np.einsum("ijk,ijk->ij", away, away)
+        if least is None:
+            least, code = error, np.zeros(error.shape, np.uint8)
+        else:
+            nearer = error < least
+            least = np.where(nearer, error, least)
+            code[nearer] = k
+    return code, least.sum(1)
+
+
+def bc3_colors(rgb, tables=None):
+    """(endpoint 0, endpoint 1, codes) of each block of 16 colors.  Of these, the one nearest to the colors: the box's
+    corners; the block's mean color; the ends of the line the colors lie along (the box's corners alone turn a block of
+    red on green gray, since they join its darkest red-green-blue to its lightest); and that fitted twice more by
+    least squares."""
+    import numpy as np
+    five, six = tables or (_flat_table(5), _flat_table(6))
+    hi, lo = rgb.max(1), rgb.min(1)
+    inset = (hi - lo) / 16
+    c0, c1 = _to565(hi - inset), _to565(lo + inset)
+    code, error = _nearest_colors(rgb, c0, c1)
+
+    def offer(at, colors, n0, n1):
+        ncode, nerror = _nearest_colors(colors, n0, n1)
+        better = nerror < error[at]
+        where = at[better]
+        c0[where], c1[where], code[where], error[where] = n0[better], n1[better], ncode[better], nerror[better]
+        return better
+
+    mean = np.clip(np.rint(rgb.mean(1)), 0, 255).astype(np.intp)
+    r, g, b = five[mean[:, 0]], six[mean[:, 1]], five[mean[:, 2]]
+    ends = [(r[:, k] << 11) | (g[:, k] << 5) | b[:, k] for k in (0, 1)]
+    offer(np.arange(len(rgb)), rgb, *ends)
+    at = np.nonzero(error > 16)[0]                      # the others are as near as an 8-bit color gets
+    if not len(at):
+        return c0, c1, code
+    x = rgb[at]
+    middle = x.mean(1, keepdims=True)
+    away = x - middle
+    spread = np.einsum("ijk,ijl->ikl", away, away)
+    line = spread[np.arange(len(at)), np.argmax(spread.diagonal(axis1=1, axis2=2), 1)]
+    for _ in range(6):                                  # the colors' main direction, by power iteration
+        line = np.einsum("ijk,ik->ij", spread, line)
+        line /= np.maximum(np.abs(line).max(1, keepdims=True), 1e-9)
+    line /= np.maximum(np.linalg.norm(line, axis=1, keepdims=True), 1e-9)
+    along = np.einsum("ijk,ik->ij", away, line)
+    far, near = along.max(1, keepdims=True), along.min(1, keepdims=True)
+    inset = (far - near) / 32
+    offer(at, x, _to565(middle[:, 0] + line * (far - inset)), _to565(middle[:, 0] + line * (near + inset)))
+    share = np.array([1, 0, 2 / 3, 1 / 3], np.float32)  # a code's share of endpoint 0
+    for _ in range(2):
+        u = share[code[at]]
+        v = 1 - u
+        uu, uv, vv = (u * u).sum(1), (u * v).sum(1), (v * v).sum(1)
+        det = uu * vv - uv * uv
+        ok = det > 1e-3                                 # (one code for the whole block: nothing to fit)
+        at, x, u, v = at[ok], x[ok], u[ok], v[ok]
+        if not len(at):
+            break
+        uu, uv, vv, det = (z[ok, None] for z in (uu, uv, vv, det))
+        ux, vx = np.einsum("ij,ijk->ik", u, x), np.einsum("ij,ijk->ik", v, x)
+        better = offer(at, x, _to565((ux * vv - vx * uv) / det), _to565((vx * uu - ux * uv) / det))
+        at, x = at[better], x[better]
+        if not len(at):
+            break
+    return c0, c1, code
+
+
 def bc3_blocks(rgba) -> bytes:
-    """BC3 (DXT5) of an RGBA image whose sides are multiples of 4: bounding-box endpoints inset by 1/16 of the range,
-    each texel the nearest of the four colors and of the eight alphas."""
+    """BC3 (DXT5) of an RGBA image whose sides are multiples of 4: the colors as bc3_colors fits them, each alpha the
+    nearest of eight between the block's least and most."""
+    import os
+    from concurrent.futures import ThreadPoolExecutor
     import numpy as np
     h, w, _ = rgba.shape
-    blocks = rgba.reshape(h // 4, 4, w // 4, 4, 4).transpose(0, 2, 1, 3, 4).reshape(-1, 16, 4).astype(np.float32)
+    blocks = rgba.reshape(h // 4, 4, w // 4, 4, 4).transpose(0, 2, 1, 3, 4).reshape(-1, 16, 4)
     out = np.empty((blocks.shape[0], 16), np.uint8)
     share = np.array([0, 7, 1, 2, 3, 4, 5, 6], np.float32)     # alpha code -> a1's share, in sevenths (a0 > a1)
-    for start in range(0, blocks.shape[0], 65536):
-        b = blocks[start:start + 65536]
+    tables = _flat_table(5), _flat_table(6)
+
+    def some(start: int) -> None:
+        b = blocks[start:start + 16384].astype(np.float32)
         n = b.shape[0]
         a = b[..., 3]
         a0, a1 = a.max(1), a.min(1)
@@ -216,16 +311,10 @@ def bc3_blocks(rgba) -> bytes:
         abits = np.zeros(n, np.uint64)
         for i in range(16):
             abits |= aidx[:, i] << np.uint64(3 * i)
-        rgb = b[..., :3]
-        hi, lo = rgb.max(1), rgb.min(1)
-        inset = (hi - lo) / 16
-        c0, c1 = _to565(hi - inset), _to565(lo + inset)
-        p0, p1 = _from565(c0), _from565(c1)
-        palette = np.stack([p0, p1, (2 * p0 + p1) / 3, (p0 + 2 * p1) / 3], axis=1)
-        cidx = ((rgb[:, :, None, :] - palette[:, None, :, :]) ** 2).sum(3).argmin(2).astype(np.uint32)
+        c0, c1, code = bc3_colors(b[..., :3], tables)
         cbits = np.zeros(n, np.uint32)
         for i in range(16):
-            cbits |= cidx[:, i] << np.uint32(2 * i)
+            cbits |= code[:, i].astype(np.uint32) << np.uint32(2 * i)
         block = out[start:start + n]
         block[:, 0] = a0.astype(np.uint8)
         block[:, 1] = a1.astype(np.uint8)
@@ -237,6 +326,9 @@ def bc3_blocks(rgba) -> bytes:
         block[:, 11] = c1 >> 8
         for i in range(4):
             block[:, 12 + i] = (cbits >> np.uint32(8 * i)) & 255
+
+    with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
+        list(pool.map(some, range(0, blocks.shape[0], 16384)))
     return out.tobytes()
 
 
@@ -276,6 +368,15 @@ def dds_png_sha256(dds: Path) -> str | None:
     return head[32:64].hex()
 
 
+def dds_encoder(dds: Path) -> bytes:
+    """The encoder a packager-made .dds records (header bytes 64-75; zeros before there was one)."""
+    try:
+        with open(dds, "rb") as f:
+            return f.read(76)[64:76]
+    except OSError:
+        return b""
+
+
 def write_dds(png, dds: Path, png_sha256: str) -> float:
     """The picture (a PNG's path, or a Pillow image) as a BC3 .dds recording `png_sha256`; returns the mean absolute
     error per channel (0-255)."""
@@ -285,7 +386,7 @@ def write_dds(png, dds: Path, png_sha256: str) -> float:
     h, w, _ = rgba.shape
     data = bc3_blocks(rgba)
     header = struct.pack("<4s7I", b"DDS ", 124, 0x1 | 0x2 | 0x4 | 0x1000 | 0x80000, h, w, len(data), 0, 0)
-    header += bytes.fromhex(png_sha256) + bytes(12)   # dwReserved1[11]: the PNG it was made from
+    header += bytes.fromhex(png_sha256) + BC3_ENCODER   # dwReserved1[11]: the PNG it was made from, and how
     header += struct.pack("<2I4s5I", 32, 0x4, b"DXT5", 0, 0, 0, 0, 0)
     header += struct.pack("<5I", 0x1000, 0, 0, 0, 0)
     assert len(header) == 128
@@ -305,7 +406,7 @@ def too_big(listing: dict) -> list[str]:
 
 
 def make_bc3(art: Path) -> dict:
-    """(Build time) the .dds of every big picture, made again only when its PNG changed.  Warns (stderr) about any
+    """(Build time) the .dds of every big picture, made again only when its PNG or the encoder changed.  Warns (stderr) about any
     texture over MAX_TEXTURE px."""
     art = Path(art)
     listing = read_listing(art)
@@ -319,7 +420,7 @@ def make_bc3(art: Path) -> dict:
         if not uses_bc3(e):
             continue
         dds = _inside(art / BC3_FOLDER, Path(bc3_name(e)).name)
-        if dds_png_sha256(dds) == picture_sha256(e):
+        if dds_png_sha256(dds) == picture_sha256(e) and dds_encoder(dds) == BC3_ENCODER:
             kept += 1
             continue
         if "parts" in e:
