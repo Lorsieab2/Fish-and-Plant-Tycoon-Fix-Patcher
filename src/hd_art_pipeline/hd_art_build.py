@@ -29,6 +29,11 @@ THE TWO EDGE DEFECTS AND THEIR FIXES (measured on A New Home, see the samples):
      0.8 px blur) are corrected toward the source for everything except hard outlines, so faint shadows, glows
      and sparkles keep their strength and solid areas keep their color.
 
+  4. Color of the black-matted pictures (FP, 1.1).  Un-matting (1) is only a help for the model: the games draw the
+     half-clear pixels with their darker colors, so leaving them un-matted gave light rims, pale wings and light
+     shadows.  match_source puts the game's own colors back, and takes soft see-through places (wings, glows,
+     shadows) straight from the game's picture, made bigger smoothly.
+
 The model files are not in the repo: --models <folder> or $HD_ART_MODELS (scale2x.onnx, scale4x.onnx from nunif
 waifu2x swin_unet/art).  Needs numpy, scipy, Pillow and onnxruntime; none of these ship with the patcher.
 """
@@ -48,7 +53,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-PIPELINE_VERSION = "1.0"
+PIPELINE_VERSION = "1.1"           # 1.1: match_source (only changes the black-matted pictures)
 MODEL_FILES = {2: "scale2x.onnx", 4: "scale4x.onnx"}
 MODEL_NAMES = {2: "waifu2x/swin_unet/art/scale2x", 4: "waifu2x/swin_unet/art/scale4x"}
 MODEL_OFFSET = 8              # the model's own context on each side (input t gives k*(t-16) out)
@@ -245,6 +250,29 @@ def _backproject(hd, src, k, rounds, sigma=BACKPROJECT_SIGMA):
     return hd
 
 
+def match_source(hd_u8, src_u8, k, rounds=12, sigma=BACKPROJECT_SIGMA):
+    """A cell made k times bigger (straight RGBA uint8) with the colors the game draws: seen through the same small blur
+    as _backproject, its premultiplied color equals the source's, hard outlines included.  Soft see-through places
+    away from hard outlines become the source made bigger smoothly (the model draws cracks into them)."""
+    from scipy.ndimage import gaussian_filter
+    hd, s = hd_u8.astype(np.float32) / 255, src_u8.astype(np.float32) / 255
+    h, w = s.shape[:2]
+    src = np.dstack([s[..., :3] * s[..., 3:4], s[..., 3:4]])
+    big = np.dstack([np.asarray(Image.fromarray(src[..., c]).resize((w * k, h * k), Image.BICUBIC)) for c in range(4)])
+    big = np.clip(big, 0, 1)
+    hard = _bilinear_up(gaussian_filter(_hard_outline(s[..., 3]).astype(np.float32), 0.7)[..., None], k)
+    soft = np.clip((0.55 - big[..., 3:4]) / 0.3, 0, 1) * (1 - np.clip(hard * 1.5, 0, 1))
+    a = hd[..., 3:4] * (1 - soft) + big[..., 3:4] * soft
+    pm = np.minimum(hd[..., :3] * hd[..., 3:4] * (1 - soft) + big[..., :3] * soft, a)
+    blur = lambda x: gaussian_filter(x, (sigma, sigma, 0), mode="nearest")
+    want = blur(src[..., :3])
+    for _ in range(rounds):
+        pm += _bilinear_up(want - blur(_box_down(pm, k)), k)
+        np.clip(pm, 0, a, out=pm)
+    rgb = np.where(a > 0.5 / 255, pm / np.maximum(a, 1e-6), 0)
+    return to_u8(np.dstack([_fill_clear(np.clip(rgb, 0, 1), a[..., 0]), a]))
+
+
 def is_black_matted(rgba_u8) -> bool:
     """True when the picture's half-clear edge pixels hold colors already multiplied by their alpha (antialiased
     against black): their color / alpha then matches the solid color beside them.  VV1 heads and bodies are;
@@ -357,6 +385,9 @@ def enhance_many(cells: list, k: int, up: Upscaler, method: str = "fixed", matte
             rgb = np.where(a > 0.5 / 255, pm[..., :3] / np.maximum(a, 1e-6), 0)
             rgb = _fill_clear(np.clip(rgb, 0, 1), a[..., 0])
             hd = np.dstack([rgb, a])
+            if matted:
+                res.append(match_source(to_u8(hd[p:p + h * k, p:p + w * k]), c, k).astype(np.float32) / 255)
+                continue
         res.append(hd[p:p + h * k, p:p + w * k].copy())
     return res
 
