@@ -1,5 +1,6 @@
 @echo off
 setlocal
+rem Results are compared with 0: winget and a crashed program give negative numbers, which "if errorlevel 1" misses.
 cd /d "%~dp0"
 rem Optional: removes what the patcher's launcher installed (it keeps a record), after asking about each one.
 rem A Python or numpy that was already on this PC is never touched.
@@ -42,7 +43,7 @@ set "FAILED="
 rem that Python is gone, and numpy with it
 if not exist "%~1" exit /b
 call "%~1" -m pip uninstall --yes --disable-pip-version-check numpy
-if errorlevel 1 2>nul (>"%RECORD%\numpy failed" echo 1)
+if not "%errorlevel%"=="0" 2>nul (>"%RECORD%\numpy failed" echo 1)
 exit /b
 
 :python
@@ -54,7 +55,7 @@ call :ask "Remove Python 3.13?"
 if not "%ANSWER%"=="Y" exit /b
 echo.
 call winget uninstall --id Python.Python.3.13 --exact --source winget
-if errorlevel 1 goto python_failed
+if not "%errorlevel%"=="0" goto python_failed
 del "%RECORD%\python.txt"
 echo If "Python Launcher" is still listed in Windows' Settings, Apps, Installed apps, you can uninstall it there.
 exit /b

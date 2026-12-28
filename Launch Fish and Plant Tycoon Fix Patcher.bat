@@ -1,5 +1,6 @@
 @echo off
 setlocal
+rem Results are compared with 0: winget and a crashed program give negative numbers, which "if errorlevel 1" misses.
 cd /d "%~dp0"
 rem Starts the patcher. Without a Python that can run it, or without the optional add-on, it asks before installing
 rem anything. Python is tested by running it: Windows has a "python" that is only a link to the Microsoft Store.
@@ -17,7 +18,7 @@ if defined PY goto addon
 echo.
 echo This patcher needs Python 3.10 or newer (free, with Tkinter), and this PC has none that works.
 "%SYS%\where.exe" winget >nul 2>nul
-if errorlevel 1 goto by_hand
+if not "%errorlevel%"=="0" goto by_hand
 echo Windows can install Python 3.13 for you now, from python.org's own installer.
 echo.
 call :ask "Install Python now?"
@@ -26,7 +27,7 @@ echo.
 rem a Python 3.13 that was already here (without Tkinter, say) is not recorded as installed by the patcher
 set "HAD="
 call winget list --id Python.Python.3.13 --exact --source winget >nul 2>nul
-if not errorlevel 1 set "HAD=1"
+if "%errorlevel%"=="0" set "HAD=1"
 call winget install --id Python.Python.3.13 --exact --source winget
 call :find_python
 if defined PY goto python_installed
@@ -56,7 +57,7 @@ exit /b 1
 :addon
 if exist "%NO_NUMPY%" goto start
 call "%PY%" %PYARG% -c "import sys, importlib.util; sys.exit(importlib.util.find_spec('numpy') is None)" >nul 2>nul
-if not errorlevel 1 goto start
+if "%errorlevel%"=="0" goto start
 echo.
 echo Optional: the add-on "numpy" makes the picture preview on the Upscaling tab bigger and faster.
 echo Patching, the games and the HD art do not need it.
@@ -70,7 +71,7 @@ goto start
 :get_numpy
 echo.
 call "%PY%" %PYARG% -m pip install --disable-pip-version-check --only-binary=:all: numpy
-if not errorlevel 1 goto numpy_installed
+if "%errorlevel%"=="0" goto numpy_installed
 echo.
 echo numpy could not be installed. The patcher works without it and opens now.
 goto start
@@ -83,7 +84,7 @@ echo numpy is installed. To remove it later, open "Uninstall Python and Add-ons.
 
 :start
 call "%PY%" %PYARG% "%APP%"
-if errorlevel 1 pause
+if not "%errorlevel%"=="0" pause
 exit /b
 
 rem Sets PY (and PYARG) to the first Python that is 3.10 or newer and has Tkinter: "py -3", "python", then the
@@ -97,7 +98,7 @@ exit /b
 
 :try
 call "%~1" %2 -c "import sys, tkinter; sys.exit((3, 10).__gt__(sys.version_info[:2]))" >nul 2>nul
-if errorlevel 1 exit /b
+if not "%errorlevel%"=="0" exit /b
 set "PY=%~1"
 set "PYARG=%2"
 exit /b

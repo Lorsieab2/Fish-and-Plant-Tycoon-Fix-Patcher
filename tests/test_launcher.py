@@ -21,7 +21,8 @@ UNINSTALLER = "Uninstall Python and Add-ons.bat"
 DECLINED = "Python add-on declined.txt"
 RECORD = Path("Fish and Plant Tycoon Fix Patcher") / "Installed by the patcher"
 # it logs each call, and its "list" says that Python 3.13 is not installed
-WINGET = '@if "%1"=="list" exit /b 1\r\n@>>"%FAKE_LOG%" echo winget %*\r\n'
+NOT_FOUND = -1978335212               # winget's "no installed package found", 0x8A150014: negative
+WINGET = f'@if "%1"=="list" exit /b {NOT_FOUND}\r\n' '@>>"%FAKE_LOG%" echo winget %*\r\n'
 STORE_STUB = "@exit /b 9009\r\n"     # the Microsoft Store's stand-in: there, but not a Python
 
 
@@ -95,7 +96,7 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(self.started(calls), [r'py -3 "src\tycoon_fix_patcher_gui.py"'])
 
     def test_python_is_used_when_py_is_missing_or_does_not_work(self) -> None:
-        for stub in (None, STORE_STUB):
+        for stub in (None, STORE_STUB, "@exit /b -1073741819\r\n"):
             with self.subTest(stub=stub):
                 if stub:
                     self.tool("py", stub)
@@ -159,7 +160,7 @@ class LauncherTests(unittest.TestCase):
         self.assertFalse(self.record.exists())
 
     def test_an_install_that_fails_shows_the_address(self) -> None:
-        self.tool("winget", "@exit /b 1\r\n")
+        self.tool("winget", f"@exit /b {NOT_FOUND}\r\n")
         code, out, _calls = self.run_launcher("Y")
         self.assertEqual(code, 1)
         self.assertIn("open the patcher again", out)
@@ -187,7 +188,7 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual((self.record / "numpy.txt").read_text().strip().lower(), str(self.bin / "py.cmd").lower())
 
     def test_a_failed_add_on_still_opens_the_patcher(self) -> None:
-        self.tool("python", fake_python(numpy=False, pip=1))
+        self.tool("python", fake_python(numpy=False, pip=-1073741819))
         code, out, calls = self.run_launcher("Y")
         self.assertEqual(code, 0, out)
         self.assertIn("could not be installed", out)
@@ -253,8 +254,8 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual([p.name for p in self.record.iterdir()], ["python.txt"])
 
     def test_a_failed_uninstall_keeps_the_record_and_says_so(self) -> None:
-        self.tool("python", fake_python(pip=1))
-        self.tool("winget", WINGET + "@exit /b 1\r\n")
+        self.tool("python", fake_python(pip=-1073741819))     # a crash: 0xC0000005
+        self.tool("winget", WINGET + f"@exit /b {NOT_FOUND}\r\n")
         self.recorded()
         _code, out, _calls = self.uninstall("YY")
         self.assertIn("numpy could not be removed", out)
@@ -312,6 +313,11 @@ class LauncherTests(unittest.TestCase):
                 code, out, calls = self.run_launcher(answer)
                 self.assertEqual((code, calls), (1, []), out)
                 self.assertIn("https://www.python.org/downloads/", out)
+
+    def test_no_check_misses_a_negative_result(self) -> None:
+        for name in (LAUNCHER, UNINSTALLER):
+            code = [line for line in (ROOT / name).read_text("ascii").splitlines() if not line.startswith("rem ")]
+            self.assertNotIn("errorlevel 1", "\n".join(code).lower(), name)
 
     def test_neither_file_uses_the_tool_that_beeps(self) -> None:
         """choice.exe beeps on a key it does not expect, and without end when it has no keyboard."""
