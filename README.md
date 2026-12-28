@@ -8,7 +8,7 @@ An offline Windows patcher combining the current Fish Tycoon Fix Patcher and
 Plant Tycoon Fix Patcher in the same player-facing format as the Virtual
 Villagers Fun Patcher.
 
-Current release: **v1.0.36**. See [CHANGELOG.md](CHANGELOG.md) for what each
+Current release: **v1.0.37**. See [CHANGELOG.md](CHANGELOG.md) for what each
 version changed.
 
 ## Supported copies
@@ -21,10 +21,24 @@ the patcher will refuse them rather than guess.
 
 ## Requirements
 
-Windows, and Python 3 with Tkinter (the standard python.org installer includes
-it). The launcher uses `py -3` when the Python launcher is present and falls
-back to `python`. Nothing else is installed or downloaded, and the patcher
-never needs the internet.
+Windows, and Python 3.10 or newer with Tkinter (the standard python.org
+installer includes it). The launcher uses `py -3` when it works and falls back
+to `python`. If this PC has no Python that works, the launcher asks whether to
+install Python 3.13 for you, using Windows' own installer tool (winget).
+
+One add-on is optional: numpy makes the picture preview on the Upscaling tab
+bigger and faster. The launcher asks whether to install it. If you say no, it
+does not ask again; to be asked again, delete `Python add-on declined.txt` from
+the patcher's folder. Patching, the games and the HD art do not need it.
+
+Nothing is installed unless you answer Y. Only those two installs need the
+internet; patching does not.
+
+To remove them again (optional), close the patcher and open
+`Uninstall Python and Add-ons.bat` in the patcher's folder. It asks about each
+one and removes only what this patcher installed: a Python or numpy that was
+already on your PC is never touched. Removing Python also stops any other
+program that uses it, such as the other Last Day of Work patchers.
 
 ## Included fixes
 

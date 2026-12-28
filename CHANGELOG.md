@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.37
+
+- **New: the launcher offers to install Python** (the owner, 2026-12-28: "give prompts to install python and its dependencies"). On a PC with no Python 3.10 or newer that works, it says so and asks whether to install Python 3.13 with Windows' own installer tool (winget), then opens the patcher. If you say no, or Windows has no winget, it shows where to get Python. The "python" that is only a link to the Microsoft Store no longer counts as Python.
+- **New: it also offers the one optional add-on, numpy**, which makes the picture preview on the Upscaling tab bigger and faster. If you say no, it doesn't ask again, and the patcher opens as before. Patching, the games and the HD art don't need any add-on.
+- **New: an optional uninstaller** (the owner, 2026-12-28), `Uninstall Python and Add-ons.bat` in the patcher's folder. It asks about numpy and Python one at a time and removes only what this patcher installed; a Python or numpy that was already on your PC is never touched. Your games, saves and patched copies aren't touched either.
+- Nothing is installed unless you answer Y. The patches and the HD art are the same as v1.0.36's.
+
 ## v1.0.36
 
 - **Fixed: small colored details in the HD art's large pictures were gray or brown.** The large pictures (backgrounds, menus, help pages: 17 in Fish Tycoon, 27 in Plant Tycoon) are compressed so they fit in graphics memory, and where two different colors met, such as red plants on green, the compression mixed them. Plain colors were slightly off too. The colors are now kept, at 2x and 4x. The HD art ZIPs of this version replace the earlier ones: extract the new ones into the patcher's folder and patch again.
