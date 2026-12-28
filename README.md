@@ -21,10 +21,18 @@ the patcher will refuse them rather than guess.
 
 ## Requirements
 
-Windows, and Python 3 with Tkinter (the standard python.org installer includes
-it). The launcher uses `py -3` when the Python launcher is present and falls
-back to `python`. Nothing else is installed or downloaded, and the patcher
-never needs the internet.
+Windows, and Python 3.10 or newer with Tkinter (the standard python.org
+installer includes it). The launcher uses `py -3` when it works and falls back
+to `python`. If this PC has no Python that works, the launcher asks whether to
+install Python 3.13 for you, using Windows' own installer tool (winget).
+
+One add-on is optional: numpy makes the picture preview on the Upscaling tab
+bigger and faster. The launcher asks whether to install it. If you say no, it
+does not ask again; to be asked again, delete `Python add-on declined.txt` from
+the patcher's folder. Patching, the games and the HD art do not need it.
+
+Nothing is installed unless you answer Y. Only those two installs need the
+internet; patching does not.
 
 ## Included fixes
 
