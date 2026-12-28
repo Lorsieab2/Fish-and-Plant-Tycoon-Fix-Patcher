@@ -34,6 +34,12 @@ the patcher's folder. Patching, the games and the HD art do not need it.
 Nothing is installed unless you answer Y. Only those two installs need the
 internet; patching does not.
 
+To remove them again (optional), close the patcher and open
+`Uninstall Python and Add-ons.bat` in the patcher's folder. It asks about each
+one and removes only what this patcher installed: a Python or numpy that was
+already on your PC is never touched. Removing Python also stops any other
+program that uses it, such as the other Last Day of Work patchers.
+
 ## Included fixes
 
 ### Fish Tycoon

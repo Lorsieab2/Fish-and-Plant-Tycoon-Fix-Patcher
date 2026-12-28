@@ -24,6 +24,7 @@ FILES = [
     "CHANGELOG.md",
     "How to Use.txt",
     "Launch Fish and Plant Tycoon Fix Patcher.bat",
+    "Uninstall Python and Add-ons.bat",
     "assets/fish.png",
     "assets/plant.png",
     "assets/patcher_icon_64.png",

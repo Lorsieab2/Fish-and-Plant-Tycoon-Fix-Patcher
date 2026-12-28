@@ -10,6 +10,8 @@ FISH & PLANT TYCOON FIX PATCHER
    If this PC has no Python that works, it asks whether to install Python
    for you. It also asks once about numpy, an optional add-on that makes the
    Upscaling tab's preview bigger. Nothing is installed unless you answer Y.
+   To remove them later (optional), close the patcher and open "Uninstall
+   Python and Add-ons.bat". It removes only what this patcher installed.
    HD art is a separate download on the release page, one ZIP per game and
    scale ("...-Fish-HD-Art-2x.zip" and so on). Download the ones you want
    and extract each into this folder (beside the Launch .bat file).
