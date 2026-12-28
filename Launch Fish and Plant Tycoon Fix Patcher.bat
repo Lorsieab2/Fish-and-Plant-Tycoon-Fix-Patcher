@@ -77,7 +77,7 @@ goto start
 
 :numpy_installed
 2>nul mkdir "%RECORD%"
-2>nul (>>"%RECORD%\numpy.txt" call "%PY%" %PYARG% -c "import sys; sys.stdout.reconfigure(encoding='oem'); print(sys.executable)")
+2>nul (>>"%RECORD%\numpy.txt" call "%PY%" %PYARG% -c "import sys; sys.stdout.reconfigure(encoding='utf-8'); print(sys.executable)")
 echo.
 echo numpy is installed. To remove it later, open "Uninstall Python and Add-ons.bat" in this folder.
 

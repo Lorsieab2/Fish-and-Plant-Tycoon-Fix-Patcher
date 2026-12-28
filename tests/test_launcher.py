@@ -31,7 +31,7 @@ def fake_python(numpy: bool = True, pip: int = 0) -> str:
             '>>"%FAKE_LOG%" echo %~n0 %*\r\n'
             'echo %* | "%SystemRoot%\\System32\\findstr.exe" /c:"find_spec" >nul && exit /b ' + ("0" if numpy else "1") + "\r\n"
             'echo %* | "%SystemRoot%\\System32\\findstr.exe" /c:"-m pip" >nul && exit /b ' + str(pip) + "\r\n"
-            'echo %* | "%SystemRoot%\\System32\\findstr.exe" /c:"print(sys.executable)" >nul && echo %FAKE_BIN%\\%~n0.cmd\r\n'
+            'echo %* | "%SystemRoot%\\System32\\findstr.exe" /c:"print(sys.executable)" >nul && (if defined FAKE_REAL ("%FAKE_REAL%" %*) else echo %FAKE_BIN%\\%~n0.cmd)\r\n'
             "exit /b 0\r\n")
 
 
@@ -52,12 +52,12 @@ class LauncherTests(unittest.TestCase):
     def tool(self, name: str, text: str) -> None:
         (self.bin / f"{name}.cmd").write_bytes(text.encode("ascii"))
 
-    def run_launcher(self, answers: str = "", name: str = LAUNCHER) -> tuple[int, str, list[str]]:
+    def run_launcher(self, answers: str = "", name: str = LAUNCHER, real: str = "") -> tuple[int, str, list[str]]:
         log = self.base / "calls.log"
         system = os.environ["SystemRoot"]
         env = {k: v for k, v in os.environ.items() if not k.upper().startswith("PYTHON")}
         env.update(PATH=str(self.bin), LOCALAPPDATA=str(self.local), PROGRAMFILES=str(self.base / "none"),
-                   FAKE_LOG=str(log), FAKE_BIN=str(self.bin))
+                   FAKE_LOG=str(log), FAKE_BIN=str(self.bin), FAKE_REAL=real)
         # each answer is sent when its question shows, as a person types it
         run = subprocess.Popen(rf'"{system}\System32\cmd.exe" /d /s /c ""{self.app / name}""', cwd=self.app, env=env,
                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -267,6 +267,41 @@ class LauncherTests(unittest.TestCase):
         _code, out, calls = self.uninstall("Y")
         self.assertEqual(calls, ["python -m pip uninstall --yes --disable-pip-version-check numpy"], out)
         self.assertFalse((self.local / RECORD.parts[0]).exists())
+
+    def test_a_python_in_a_folder_with_any_letters_is_recorded(self) -> None:
+        """A user name outside the PC's own code page: the real Python writes its path, as UTF-8."""
+        folder = self.base / "\u6f22\u5b57 \u00e9 \u0416"
+        made = subprocess.run(["cmd", "/d", "/c", "mklink", "/J", str(folder), sys.base_prefix], capture_output=True)
+        self.assertEqual(made.returncode, 0, made.stderr)
+        self.addCleanup(os.rmdir, folder)
+        self.tool("python", fake_python(numpy=False))
+        self.run_launcher("Y", real=str(folder / "python.exe"))
+        self.assertEqual((self.record / "numpy.txt").read_text(encoding="utf-8").strip(), str(folder / "python.exe"))
+
+    def test_uninstall_reaches_every_recorded_python(self) -> None:
+        """Two Pythons, one in such a folder, and one that is gone; a failure in one keeps the record."""
+        folder = self.base / "\u6f22\u5b57 \u00e9 \u0416"
+        folder.mkdir()
+        for first, kept in ((0, False), (1, True)):
+            with self.subTest(first=first):
+                shutil.rmtree(self.record, ignore_errors=True)
+                self.record.mkdir(parents=True)
+                (folder / "one.cmd").write_bytes(fake_python(pip=first).encode("ascii"))
+                self.tool("two", fake_python())
+                (self.record / "numpy.txt").write_text(
+                    f"{folder / 'one.cmd'}\n{self.bin / 'two.cmd'}\n{self.base / 'gone.exe'}\n", encoding="utf-8")
+                _code, out, calls = self.uninstall("Y")
+                self.assertEqual([c.split()[0] for c in calls], ["one", "two"], out)
+                self.assertEqual("could not be removed" in out, kept)
+                self.assertEqual((self.record / "numpy.txt").exists(), kept)
+                self.assertFalse((self.record / "numpy failed").exists())
+
+    def test_an_empty_record_is_not_called_done(self) -> None:
+        self.recorded(python=False, numpy=False)
+        (self.record / "numpy.txt").write_text("")
+        _code, out, _calls = self.uninstall("Y")
+        self.assertIn("could not be removed", out)
+        self.assertTrue((self.record / "numpy.txt").exists())
 
     def test_only_a_yes_is_a_yes(self) -> None:
         """Nothing typed, another key, a quote or a batch character: not a Yes, and nothing breaks."""

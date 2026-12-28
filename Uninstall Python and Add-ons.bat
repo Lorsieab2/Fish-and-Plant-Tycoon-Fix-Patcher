@@ -27,16 +27,22 @@ echo.
 echo The patcher installed the Python add-on "numpy" (for its picture preview).
 call :ask "Remove numpy?"
 if not "%ANSWER%"=="Y" exit /b
-set "FAILED="
+set "FAILED=1"
+rem the record is UTF-8: a folder may have any letters in its name
+"%SystemRoot%\System32\chcp.com" 65001 >nul
 for /f "usebackq delims=" %%P in ("%RECORD%\numpy.txt") do call :remove_numpy "%%P"
+if exist "%RECORD%\numpy failed" set "FAILED=1"
+2>nul del "%RECORD%\numpy failed"
 if defined FAILED echo numpy could not be removed. You can run this again later.
 if not defined FAILED del "%RECORD%\numpy.txt"
 exit /b
 
 :remove_numpy
+set "FAILED="
+rem that Python is gone, and numpy with it
 if not exist "%~1" exit /b
 call "%~1" -m pip uninstall --yes --disable-pip-version-check numpy
-if errorlevel 1 set "FAILED=1"
+if errorlevel 1 2>nul (>"%RECORD%\numpy failed" echo 1)
 exit /b
 
 :python
