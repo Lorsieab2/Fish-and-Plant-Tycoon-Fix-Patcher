@@ -69854,7 +69854,7 @@
             "path": "DS Exclusive Fish.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/DS Exclusive Fish.dll",
             "size": 107520,
-            "sha256": "5F486D317B5AD159C59A96D021AE1AB75A5110216FAAD8F83C8C9D2555764AD1"
+            "sha256": "353558B7AC24E8B31F58E21E12757CC25DA6BF22D0727D057C91460C113C0D89"
           },
           {
             "path": "Images/FISH_23_body_Grid.png",
@@ -70016,7 +70016,7 @@
             "path": "DS Store Items.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/DS Store Items.dll",
             "size": 168448,
-            "sha256": "3841FCB626E5F3FD89874466A860FF4E31B3A563315955070138C0432A47F53E"
+            "sha256": "27B6CA4B1E064A93C77869793D246B3DD1130A84F0EC1DD63ADFB09510490985"
           },
           {
             "path": "Images/DS_EEL_Grid.png",
@@ -70320,7 +70320,7 @@
             "path": "Extra Tanks.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Extra Tanks.dll",
             "size": 107520,
-            "sha256": "13F7CD7BA27626D7CC334B57FEC657CD6302D67EB32472FECDA90CB2010398EC"
+            "sha256": "D489C8FE6D26A38342F32242E4BABBC155E125CAB0CC7F7B318891BE76D3BF1B"
           },
           {
             "path": "Images/ExtraTank1Button.png",
@@ -70478,7 +70478,7 @@
             "path": "Extra Supply Slots.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Extra Supply Slots.dll",
             "size": 101888,
-            "sha256": "4BD10500602263BDA40F58CA04EF63F3384F47B46A71EE2C102E9C4037C4AE23"
+            "sha256": "4308CDFBA4B8A9CF00BD4DD53DF2B0926F06321E56827846AE35E63DBE354B02"
           },
           {
             "path": "Images/ITEM_EXTRA_SUPPLY_SLOTS.png",
@@ -70543,7 +70543,7 @@
             "path": "Multiple Ornaments.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Multiple Ornaments.dll",
             "size": 96768,
-            "sha256": "4FEE2F3AD876EBE1FAC969CB1DF9DE8EA47646EFF7C471888836388B9D82E85C"
+            "sha256": "0133345A80021431115D9DF754D89C9FF82C7767E7A4145AF2457E6D802A7C90"
           }
         ]
       }
@@ -70567,7 +70567,7 @@
             "path": "Unicode Text.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Unicode Text.dll",
             "size": 179712,
-            "sha256": "AA1386943EBED43176C2515858E4F846774FBFCFECEE2D788BF2E3B46B024B44"
+            "sha256": "AEEF2224DD13E231BFABE67A4B0CC4166D7844E5DA1FD37D812278CCEAEAE05A"
           },
           {
             "path": "Images/FONT_TRIPLEX_SANSLIGHTLIN_BOLD_16PT_unicode.png",
@@ -70738,7 +70738,7 @@
             "path": "Unicode Text.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Unicode Text.dll",
             "size": 179712,
-            "sha256": "AA1386943EBED43176C2515858E4F846774FBFCFECEE2D788BF2E3B46B024B44"
+            "sha256": "AEEF2224DD13E231BFABE67A4B0CC4166D7844E5DA1FD37D812278CCEAEAE05A"
           },
           {
             "path": "Fonts/unifont-18.0.01.otf",
@@ -70825,7 +70825,7 @@
             "path": "Unicode Text.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Unicode Text.dll",
             "size": 179712,
-            "sha256": "AA1386943EBED43176C2515858E4F846774FBFCFECEE2D788BF2E3B46B024B44"
+            "sha256": "AEEF2224DD13E231BFABE67A4B0CC4166D7844E5DA1FD37D812278CCEAEAE05A"
           }
         ]
       }

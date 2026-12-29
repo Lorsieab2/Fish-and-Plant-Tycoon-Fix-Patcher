@@ -78,6 +78,7 @@ ALLOWED: dict[str, tuple[set[str], str]] = {
                     "a folder or file name in Documents\\LDW"),
     "ds store log": ({"Slot ", ": played and saved without DS Store Items since; its animals are back",
                       ": a Tank Animals file did not belong to this save; it was set aside",
+                      ": a Tank Animals file is in use by another program and was not read",
                       " animal(s) found in the save's fish records; Tank Animals.dat could not be written, so they "
                       "stay in the save until the next save",
                       ": Tank Animals.dat could not be written; the previous one is kept"}, _LOG),

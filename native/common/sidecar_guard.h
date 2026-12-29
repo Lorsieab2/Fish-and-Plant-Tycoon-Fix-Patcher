@@ -15,8 +15,9 @@
 #define SC_TRIES 10
 #define SC_WAIT_MS 50
 
-#define SC_BUSY 4
+#define SC_BUSY 64                     /* one add-on's files of every slot: at most 5 x 3 x 3 */
 static wchar_t sc_busy[SC_BUSY][1024]; /* files that were there but did not open; "" = free */
+static int sc_forgot;                  /* 1: more than SC_BUSY at once, so any file may be an unread one */
 static int sc_last_busy;               /* 1: the last sc_open met such a file */
 
 static wchar_t *sc_find(const wchar_t *path) {
@@ -44,8 +45,9 @@ static HANDLE sc_open(const wchar_t *path) {
     }
     sc_last_busy = 1;
     if (known == NULL && wcslen(path) < 1024) {
-        for (i = 0; i < SC_BUSY - 1 && sc_busy[i][0] != L'\0'; ++i) {}
-        wcscpy_s(sc_busy[i], 1024, path);
+        for (i = 0; i < SC_BUSY && sc_busy[i][0] != L'\0'; ++i) {}
+        if (i < SC_BUSY) wcscpy_s(sc_busy[i], 1024, path);
+        else sc_forgot = 1;
     }
     return file;
 }
@@ -55,7 +57,7 @@ static int sc_keep(const wchar_t *path) {
     int n;
     size_t stem = wcslen(path);
     wchar_t *known = sc_find(path);
-    if (known == NULL) return 1;
+    if (known == NULL && !sc_forgot) return 1;
     if (stem < 4 || stem + 20 >= 1024) return 0;
     for (n = 1; n < 100 && sc_there(path); ++n) {
         wchar_t aside[1100];
@@ -73,7 +75,7 @@ static int sc_keep(const wchar_t *path) {
         break;
     }
     if (sc_there(path)) return 0;
-    known[0] = L'\0';
+    if (known != NULL) known[0] = L'\0';
     return 1;
 }
 

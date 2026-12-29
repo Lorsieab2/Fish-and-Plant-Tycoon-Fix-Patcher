@@ -1776,6 +1776,20 @@ class SavesAndSidecar(unittest.TestCase):
         self.assertEqual(files.files[self.PATH[:-4] + ".unreadable-1.dat"], before)
         self.assertIn(self.PATH, files.files)
 
+    def test_every_busy_file_is_remembered(self) -> None:
+        rig, files, _saved = self.rig()
+        paths = [self.PATH.replace(" 3.dat", f" {slot}.dat") for slot in range(1, 11)]
+        for path in paths:
+            files.files[path] = b"the file of " + path.encode()
+            files.busy[path] = 1000
+        before = dict(files.files)
+        for slot in range(1, 11):
+            rig.emu.call(rig.sym["@load_hook@12"], slot, ecx=rig.state)
+        files.busy.clear()
+        for slot, path in enumerate(paths, start=1):
+            rig.emu.call(rig.sym["@save_slot_hook@12"], slot, ecx=rig.state)
+            self.assertEqual(files.files[path[:-4] + ".unreadable-1.dat"], before[path], slot)
+
     def test_the_game_does_not_save_when_the_extra_tanks_cannot_be_written(self) -> None:
         for owned in (0, 2):
             rig, files, saved = self.rig()
