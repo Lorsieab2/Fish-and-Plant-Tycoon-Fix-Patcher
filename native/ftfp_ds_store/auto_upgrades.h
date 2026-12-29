@@ -184,6 +184,7 @@ __declspec(noinline) static void auto_save(int slot) {
     DWORD body[4], written = 0;
     int ok;
     if (!auto_path(slot, path, 1024, 1)) return;
+    if (!sc_keep(path)) return;
     wcscpy_s(temp, 1100, path);
     wcscat_s(temp, 1100, L".tmp");
     body[0] = AUTO_MAGIC;
@@ -194,8 +195,7 @@ __declspec(noinline) static void auto_save(int slot) {
     if (file == INVALID_HANDLE_VALUE) return;
     ok = WriteFile(file, body, sizeof body, &written, NULL) && written == sizeof body && FlushFileBuffers(file);
     CloseHandle(file);
-    if (ok) MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
-    else DeleteFileW(temp);
+    if (!ok || !sc_replace(temp, path)) DeleteFileW(temp);
 }
 
 __declspec(noinline) static void auto_load(int slot) {
@@ -206,7 +206,7 @@ __declspec(noinline) static void auto_load(int slot) {
     int ok;
     auto_owned[AUTO_FEEDER] = auto_owned[AUTO_HEALER] = 0;
     if (!auto_path(slot, path, 1024, 0)) return;
-    file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    file = sc_open(path);
     if (file == INVALID_HANDLE_VALUE) return;                    /* a save from before: owns neither */
     ok = ReadFile(file, body, sizeof body, &got, NULL) && got == sizeof body
          && ReadFile(file, &probe, 1, &extra, NULL) && extra == 0

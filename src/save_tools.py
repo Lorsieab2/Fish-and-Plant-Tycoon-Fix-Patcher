@@ -724,7 +724,7 @@ def copy_slot(game_id: str, folder: Path, source: int, target: int, new_name: st
     aside = folder / save_backup.BACKUPS_FOLDER / (
         f"Replaced by copy {datetime.now():%Y-%m-%d %H-%M-%S} - Player {target} - {gone}")
     base, count = aside, 1
-    while aside.exists():
+    while long_paths.extended(aside).exists():
         count += 1
         aside = base.with_name(f"{base.name} ({count})")
     offset = fmt.names_offset + (target - 1) * fmt.name_stride
@@ -736,8 +736,7 @@ def copy_slot(game_id: str, folder: Path, source: int, target: int, new_name: st
     try:
         for path in old_files:
             dest = aside / path.relative_to(folder)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            path.replace(dest)
+            _set_aside(path, dest)
             moved.append((path, dest))
         for path, data in copies:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -752,7 +751,7 @@ def copy_slot(game_id: str, folder: Path, source: int, target: int, new_name: st
         for path in written:
             path.unlink(missing_ok=True)
         for path, dest in reversed(moved):
-            dest.replace(path)
+            _rename(dest, path)
         raise
     return {"source": source, "target": target, "old_name": old_full, "new_name": new_name,
             "copied": [path.name for path, _data in copies[:-1]],
@@ -771,6 +770,16 @@ def copy_slot(game_id: str, folder: Path, source: int, target: int, new_name: st
 # rewritten but the player list's entry in "<Game>0.ldw". Pictures are never part of a slot.
 
 PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".html", ".htm")
+
+
+def _rename(source: Path, dest: Path) -> None:
+    """A rename in the extended-length form: the names in Backups can pass Windows' 260 characters."""
+    long_paths.extended(source).replace(long_paths.extended(dest))
+
+
+def _set_aside(path: Path, dest: Path) -> None:
+    long_paths.extended(dest.parent).mkdir(parents=True, exist_ok=True)
+    _rename(path, dest)
 
 
 def _check_slots(fmt: SaveFormat, *slots: int) -> None:
@@ -895,15 +904,14 @@ def move_slot(game_id: str, folder: Path, source: int, target: int, processes=No
     aside = folder / save_backup.BACKUPS_FOLDER / (
         f"Replaced by move {datetime.now():%Y-%m-%d %H-%M-%S} - Player {target} - {gone}")
     base, count = aside, 1
-    while aside.exists():
+    while long_paths.extended(aside).exists():
         count += 1
         aside = base.with_name(f"{base.name} ({count})")
     done: list[tuple[Path, Path]] = []            # (from, to) of every rename made, undone in reverse
     try:
         for path in plan.aside:
             dest = aside / path.relative_to(folder)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            path.replace(dest)
+            _set_aside(path, dest)
             done.append((path, dest))
         for path, dest in plan.moves:
             sizes = path.stat().st_size
@@ -920,7 +928,7 @@ def move_slot(game_id: str, folder: Path, source: int, target: int, processes=No
     except BaseException:
         settings_path.with_name(settings_path.name + ".tmp").unlink(missing_ok=True)
         for path, dest in reversed(done):
-            dest.replace(path)
+            _rename(dest, path)
         settings_path.write_bytes(before)
         raise
     return {"source": source, "target": target, "name": plan.name, "replaced": plan.replaced,

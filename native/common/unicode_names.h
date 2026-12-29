@@ -54,8 +54,10 @@
 #define SHORT_BYTES 32               /* the game's field: 31 bytes and a NUL */
 #define SHORT_ROOM (SHORT_BYTES - 1)
 #define SLOTS 5
-#define NAME_RECS 256                /* records kept in memory (all slots); the files keep every one */
-#define NAME_POOL (160 * 1024)       /* their whole names */
+#include "sidecar_guard.h"
+
+#define NAME_RECS 8192               /* records kept in memory (all slots): what the five files can hold */
+#define NAME_POOL (5 * 256 * 1024)   /* their whole names (SLOTS x NAMES_FILE_MAX) */
 #define NAMES_FILE_MAX (256 * 1024)  /* the most of one Names file read and rewritten */
 #define NAME_LETTERS_MAX NAME_BOX_BYTES   /* a name of NAME_BOX_BYTES bytes has at most as many letters */
 #define LINE_MAX (8 * NAME_BOX_BYTES + 64)
@@ -271,7 +273,7 @@ static int read_names_file(int slot) {
     HANDLE file;
     int n = 0;
     if (!names_path(slot, path)) return 0;
-    file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    file = sc_open(path);
     if (file == INVALID_HANDLE_VALUE) return 0;
     for (;;) {
         if (n >= NAMES_FILE_MAX) {
@@ -334,6 +336,7 @@ static int write_slot_file(int slot) {
     const int cap = NAMES_FILE_MAX + LINE_MAX;
     if (!names_path(slot, path) || wcslen(path) + 5 >= 1024) return 0;
     n = read_names_file(slot);
+    if (sc_last_busy) return 0;                         /* there but busy: kept pending, never written over */
     if (n < 0) return 0;                               /* too long to rewrite: kept pending */
     if (has_header(file_buf, n)) {
         at = n;
@@ -356,7 +359,7 @@ static int write_slot_file(int slot) {
     if (!any && at == n) return 1;
     wcscpy_s(temp, 1024, path);
     wcscat_s(temp, 1024, L".tmp");
-    if (!(write_file(temp, file_buf, at) && MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))) {
+    if (!(write_file(temp, file_buf, at) && sc_replace(temp, path))) {
         DeleteFileW(temp);
         if (!write_file(path, file_buf, at)) return 0;
     }

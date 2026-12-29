@@ -1463,6 +1463,20 @@ class SellingTanks(unittest.TestCase):
         rig.emu.call(rig.sym["@crowd_hook@12"], 100, ecx=rig.holder)
         self.assertEqual(seen, [100 + 2 * 2 * (21 // 3 - 20 // 3)])
 
+    def test_the_crowd_stays_at_a_stock_full_tank_with_bigger_tanks(self) -> None:
+        """30-fish tanks: the Sale Tank's own count is 21 at most there, so the extras add from 21 at most."""
+        rig, scene = self.rig()
+        rig.emu.uc.mem_write(0x004206B1, bytes([30]))
+        rig.var("_selling", 0b001)
+        rig.put_tank(2, block_with({s: fish(NOW, 4, 8, 25) for s in range(12)}))
+        rig.put_extra(0, block_with({s: fish(NOW, 4, 8, 25) for s in range(30)}))
+        seen = []
+        thunk = rig.emu.thunk()
+        rig.var("_prev_crowd", thunk)
+        rig.emu.hook(thunk, lambda e: seen.append(e.arg(0)) or 0, 4)
+        rig.emu.call(rig.sym["@crowd_hook@12"], 100, ecx=rig.holder)
+        self.assertEqual(seen, [100 + 2 * 2 * (21 // 3 - 12 // 3)])
+
     def test_all_off_leaves_count_pictures_and_crowd_stock(self) -> None:
         rig, scene = self.rig()
         rig.var("_selling", 0)
@@ -1651,6 +1665,11 @@ class FakeFiles:
         hook("GetProcAddress", lambda e: self.special, 8)
         hook("GetModuleFileNameW", self._exe_name, 12)
         hook("CreateDirectoryW", lambda e: 1, 8)
+        self.busy: dict[str, int] = {}          # path: how many more reads another program keeps it from
+        self.fail: set[str] = set()             # paths that cannot be written
+        self.slept = 0
+        hook("GetFileAttributesW", lambda e: 0x80 if e.wstring(e.arg(0)) in self.files else 0xFFFFFFFF, 4)
+        hook("Sleep", self._sleep, 4)
         hook("CreateFileW", self._create, 28)
         hook("WriteFile", self._write, 20)
         hook("ReadFile", self._read, 20)
@@ -1669,8 +1688,17 @@ class FakeFiles:
         e.uc.mem_write(e.arg(1), (text + "\0").encode("utf-16-le"))
         return len(text)
 
+    def _sleep(self, e) -> int:
+        self.slept += e.arg(0)
+        return 0
+
     def _create(self, e) -> int:
         path, access, disposition = e.wstring(e.arg(0)), e.arg(1), e.arg(4)
+        if disposition == 3 and self.busy.get(path, 0) > 0:
+            self.busy[path] -= 1
+            return 0xFFFFFFFF
+        if disposition == 2 and path in self.fail:
+            return 0xFFFFFFFF
         if disposition == 3 and path not in self.files:      # OPEN_EXISTING
             return 0xFFFFFFFF
         if disposition == 2:                                 # CREATE_ALWAYS
@@ -1723,6 +1751,49 @@ class SavesAndSidecar(unittest.TestCase):
         rig.var("_prev_save", stock_save)
         rig.var("_prev_load", stock_load)
         return rig, files, saved
+
+    def test_a_file_busy_for_a_moment_is_read(self) -> None:
+        rig, files, _saved = self.rig()
+        rig.put_extra(0, block_with({0: fish(NOW, 4, 5, 22)}))
+        rig.emu.call(rig.sym["@save_slot_hook@12"], 3, ecx=rig.state)
+        before, block = files.files[self.PATH], rig.extra(0)
+        rig.put_extra(0, bytes(TANK))
+        files.busy[self.PATH] = 4
+        rig.emu.call(rig.sym["@load_hook@12"], 3, ecx=rig.state)
+        self.assertEqual(rig.extra(0), block)
+        self.assertEqual(files.slept, 4 * 50)
+        self.assertEqual(files.files, {self.PATH: before})
+
+    def test_a_file_that_stays_busy_is_moved_aside_never_overwritten(self) -> None:
+        rig, files, _saved = self.rig()
+        rig.put_extra(0, block_with({0: fish(NOW, 4, 5, 22)}))
+        rig.emu.call(rig.sym["@save_slot_hook@12"], 3, ecx=rig.state)
+        before = files.files[self.PATH]
+        files.busy[self.PATH] = 1000
+        rig.emu.call(rig.sym["@load_hook@12"], 3, ecx=rig.state)
+        self.assertEqual(files.files, {self.PATH: before}, "loading leaves it where it is")
+        rig.emu.call(rig.sym["@save_slot_hook@12"], 3, ecx=rig.state)
+        self.assertEqual(files.files[self.PATH[:-4] + ".unreadable-1.dat"], before)
+        self.assertIn(self.PATH, files.files)
+
+    def test_the_game_does_not_save_when_the_extra_tanks_cannot_be_written(self) -> None:
+        for owned in (0, 2):
+            rig, files, saved = self.rig()
+            files.files[self.PATH] = b"the file of the save before"
+            files.fail.add(self.PATH + ".tmp")
+            rig.var("_owned", owned)
+            result = rig.emu.call(rig.sym["@save_slot_hook@12"], 3, ecx=rig.state) & 0xFF
+            self.assertEqual((result, len(saved)), (0, 0) if owned else (1, 1))   # nothing to lose: a stock save
+            self.assertEqual(files.files, {self.PATH: b"the file of the save before"})
+
+    def test_a_failed_game_save_leaves_the_extra_tanks_file(self) -> None:
+        rig, files, _saved = self.rig()
+        files.files[self.PATH] = b"the file of the save before"
+        failing = rig.emu.thunk()
+        rig.emu.hook(failing, lambda e: 0, 4)
+        rig.var("_prev_save", failing)
+        rig.emu.call(rig.sym["@save_slot_hook@12"], 3, ecx=rig.state)
+        self.assertEqual(files.files, {self.PATH: b"the file of the save before"})
 
     def test_round_trip(self) -> None:
         rig, files, saved = self.rig()

@@ -210,6 +210,24 @@ class TheGui(unittest.TestCase):
         self.assertIn("text=PICTURE_HD_LABEL", text)
         self.assertIn("text=PICTURE_HD_HELP", text)
 
+    def test_the_preview_is_made_again_only_when_the_art_changes(self) -> None:
+        import tycoon_fix_patcher_gui as gui
+        from unittest import mock
+
+        class Pane:
+            def changed(self) -> None:
+                pass
+        for after, kept in ((4, False), (2, True)):
+            app, pane = type("App", (), {})(), Pane()
+            pane._cache = {"X:/game": "the scene"}
+            app.picture_previews = {"fish": pane}
+            app._save_settings = lambda: None
+            app._picture_strength_state = lambda game: None
+            with mock.patch.dict(gui.picture_image.hd_scales, {"fish": 2}), \
+                    mock.patch.object(gui, "share_hd_art", lambda a: gui.picture_image.hd_scales.update(fish=after)):
+                gui.App._picture_changed(app, "fish")
+            self.assertEqual(bool(pane._cache), kept, after)
+
     def test_the_presets(self) -> None:
         import tycoon_fix_patcher_gui as gui
         app = type("App", (), {})()

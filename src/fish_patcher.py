@@ -856,7 +856,9 @@ def recognized_output(path: Path, manifest: dict[str, Any]) -> bool:
 
 
 def refuse_unrecognized_output(output_dir: Path, manifest: dict[str, Any]) -> None:
-    if output_dir.exists() and not recognized_output(output_dir, manifest):
+    # looked at as it is written to (a path past 260 characters too): exists() of the plain path says no there
+    there = long_paths.extended(output_dir)
+    if there.exists() and not recognized_output(there, manifest):
         raise PatchError(
             f"Output folder already exists and is not recognized as this patcher's output: {output_dir}"
         )

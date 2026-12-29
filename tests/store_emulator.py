@@ -10,6 +10,7 @@ and the DLL's own machine code.
 
 from __future__ import annotations
 
+import os
 import re
 import gc
 import struct
@@ -28,7 +29,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # MSVC 14.51, the ones rebuilt since 14.51 left this PC with 14.52. build_with_map compiles a project
 # with its own script's toolset (a rebuild must be byte-identical); MSVC is the first one installed, for
 # the tests' own helper builds, which are not compared.
-MSVC_ROOT = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC")
+MSVC_ROOT = Path(os.environ.get("FTFP_MSVC_ROOT")          # another folder that holds the toolsets
+                 or r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC")
 TOOLSETS = ("14.51.36231", "14.52.37025")
 MSVC = next((MSVC_ROOT / v for v in TOOLSETS if (MSVC_ROOT / v / "bin" / "Hostx64" / "x86" / "cl.exe").is_file()),
             MSVC_ROOT / TOOLSETS[0])

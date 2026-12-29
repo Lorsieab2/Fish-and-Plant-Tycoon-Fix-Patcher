@@ -31,6 +31,7 @@
 #include <windows.h>
 #include <string.h>
 #include "../ftfp_ds_fish/install_sites.h"
+#include "../common/sidecar_guard.h"
 #include "orn_sites.h"
 #include "../common/store_price.h"
 #include "../common/exe_stem.h"
@@ -506,6 +507,7 @@ static void __cdecl on_save(int slot) {
     HANDLE file;
     DWORD written;
     if (!is_game_slot(slot) || !sidecar_path(slot, path, 1024, 1)) return;
+    if (!sc_keep(path)) return;
     to_image(&file_image);
     wcscpy_s(temp, 1100, path);
     wcscat_s(temp, 1100, L".tmp");
@@ -514,7 +516,7 @@ static void __cdecl on_save(int slot) {
     if (WriteFile(file, &file_image, sizeof file_image, &written, NULL) && written == sizeof file_image) {
         FlushFileBuffers(file);
         CloseHandle(file);
-        MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+        if (!sc_replace(temp, path)) DeleteFileW(temp);
     } else {
         CloseHandle(file);
         DeleteFileW(temp);
@@ -548,7 +550,7 @@ static void __cdecl on_load(int slot) {
     int ok;
     clear_copies();
     if (!is_game_slot(slot) || !sidecar_path(slot, path, 1024, 0)) return;
-    file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    file = sc_open(path);
     if (file == INVALID_HANDLE_VALUE) return;
     ok = ReadFile(file, &file_image, sizeof file_image, &got, NULL) && got == sizeof file_image;
     if (ok) {

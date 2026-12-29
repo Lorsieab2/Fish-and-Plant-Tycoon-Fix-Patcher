@@ -1074,6 +1074,15 @@ class SavesAndSidecar(unittest.TestCase):
         self.assertEqual(rig.r("_owned"), 0, "a new game has not bought them")
         self.assertIn(("stock new game",), rig.calls)
 
+    def test_the_game_does_not_save_when_the_slots_cannot_be_written(self) -> None:
+        for owned in (0, 1):
+            rig, files = self.rig()
+            files.fail.add(self.PATH + ".tmp")
+            rig.w("_owned", owned)
+            result = rig.emu.call(rig.sym["@save_slot_hook@12"], 3, ecx=rig.state) & 0xFF
+            self.assertEqual((result, len(rig.saved)), (0, 0) if owned else (1, 1))
+            self.assertEqual(files.files, {})
+
     def test_a_failed_game_save_writes_no_sidecar(self) -> None:
         rig, files = self.rig()
         failing = rig.emu.thunk()

@@ -27,6 +27,7 @@
 #include <windows.h>
 #include <string.h>
 #include "../ftfp_ds_fish/install_sites.h"
+#include "../common/sidecar_guard.h"
 #include "flower_sites.h"
 #include "../common/exe_stem.h"
 
@@ -299,6 +300,7 @@ static void __cdecl on_save(int slot) {
     if (slot <= 0 || !sidecar_path(slot, path, 1024, 1)) return;
     memcpy(body.price, price, sizeof price);
     memcpy(body.discovered, discovered, sizeof discovered);
+    if (!sc_keep(path)) return;
     wcscpy_s(temp, 1100, path);
     wcscat_s(temp, 1100, L".tmp");
     file = CreateFileW(temp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -309,7 +311,7 @@ static void __cdecl on_save(int slot) {
     if (WriteFile(file, header, sizeof header, &written, NULL) && written == sizeof header
         && WriteFile(file, &body, sizeof body, &written, NULL) && written == sizeof body) {
         CloseHandle(file);
-        MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING);
+        if (!sc_replace(temp, path)) DeleteFileW(temp);
     } else {
         CloseHandle(file);
         DeleteFileW(temp);
@@ -326,7 +328,7 @@ static void __cdecl on_load(const char *state, int slot) {
     static sidecar_body body;
     if (slot <= 0) return;
     if (sidecar_path(slot, path, 1024, 0)) {
-        file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        file = sc_open(path);
         if (file != INVALID_HANDLE_VALUE) {
             ok = ReadFile(file, header, sizeof header, &got, NULL) && got == sizeof header
                  && header[0] == SIDECAR_MAGIC && header[1] == SIDECAR_VERSION && header[2] == sizeof body

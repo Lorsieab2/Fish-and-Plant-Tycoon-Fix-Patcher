@@ -886,13 +886,16 @@ class SidecarTests(unittest.TestCase):
 
     def files(self, game: Game) -> dict[str, bytearray]:
         emu, disk, handles = game.emu, {}, {}
+        self.busy, self.fail = set(), set()      # paths another program holds; paths that cannot be written
 
         def path(at):
             return emu.wstring(at)
 
         def create(e):
             name, access, disposition = path(e.arg(0)), e.arg(1), e.arg(4)
-            if disposition == 3 and name not in disk:            # OPEN_EXISTING
+            if disposition == 3 and (name not in disk or name in self.busy):     # OPEN_EXISTING
+                return 0xFFFFFFFF
+            if name in self.fail:
                 return 0xFFFFFFFF
             if access & 0x40000000:
                 disk[name] = bytearray()
@@ -934,7 +937,8 @@ class SidecarTests(unittest.TestCase):
             return 1
         emu.hook(special, documents, 16)
         for name, handler, pop in (("CreateFileW", create, 28), ("WriteFile", write, 20), ("ReadFile", read, 20),
-                                   ("GetFileSizeEx", size, 8), ("MoveFileExW", move, 12),
+                                   ("GetFileAttributesW", lambda e: 0x80 if path(e.arg(0)) in disk else 0xFFFFFFFF, 4),
+                                   ("Sleep", lambda e: 0, 4), ("GetFileSizeEx", size, 8), ("MoveFileExW", move, 12),
                                    ("DeleteFileW", lambda e: disk.pop(path(e.arg(0)), None) is not None, 4),
                                    ("CloseHandle", lambda e: 1, 4), ("FlushFileBuffers", lambda e: 1, 4),
                                    ("CreateDirectoryW", lambda e: 1, 8), ("LoadLibraryW", lambda e: 0x7000, 4),
@@ -972,6 +976,57 @@ class SidecarTests(unittest.TestCase):
             for k in range(POTS):
                 self.assertEqual(game.pot_bytes(g, k), before[(g, k)])
         self.assertEqual(game.emu.read32(game.emu.sym("_shown")), 0)
+
+    def save(self, game: Game) -> tuple[int, int]:
+        """The game's save of slot 4: (its result, how many times its own file was written)."""
+        writes = []
+        game.emu.hook(0x00403690, lambda e: writes.append(1) or 1, 0xC)
+        return game.emu.call(game.emu.sym("_stub_save"), 4, ecx=game.state, edx=4) & 0xFF, len(writes)
+
+    def test_the_game_does_not_save_when_the_greenhouses_cannot_be_written(self) -> None:
+        for owned, plants, saves in ((EXTRA, False, 0), (0, True, 0), (0, False, 1)):
+            game = Game(6)
+            disk = self.files(game)
+            self.fail.add(self.NAME + ".tmp")
+            game.emu.write32(game.emu.sym("_owned"), owned)
+            if plants:
+                game.plant(2, 0, 5, 5)
+            self.assertEqual(self.save(game), (saves, saves), (owned, plants))
+            self.assertEqual(disk, {})
+            self.fail.clear()
+            self.assertEqual(self.save(game), (1, 1), "the next save works")
+            self.assertEqual(list(disk), [self.NAME])
+
+    def test_a_busy_file_is_moved_aside_never_overwritten(self) -> None:
+        game = Game(6)
+        disk = self.files(game)
+        game.plant(3, 0, 5, 5)
+        self.save(game)
+        before = bytes(disk[self.NAME])
+        self.busy.add(self.NAME)
+        game.emu.call(game.emu.sym("_on_loaded"), game.state, 4)
+        self.assertEqual(bytes(disk[self.NAME]), before)
+        self.save(game)
+        self.assertEqual(bytes(disk[self.NAME[:-4] + ".unreadable-1.dat"]), before)
+        self.assertIn(self.NAME, disk)
+
+    def test_what_was_bought_stays_in_the_file_while_a_setting_is_off(self) -> None:
+        game = Game(6)
+        emu, disk = game.emu, self.files(game)
+        emu.write32(emu.sym("_nurseries_on"), 1)
+        emu.write32(emu.sym("_owned"), 4)
+        emu.write32(emu.sym("_nurseries"), 3)
+        self.save(game)
+        bought = lambda: struct.unpack_from("<2I", disk[self.NAME], 20)              # noqa: E731
+        for off in ("_nurseries_on", "_greenhouses_on"):
+            emu.write32(emu.sym(off), 0)
+            emu.call(emu.sym("_on_loaded"), game.state, 4)
+            self.assertEqual(emu.read32(emu.sym("_nurseries" if off == "_nurseries_on" else "_owned")), 0)
+            self.save(game)
+            self.assertEqual(bought(), (4, 3), off)
+            emu.write32(emu.sym(off), 1)
+            emu.call(emu.sym("_on_loaded"), game.state, 4)
+            self.assertEqual((emu.read32(emu.sym("_owned")), emu.read32(emu.sym("_nurseries"))), (4, 3))
 
     def test_an_unreadable_file_is_set_aside_never_overwritten(self) -> None:
         game = Game(6)

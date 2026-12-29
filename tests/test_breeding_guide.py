@@ -17,6 +17,7 @@ import sys
 import tempfile
 import tkinter as tk
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -364,6 +365,27 @@ class WindowTests(unittest.TestCase):
         nb = self.guide.notebook
         nb.select(nb.tabs()[self.tabs().index(title)])
         self.root.update()
+
+    def test_why_the_pictures_are_not_kept_is_shown(self) -> None:
+        import breeding_pictures
+        source = breeding_pictures.Pictures("fish", None, problem="", note="the disk is full")
+        source.problem = ""
+        source.copy = Path("X:/Fish Tycoon")
+        with mock.patch.object(bg.breeding_pictures, "picture_source", return_value=source):
+            self.guide._refresh()
+            self.root.update()
+        texts = []
+
+        def walk(widget) -> None:
+            try:
+                texts.append(str(widget.cget("text")))
+            except Exception:
+                pass
+            for child in widget.winfo_children():
+                walk(child)
+        walk(self.guide.window)
+        self.assertTrue(any("the disk is full" in t for t in texts), texts[:40])
+        self.assertIn("Find game...", texts)
 
     def test_tabs_and_the_save(self) -> None:
         self.assertEqual(self.tabs(), ["Fins", "Bodies", "Discovered Species", "Collectopedia", "Breeding Calculator", "Breeding Planner",

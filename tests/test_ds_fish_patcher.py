@@ -8,6 +8,7 @@ tested in tests/test_ds_fish_logic.py.
 from __future__ import annotations
 
 from argparse import Namespace
+import os
 import hashlib
 import itertools
 import json
@@ -242,7 +243,7 @@ class ApplyTests(unittest.TestCase):
             self.assertFalse(output.exists())
 
 
-MSVC = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231")
+MSVC = Path(os.environ.get("FTFP_MSVC_ROOT") or r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC") / "14.52.37025"
 SDK = Path(r"C:\Program Files (x86)\Windows Kits\10")
 SDK_VERSION = "10.0.26100.0"
 

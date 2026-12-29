@@ -18,6 +18,7 @@
 #include <wchar.h>
 #include <string.h>
 #include "../common/exe_stem.h"
+#include "../common/sidecar_guard.h"
 
 #define CHEM_PAGE_SLOTS 8
 #define CHEM_RECORD_BYTES 12
@@ -78,6 +79,7 @@ static int chem_file_write(int slot, int owned, const chem_record *page) {
     HANDLE file;
     int ok;
     if (!chem_file_path(slot, path, 1024, 1)) return 0;
+    if (!sc_keep(path)) return 0;
     wcscpy_s(temp, 1100, path);
     wcscat_s(temp, 1100, L".tmp");
     file = CreateFileW(temp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -92,7 +94,7 @@ static int chem_file_write(int slot, int owned, const chem_record *page) {
          && written == CHEM_PAGE_SLOTS * CHEM_RECORD_BYTES
          && FlushFileBuffers(file);
     CloseHandle(file);
-    if (ok) ok = MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    if (ok) ok = sc_replace(temp, path);
     if (!ok) DeleteFileW(temp);
     return ok;
 }
@@ -127,7 +129,7 @@ static int chem_file_read(int slot, int *owned, chem_record *page) {
     *owned = 0;
     memset(page, 0, CHEM_PAGE_SLOTS * sizeof *page);
     if (!chem_file_path(slot, path, 1024, 0)) return 0;
-    file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    file = sc_open(path);
     if (file == INVALID_HANDLE_VALUE) return 0;
     ok = GetFileSizeEx(file, &size) && size.QuadPart == (LONGLONG)(sizeof header + sizeof body)
          && ReadFile(file, header, sizeof header, &got, NULL) && got == sizeof header

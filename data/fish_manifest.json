@@ -69853,8 +69853,8 @@
           {
             "path": "DS Exclusive Fish.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/DS Exclusive Fish.dll",
-            "size": 106496,
-            "sha256": "B4C7C0507A5B4AC515CCCC830F6AF6DC0009607CB1DE85FC96F73B38B5D76B5D"
+            "size": 107520,
+            "sha256": "5F486D317B5AD159C59A96D021AE1AB75A5110216FAAD8F83C8C9D2555764AD1"
           },
           {
             "path": "Images/FISH_23_body_Grid.png",
@@ -70015,8 +70015,8 @@
           {
             "path": "DS Store Items.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/DS Store Items.dll",
-            "size": 166912,
-            "sha256": "12D26B6A8585FDC51363443AA8F2CB0C1F87710D329057FAFE40B592857C610E"
+            "size": 167936,
+            "sha256": "53C42B21737376305AC7CC3B9522F8E426634524527583DEB0F4482192AE5478"
           },
           {
             "path": "Images/DS_EEL_Grid.png",
@@ -70319,8 +70319,8 @@
           {
             "path": "Extra Tanks.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Extra Tanks.dll",
-            "size": 106496,
-            "sha256": "F93AC723AEAE06DC0C1C58D410084FCA73AEC38ED02582D1561C299116A472C3"
+            "size": 107520,
+            "sha256": "13F7CD7BA27626D7CC334B57FEC657CD6302D67EB32472FECDA90CB2010398EC"
           },
           {
             "path": "Images/ExtraTank1Button.png",
@@ -70477,8 +70477,8 @@
           {
             "path": "Extra Supply Slots.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Extra Supply Slots.dll",
-            "size": 100864,
-            "sha256": "2FBCF7CC6CCC0601EDD7618B664EA22070628B87956820FCC76112428FE67FB0"
+            "size": 101888,
+            "sha256": "4BD10500602263BDA40F58CA04EF63F3384F47B46A71EE2C102E9C4037C4AE23"
           },
           {
             "path": "Images/ITEM_EXTRA_SUPPLY_SLOTS.png",
@@ -70542,8 +70542,8 @@
           {
             "path": "Multiple Ornaments.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Multiple Ornaments.dll",
-            "size": 95744,
-            "sha256": "9CC34AB26FF362B5CC9D2B3F9B96831957D8C544AC7E7958B8E8710500EC4D23"
+            "size": 96768,
+            "sha256": "4FEE2F3AD876EBE1FAC969CB1DF9DE8EA47646EFF7C471888836388B9D82E85C"
           }
         ]
       }
@@ -70566,8 +70566,8 @@
           {
             "path": "Unicode Text.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Unicode Text.dll",
-            "size": 179200,
-            "sha256": "7F2E291E33B22247CFE9E491CD19399A8D6A535975D0BE1FD8CC95DB611F0F97"
+            "size": 179712,
+            "sha256": "AA1386943EBED43176C2515858E4F846774FBFCFECEE2D788BF2E3B46B024B44"
           },
           {
             "path": "Images/FONT_TRIPLEX_SANSLIGHTLIN_BOLD_16PT_unicode.png",
@@ -70671,8 +70671,8 @@
           {
             "path": "Translations.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Translations.dll",
-            "size": 158208,
-            "sha256": "8B6E9E86D8CF9212F610BCBF1718BB751F2C967AE8928108F48E107AE9FEF35E"
+            "size": 167424,
+            "sha256": "0BFB2A44B7DD6C75A61EE54C66FBE9BF89556E01F778E920176C1FC4ECE4A45C"
           },
           {
             "path": "word-lists/burmesedict.txt",
@@ -70737,8 +70737,8 @@
           {
             "path": "Unicode Text.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Unicode Text.dll",
-            "size": 179200,
-            "sha256": "7F2E291E33B22247CFE9E491CD19399A8D6A535975D0BE1FD8CC95DB611F0F97"
+            "size": 179712,
+            "sha256": "AA1386943EBED43176C2515858E4F846774FBFCFECEE2D788BF2E3B46B024B44"
           },
           {
             "path": "Fonts/unifont-18.0.01.otf",
@@ -70824,8 +70824,8 @@
           {
             "path": "Unicode Text.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Unicode Text.dll",
-            "size": 179200,
-            "sha256": "7F2E291E33B22247CFE9E491CD19399A8D6A535975D0BE1FD8CC95DB611F0F97"
+            "size": 179712,
+            "sha256": "AA1386943EBED43176C2515858E4F846774FBFCFECEE2D788BF2E3B46B024B44"
           }
         ]
       }

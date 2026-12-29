@@ -115,10 +115,30 @@ class TreatedPriceShown(unittest.TestCase):
         cls.tmp.cleanup()
 
     # ------------------------------------------------------------ the rig
+    def test_the_sold_line_follows_the_pots_last_seen_sale(self) -> None:
+        """A later untreated sale of the same pot takes the treated line away; a sale in a nursery that is
+        not on screen changes nothing."""
+        for unseen in (False, True):
+            game = self.grown(True)
+            emu = game.emu
+            nursery, asking = self.nursery(game), self.asking(game)
+            emu.call(0x00435C70, 0, 0, 0, 4, ecx=nursery)
+            game.unseen = int(unseen)
+            emu.call(game.upgrades["_sale_price"], game.pot(0, 4), asking, 1)       # the mark is spent: untreated
+            game.unseen = 0
+            emu.write32(nursery + 0x50, 0)
+            emu.call(game.upgrades["_on_sold_draw"], emu.alloc(0x10), asking, 636, 539, nursery)
+            self.assertEqual(len(self.treated_lines(game)), int(unseen))
+
     def game(self):
         game = R.XG.Game(3)
         emu = game.emu
-        game.upgrades, _ = R.map_second(emu, self.dll, self.symbols)
+        game.upgrades, imports = R.map_second(emu, self.dll, self.symbols)
+        game.unseen = 0                       # Extra Greenhouses' FtfpExtraNurseriesSelling
+        selling = emu.thunk()
+        emu.hook(selling, lambda e: game.unseen, 0)
+        emu.hook(imports["GetModuleHandleW"], lambda e: 0x5000 if e.wstring(e.arg(0)) == "Extra Greenhouses.dll" else 0, 4)
+        emu.hook(imports["GetProcAddress"], lambda e: selling if e.cstring(e.arg(1)) == b"FtfpExtraNurseriesSelling" else 0, 8)
         for va, name, stub in ((0x435CF2, "SALE_RECORD", "_stub_sale_record"), (0x435D12, "SALE_CASH", "_stub_sale_cash"),
                                (0x42DF91, "DEAD_UNTAG", "_stub_dead_untag"), (0x42FCDD, "PLANT_SEED", "_stub_plant_seed")):
             R.branch(emu, va, game.upgrades[stub], R.site_length(name))

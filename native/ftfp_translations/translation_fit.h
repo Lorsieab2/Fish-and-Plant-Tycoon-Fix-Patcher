@@ -83,6 +83,9 @@ static int tf_in(unsigned int cp, const unsigned int *ranges, int count) {
     return 0;
 }
 
+#include "../common/unicode_utf8.h"
+#include "../common/unicode_grapheme.h"
+
 /* A mark that belongs to the letter before it (a cluster is never cut before one). */
 static const unsigned int TF_EXTEND[] = {
     0x0300, 0x036F, 0x0483, 0x0489, 0x0591, 0x05C7, 0x0610, 0x061A, 0x064B, 0x065F, 0x0670, 0x0670,
@@ -122,7 +125,13 @@ static int tf_list(unsigned int cp, const unsigned int *list, int count) {
 }
 
 #define TF_N(a) ((int)(sizeof(a) / sizeof((a)[0])))
-#define TF_EXTENDS(cp) tf_in((cp), TF_EXTEND, TF_N(TF_EXTEND))
+/* ... and every combining and spacing mark of Unicode 18.0 (Burmese, Khmer and the rest). */
+static int tf_extends(unsigned int cp) {
+    unsigned int p = gb_props(cp);
+    int g = (int)(p & 15);
+    return tf_in(cp, TF_EXTEND, TF_N(TF_EXTEND)) || (p & 0x80) || g == GB_EXTEND || g == GB_ZWJ || g == GB_SPACING;
+}
+#define TF_EXTENDS(cp) tf_extends(cp)
 #define TF_IS_CJK(cp) tf_in((cp), TF_CJK, TF_N(TF_CJK))
 #define TF_SPACE(cp) ((cp) == ' ' || (cp) == 0x3000)
 
@@ -156,13 +165,14 @@ static int tf_cut(tf_ctx *c, int *o, const char *s, int n) {
     if (c->format) return 0;
     while (i < n) {
         int j = i;
-        unsigned int cp = tf_cp(c, s, n, &j);
-        /* the cluster: cp and every mark after it (and the letter after a joiner) */
+        gb_state g;
+        gb_start(&g);
+        gb_push(&g, tf_cp(c, s, n, &j));
+        /* the whole grapheme cluster (UAX #29, the names' own rule) */
         while (j < n) {
             int k = j;
             unsigned int next = tf_cp(c, s, n, &k);
-            if (!TF_EXTENDS(next) && cp != 0x200D) break;
-            cp = next;
+            if (gb_push(&g, next)) break;
             j = k;
         }
         if (tf_px_ellipsis(c, s, j) > c->room) break;

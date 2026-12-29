@@ -58,6 +58,7 @@
 #include <string.h>
 #include <stdio.h>
 #include "../ftfp_ds_fish/install_sites.h"
+#include "../common/sidecar_guard.h"
 #include "upgrade_sites.h"
 #include "../common/time_warp_popup.h"
 #include "../common/store_price.h"
@@ -564,10 +565,14 @@ static void apply_bomb(char *greenhouse) {
 #define POT_FLOWER 0x50
 
 static void remember_treated_sale(const char *pot, int paid);
+static void forget_treated_sale(const char *pot);
 
 static int __cdecl sale_price(char *pot, int asking, int sold) {
     int best, paid;
-    if (AT(pot, POT_MARK, unsigned char) != RADIOACTIVE) return asking;
+    if (AT(pot, POT_MARK, unsigned char) != RADIOACTIVE) {
+        if (sold) forget_treated_sale(pot);      /* this pot's sold line is an untreated plant's now */
+        return asking;
+    }
     best = ms_plant_max_price(AT(pot, 0x4C, int), AT(pot, POT_FLOWER, int));
     paid = best > asking ? best : asking;
     if (sold) {
@@ -621,8 +626,24 @@ typedef struct treated_sale {
 static treated_sale treated_sales[SOLD_MEMORY];
 static int treated_sales_next = 0;
 
+/* A sale in an extra nursery that is not on screen: its plants stand on the shown nursery's spots
+   for the roll, and its sale is never in the shown sold list, so it leaves these alone. */
+static int unseen_sale(void) {
+    typedef int (__cdecl *selling_fn)(void);
+    HMODULE extra = GetModuleHandleW(L"Extra Greenhouses.dll");
+    selling_fn selling = extra ? (selling_fn)GetProcAddress(extra, "FtfpExtraNurseriesSelling") : NULL;
+    return selling != NULL && selling();
+}
+
+static void forget_treated_sale(const char *pot) {
+    int i;
+    if (unseen_sale()) return;
+    for (i = 0; i < SOLD_MEMORY; ++i) if (treated_sales[i].pot == pot) treated_sales[i].pot = NULL;
+}
+
 static void remember_treated_sale(const char *pot, int paid) {
     treated_sale *s = &treated_sales[treated_sales_next];
+    if (unseen_sale()) return;
     s->pot = pot;
     s->foliage = AT(pot, 0x4C, int);
     s->flower = AT(pot, POT_FLOWER, int);
@@ -1439,6 +1460,7 @@ static void __cdecl on_save(char *state, int slot) {
     if (slot > 0) auto_save(slot);
     chem_save(state, slot);
     if (slot <= 0 || !sidecar_path(slot, path, 1024, 1)) return;
+    if (!sc_keep(path)) return;
     wcscpy_s(temp, 1100, path);
     wcscat_s(temp, 1100, L".tmp");
     file = CreateFileW(temp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -1449,7 +1471,7 @@ static void __cdecl on_save(char *state, int slot) {
     if (WriteFile(file, header, sizeof header, &written, NULL) && written == sizeof header
         && WriteFile(file, legendary, sizeof legendary, &written, NULL) && written == sizeof legendary) {
         CloseHandle(file);
-        MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING);
+        if (!sc_replace(temp, path)) DeleteFileW(temp);
     } else {
         CloseHandle(file);
         DeleteFileW(temp);
@@ -1479,7 +1501,7 @@ static void __cdecl on_load(const char *state, int slot) {
     auto_load(slot);
     chem_load(state, slot);
     if (sidecar_path(slot, path, 1024, 0)) {
-        file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        file = sc_open(path);
         if (file != INVALID_HANDLE_VALUE) {
             ok = ReadFile(file, header, sizeof header, &got, NULL) && got == sizeof header
                  && header[0] == SIDECAR_MAGIC && header[1] == SIDECAR_VERSION && header[2] == sizeof body

@@ -3,12 +3,14 @@ $vsTools) uses. A rebuild test compiles with that toolset, so its bytes can matc
 when that toolset is missing: the same rule as store_emulator.project_msvc, without needing Unicorn."""
 from __future__ import annotations
 
+import os
 import re
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MSVC_ROOT = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC")
+MSVC_ROOT = Path(os.environ.get("FTFP_MSVC_ROOT")          # another folder that holds the toolsets
+                 or r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC")
 TOOLSETS = ("14.51.36231", "14.52.37025")
 
 

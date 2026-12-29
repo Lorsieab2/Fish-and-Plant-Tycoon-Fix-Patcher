@@ -43,6 +43,7 @@
 #include <windows.h>
 #include <string.h>
 #include "../ftfp_ds_fish/install_sites.h"
+#include "../common/sidecar_guard.h"
 #include "greenhouse_sites.h"
 #include "../common/setting_file.h"
 #include "../common/translated_count.h"
@@ -164,6 +165,9 @@ static int arranged = HOME;     /* HOME, 1..EXTRA (that greenhouse is in the sta
 static int shown = 0;           /* the greenhouse on screen, 0..owned */
 static int owned = 0;           /* extra greenhouses bought (Store Upgrades and Items.dll), 0..EXTRA, in order */
 static int nurseries = 0;       /* extra nurseries bought, 0..EXTRA, in order */
+/* What the file says was bought, written back as it was while that setting is off (owned or
+   nurseries is then 0: nothing shown). */
+static int kept_owned = 0, kept_nurseries = 0;
 static int nursery_shown = 0;   /* the nursery on screen, 0..nurseries */
 static int greenhouses_on = 1;  /* "Extra Greenhouses.ini" beside this DLL (the setting) */
 static int nurseries_on = 0;    /* "Extra Nurseries.ini" beside this DLL (the setting) */
@@ -984,6 +988,7 @@ NOINLINE static int write_sidecar(int slot) {
     DWORD header[HEADER_WORDS], written;
     int ok;
     if (slot <= 0 || !sidecar_path(slot, path, 1024, 1)) return 0;
+    if (!sc_keep(path)) return 0;
     wcscpy_s(temp, 1100, path);
     wcscat_s(temp, 1100, L".tmp");
     file = CreateFileW(temp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -993,13 +998,13 @@ NOINLINE static int write_sidecar(int slot) {
     header[2] = EXTRA;
     header[3] = POTS;
     header[4] = POT_BYTES;
-    header[5] = (DWORD)owned;
-    header[6] = (DWORD)nurseries;
+    header[5] = (DWORD)(greenhouses_on ? owned : kept_owned);
+    header[6] = (DWORD)(nurseries_on ? nurseries : kept_nurseries);
     ok = WriteFile(file, header, sizeof header, &written, NULL) && written == sizeof header
          && WriteFile(file, extra_pots, sizeof extra_pots, &written, NULL) && written == sizeof extra_pots
          && FlushFileBuffers(file);
     CloseHandle(file);
-    if (ok) ok = MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    if (ok) ok = sc_replace(temp, path);
     if (!ok) DeleteFileW(temp);
     return ok;
 }
@@ -1013,7 +1018,7 @@ NOINLINE static int read_sidecar(int slot) {
     LARGE_INTEGER size;
     int ok;
     if (slot <= 0 || !sidecar_path(slot, path, 1024, 0)) return 0;
-    file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    file = sc_open(path);
     if (file == INVALID_HANDLE_VALUE) return 0;
     ok = GetFileSizeEx(file, &size) && size.QuadPart == (LONGLONG)(sizeof header + sizeof body)
          && ReadFile(file, header, sizeof header, &got, NULL) && got == sizeof header
@@ -1036,11 +1041,26 @@ NOINLINE static int read_sidecar(int slot) {
 
 static int last_sidecar = 0;
 
-/* Before the game writes its save: Greenhouse 1 back in the state, the others to the sidecar. */
-NOINLINE static void __cdecl before_save(char *state, int slot) {
-    if (slot <= 0) return;
+static int has_plants(int bank);
+
+/* Anything of the player's that only the sidecar keeps. */
+static int extras_in_use(void) {
+    int b;
+    if (owned || nurseries || kept_owned || kept_nurseries) return 1;
+    for (b = 0; b < EXTRA; ++b) if (has_plants(b)) return 1;
+    return 0;
+}
+
+/* Before the game writes its save: Greenhouse 1 back in the state, the others to the sidecar.
+   0 when the sidecar could not be written though something is in it: the game's save is then not
+   written either, and fails as when its own file does not open.  Both files stay as they were, so
+   a plant moved between Greenhouse 1 and an extra one is never in neither; the next save tries
+   again. */
+NOINLINE static int __cdecl before_save(char *state, int slot) {
+    if (slot <= 0) return 1;
     arrange(state, HOME);
     last_sidecar = write_sidecar(slot) ? 1 : -1;
+    return last_sidecar == 1 || !extras_in_use();
 }
 
 static void __cdecl after_save(void) { ensure(); }
@@ -1051,6 +1071,8 @@ NOINLINE static void __cdecl on_loaded(char *state, int slot) {
     reset_layout();
     owned = nurseries = 0;
     if (read_sidecar(slot) != 1) empty_banks();
+    kept_owned = owned;
+    kept_nurseries = nurseries;
     for (b = EXTRA; b > owned; --b) {                     /* a greenhouse with plants is never locked away */
         if (has_plants(b - 1)) owned = b;
     }
@@ -1062,7 +1084,7 @@ NOINLINE static void __cdecl on_loaded(char *state, int slot) {
 
 static void __cdecl on_new_game(void) {
     reset_layout();
-    owned = nurseries = 0;
+    owned = nurseries = kept_owned = kept_nurseries = 0;
     empty_banks();
     show_arrows();
     show_nursery_arrows();
@@ -1070,6 +1092,9 @@ static void __cdecl on_new_game(void) {
 
 /* For Store Upgrades and Items.dll: how many extra greenhouses are bought, and buy the next. */
 /* -1 when that setting is off (the store then offers nothing). */
+/* 1 while an extra nursery that is not on screen sells, on the shown nursery's spots (sales_roll). */
+int __cdecl FtfpExtraNurseriesSelling(void) { return offscreen_sale; }
+
 int __cdecl FtfpExtraGreenhousesOwned(void) { return greenhouses_on ? owned : -1; }
 
 int __cdecl FtfpExtraGreenhousesBuy(void) {
@@ -1241,6 +1266,8 @@ __declspec(naked) static void stub_save(void) {
         add esp, 8
         pop edx
         pop ecx
+        test eax, eax
+        jz not_written
         push edx
         push 0x53FB0
         lea eax, [ecx + 8]
@@ -1249,6 +1276,10 @@ __declspec(naked) static void stub_save(void) {
         push eax
         call after_save
         pop eax
+        ret 4
+    not_written:                       /* al = 0, as 0x403690 when the save's file does not open */
+        call after_save
+        xor eax, eax
         ret 4
     }
 }

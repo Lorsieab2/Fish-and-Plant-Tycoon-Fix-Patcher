@@ -60,6 +60,7 @@
 #include <windows.h>
 #include <string.h>
 #include "../ftfp_ds_fish/install_sites.h"
+#include "../common/sidecar_guard.h"
 #include "store_sites.h"
 #include "../common/time_warp_popup.h"
 #include "../common/store_price.h"
@@ -72,6 +73,7 @@
 #define TANK_STRIDE 0x51EC
 #define SLOT_STRIDE 0x288
 #define RECORDS 31                  /* fish records per tank; the game uses 21 (30 with "Bigger tanks") */
+#define BIG_TANK_FISH 30            /* "Bigger tanks": fish in records 0-29 */
 #define OLD_ANIMAL_FIRST 26         /* earlier builds kept the animals in records 26-30 */
 #define ANIMAL_TANKS 3              /* Tank One, Tank Two, the selling tank */
 #define ANIMAL_SLOTS 5
@@ -2528,7 +2530,7 @@ static void ta_build(char *state) {
 
 /* 1 = the file holds exactly `size` bytes, read into `out`. */
 static int read_all(const wchar_t *path, unsigned char *out, DWORD size) {
-    HANDLE file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    HANDLE file = sc_open(path);
     DWORD got = 0, extra = 0;
     unsigned char probe;
     int ok;
@@ -2548,6 +2550,7 @@ static int ta_write(char *state, int slot) {
         || !ta_path(slot, L".tmp", temp, 1024, 0)) {
         return 0;
     }
+    if (!sc_keep(path)) return 0;
     ta_build(state);
     file = CreateFileW(temp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (file == INVALID_HANDLE_VALUE) return 0;
@@ -2584,12 +2587,14 @@ static void set_aside(int slot, const wchar_t *path, const wchar_t *why) {
 /* 1 = this file is this save's animals (now in ta_check); 2 = written at an
    earlier point of this save's play (played and saved since without DS
    Store Items: sessions and minutes played only grow); 0 = no file;
-   -1 = unreadable or damaged; -2 = another save's, or a later point of this
+   -1 = unreadable or damaged; -3 = there, but busy (sc_keep moves it aside
+   before the next write); -2 = another save's, or a later point of this
    one (an older save restored from a backup). */
 static int ta_read(char *state, const wchar_t *path) {
     DWORD *h = (DWORD *)ta_check, want[4];
     if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) return 0;
-    if (!read_all(path, ta_check, TA_BYTES) || h[0] != TA_MAGIC || h[1] != TA_VERSION || h[2] != TA_RECORDS
+    if (!read_all(path, ta_check, TA_BYTES)) return sc_last_busy ? -3 : -1;
+    if (h[0] != TA_MAGIC || h[1] != TA_VERSION || h[2] != TA_RECORDS
         || h[3] != SLOT_STRIDE || h[9] != fnv(ta_check + TA_HEADER * 4, TA_RECORDS * SLOT_STRIDE)) {
         return -1;
     }
@@ -2612,25 +2617,28 @@ static void ta_take(char *state) {
 static void log_line(const char *text);
 static void log_slot(const char *before, int slot, int count, const char *after);
 
-/* Loads this save's animals from its file (or the previous generation's). */
-static void ta_load(char *state, int slot) {
+/* Loads this save's animals from its file (or the previous generation's).
+   1 = from a file written at this very point of the save. */
+static int ta_load(char *state, int slot) {
     wchar_t path[1024], previous[1024];
     int a, b;
-    if (!ta_path(slot, L"", path, 1024, 0) || !ta_path(slot, L".previous", previous, 1024, 0)) return;
+    if (!ta_path(slot, L"", path, 1024, 0) || !ta_path(slot, L".previous", previous, 1024, 0)) return 0;
     a = ta_read(state, path);
-    if (a == 1) { ta_take(state); return; }
+    if (a == 1) { ta_take(state); return 1; }
     b = ta_read(state, previous);
-    if (b == 1) { ta_take(state); log_slot("Slot ", slot, -1, ": the animals came from Tank Animals .previous.dat"); return; }
+    if (b == 1) { ta_take(state); log_slot("Slot ", slot, -1, ": the animals came from Tank Animals .previous.dat"); return 1; }
     if (a == 2 && ta_read(state, path) == 2) {
         ta_take(state);
         log_slot("Slot ", slot, -1, ": played and saved without DS Store Items since; its animals are back");
-        return;
+        return 0;
     }
     if (a == -1) set_aside(slot, path, L"unreadable");
     if (a == -2) set_aside(slot, path, L"other-save");
     if (b == -1) set_aside(slot, previous, L"unreadable");
     if (b == -2) set_aside(slot, previous, L"other-save");
-    if (a < 0 || b < 0) log_slot("Slot ", slot, -1, ": a Tank Animals file did not belong to this save; it was set aside");
+    if (a == -3 || b == -3) log_slot("Slot ", slot, -1, ": a Tank Animals file is in use by another program and was not read");
+    else if (a < 0 || b < 0) log_slot("Slot ", slot, -1, ": a Tank Animals file did not belong to this save; it was set aside");
+    return 0;
 }
 
 /* Clears the records the animals were moved out of (the file is written). */
@@ -2648,22 +2656,45 @@ static void clear_pending(char *state) {
     pending_any = 0;
 }
 
+/* Whether the save's file already holds the animal of fish record f (each of its animals once). */
+static int moved_before(char *state, const char *f, unsigned char used[ANIMAL_TANKS][ANIMAL_SLOTS]) {
+    char rec[SLOT_STRIDE];
+    int t, k;
+    memcpy(rec, f, SLOT_STRIDE);
+    *I(rec, F_MARK) = ANIMAL_MARK;
+    *I(rec, F_KIND) = *I(rec, F_FIN);
+    for (t = 0; t < ANIMAL_TANKS; ++t) {
+        for (k = 0; k < ANIMAL_SLOTS; ++k) {
+            if (used[t][k] || memcmp(animal(state, t, k), rec, SLOT_STRIDE) != 0) continue;
+            used[t][k] = 1;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* After a save loads.  An earlier build kept the animals among the game's
    fish records (slots 26-30, or very early builds among the fish): they
    move into this save's animal records and file, and only once the file is
    written and read back are the game's records cleared.  If it cannot be
    written they stay in the save as they were, and the next save tries
-   again.  Loading the same save again moves the same animals again and
-   writes the same file.  A save with no animals in its records takes its
-   animals from its file.  Leftovers past the fish in the old animal
-   records are cleared, as before. */
+   again.  The animals already in the save's file are loaded first and kept
+   (a Golden Seahorse bought with DS Store Items off is a fish record; the
+   others wait in the file).  A file written at this very point of the save
+   already holds the ones moved before, so loading the same save again adds
+   nothing twice.  Leftovers in record 30, past any tank's fish, are cleared.
+   Records 26-29 are fish of "Bigger tanks": with that setting off they are
+   out of reach but stay in the save, as its warning says. */
 static void settle_animals(char *state, int slot) {
-    int t, s, moved = 0, first = fish_slots() > OLD_ANIMAL_FIRST ? fish_slots() : OLD_ANIMAL_FIRST;
+    unsigned char used[ANIMAL_TANKS][ANIMAL_SLOTS];
+    int t, s, moved = 0, added = 0, same;
     memset(animal_area, 0, sizeof animal_area);
     memset(pending, 0, sizeof pending);
+    memset(used, 0, sizeof used);
     pending_any = 0;
+    same = ta_load(state, slot);
     for (t = 0; t <= 3; ++t) {
-        for (s = first; s < RECORDS; ++s) {
+        for (s = BIG_TANK_FISH; s < RECORDS; ++s) {
             char *f = fish(state, t, s);
             if (*I(f, F_LIVE) != 0 && !is_animal(f) && !is_companion(f, *I(f, F_FIN))) {
                 *I(f, F_LIVE) = 0;
@@ -2677,6 +2708,12 @@ static void settle_animals(char *state, int slot) {
             int fin = *I(f, F_FIN), k, to;
             if (*I(f, F_LIVE) == 0 || *I(f, F_BODY) != BODY_SEAHORSE) continue;
             if (fin != FIN_SEAHORSE && (fin < FIN_PUFFER || fin > FIN_EEL)) continue;
+            if (same && moved_before(state, f, used)) {
+                pending[t][s] = 1;
+                pending_any = 1;
+                ++moved;
+                continue;
+            }
             for (k = 0, to = -1; k < 4 && to < 0; ++k) {
                 int target = k == 0 ? (t <= 2 ? t : 0) : k - 1;
                 char rec[SLOT_STRIDE];
@@ -2687,14 +2724,12 @@ static void settle_animals(char *state, int slot) {
                 pending[t][s] = 1;
                 pending_any = 1;
                 ++moved;
+                ++added;
             }
         }
     }
-    if (moved == 0) {
-        ta_load(state, slot);
-        return;
-    }
-    if (ta_write(state, slot)) {
+    if (moved == 0) return;
+    if (added == 0 || ta_write(state, slot)) {        /* all of them already in the file: nothing to write */
         clear_pending(state);
         log_slot("Slot ", slot, moved, " animal(s) moved from the save's fish records into Tank Animals.dat");
     } else {

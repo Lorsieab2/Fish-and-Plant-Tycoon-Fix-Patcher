@@ -31,6 +31,7 @@
 #include <windows.h>
 #include <string.h>
 #include "../ftfp_ds_fish/install_sites.h"
+#include "../common/sidecar_guard.h"
 #include "box_sites.h"
 #include "../common/exe_stem.h"
 
@@ -319,6 +320,7 @@ static void __cdecl on_save(const char *state_unused, int slot) {
     memset(body.owned, 0, sizeof body.owned);
     memcpy(body.owned, owned, EXTRA_BOXES);
     for (c = 1; c < CHESTS; ++c) memcpy(body.chest[c - 1], held[c], BOX_BYTES);   /* never resident here */
+    if (!sc_keep(path)) return;
     wcscpy_s(temp, 1100, path);
     wcscat_s(temp, 1100, L".tmp");
     file = CreateFileW(temp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -329,7 +331,7 @@ static void __cdecl on_save(const char *state_unused, int slot) {
     if (WriteFile(file, header, sizeof header, &written, NULL) && written == sizeof header
         && WriteFile(file, &body, sizeof body, &written, NULL) && written == sizeof body) {
         CloseHandle(file);
-        MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING);
+        if (!sc_replace(temp, path)) DeleteFileW(temp);
     } else {
         CloseHandle(file);
         DeleteFileW(temp);
@@ -373,7 +375,7 @@ static void __cdecl on_load(const char *state, int slot) {
     if (slot <= 0) return;
     clear_new_chests();
     if (sidecar_path(slot, path, 1024, 0)) {
-        file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        file = sc_open(path);
         if (file != INVALID_HANDLE_VALUE) {
             ok = read_sidecar(file, &body);
             CloseHandle(file);

@@ -540,6 +540,18 @@ class SaveToolTests(unittest.TestCase):
         self.assertEqual(save_tools.copy_slot("fish", folder, 1, 3, "Ann", NoGame())["target"], 3)
 
 class ToolsTabWiringTests(unittest.TestCase):
+    def test_move_and_delete_act_only_on_the_files_shown(self) -> None:
+        """The signature is taken with the plan, before any question: a file that changes while a question is
+        open stops the move or delete."""
+        tools = (ROOT / "src" / "tools_tab.py").read_text(encoding="utf-8")
+        for start, end in (("def start_move(", "def start_delete("), ("def start_delete(", "def start() -> None:")):
+            body = tools[tools.index(start):tools.rindex(end)]
+            self.assertLess(body.index("shown = plan.signature()"), body.index("ask_preview("))
+            self.assertNotIn("askyesno", body[:body.index("shown = plan.signature()")])
+            self.assertEqual(body.count("plan.signature()"), 1)
+            self.assertIn("expected=shown", body)
+            self.assertIn("save_backup.BackupError) as exc", body)
+
     def test_gui_has_the_tools_tab_and_ships_the_module(self) -> None:
         source = (ROOT / "src" / "tycoon_fix_patcher_gui.py").read_text(encoding="utf-8")
         self.assertIn('notebook.add(tools, text="Tools")', source)

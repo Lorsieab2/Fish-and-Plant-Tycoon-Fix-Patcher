@@ -100,6 +100,8 @@ class Files:
         emu.hook_import("GetProcAddress", lambda e: special, 8)
         emu.hook_import("GetModuleFileNameW", self.module_name, 12)
         emu.hook_import("CreateDirectoryW", lambda e: 1, 8)
+        self.busy: set[str] = set()
+        emu.hook_import("Sleep", lambda e: 0, 4)
         emu.hook_import("CreateFileW", self.create, 28)
         emu.hook_import("ReadFile", self.read, 20)
         emu.hook_import("WriteFile", self.write, 20)
@@ -133,7 +135,7 @@ class Files:
         elif access & 0x4:                            # FILE_APPEND_DATA (the log)
             self.files.setdefault(path, b"")
             at = len(self.files[path])
-        elif path not in self.files:
+        elif path not in self.files or path in self.busy:
             return 0xFFFFFFFF
         else:
             at = 0
@@ -332,10 +334,54 @@ class AnimalTests(unittest.TestCase):
         again = self.load(body, files=first.files.files)          # the same save loaded again (no save between)
         self.assertEqual(self.store(first), self.store(again))
         self.assertEqual(again.files.files[SIDECAR], first.files.files[SIDECAR])
-        self.assertEqual(again.files.files[PREVIOUS], first.files.files[SIDECAR])
+        self.assertNotIn(PREVIOUS, again.files.files)          # they are all in it already: not written again
         state_a = bytes(first.uc.mem_read(first.state, F.STATE_SIZE))
         state_b = bytes(again.uc.mem_read(again.state, F.STATE_SIZE))
         self.assertEqual(state_a, state_b)
+
+    def test_fish_past_the_stock_tank_stay_in_the_save(self) -> None:
+        """Fish 22-30 of a "Bigger tanks" save, loaded with that setting off: untouched, for when it is on
+        again; only record 30, never a fish's, is cleared."""
+        fish = {(t, s): F.fish_record(seed=t * 31 + s) for t in range(4) for s in range(21, 31)}
+        for patched in (False, True):
+            emu = self.load(save_body(fish), patched)
+            for (tank, slot), record in fish.items():
+                if slot < 30:
+                    self.assertEqual(self.record(emu, tank, slot), record, (patched, tank, slot))
+                else:
+                    self.assertEqual(struct.unpack_from("<I", self.record(emu, tank, slot))[0], 0)
+
+    def test_an_animal_among_the_fish_joins_those_in_the_file(self) -> None:
+        """Bought in play without DS Store Items: the Golden Seahorse is a fish record, the others are
+        in the file."""
+        emu = self.emulator()
+        self.place(emu, 0, animal_record(30))
+        self.place(emu, 1, animal_record(31))
+        emu.uc.mem_write(emu.state + 8, bytes(save_body({}, money=5000)))
+        emu.hook(0x00419100, emu.record("game save", args=1), 4)
+        emu.call(emu.sym("_stub_state_save"), SLOT, ecx=emu.state)
+        for money, minutes in ((5000, 3456), (9000, 4000)):               # at that very point; played on since
+            seahorse = bytearray(animal_record(22))
+            struct.pack_into("<II", seahorse, 0x14, 0, 0)
+            later = save_body({(0, 3): bytes(seahorse)}, money=money)
+            struct.pack_into("<i", later, 0x44 - 8, minutes)
+            loaded = self.load(later, files=emu.files.files)
+            fins = sorted(struct.unpack_from("<i", r, 0x50)[0] for r in self.store(loaded) if any(r))
+            self.assertEqual(fins, [22, 30, 31])
+            again = self.load(later, files=loaded.files.files)            # and not twice
+            self.assertEqual(self.store(again), self.store(loaded))
+
+    def test_a_busy_file_is_moved_aside_never_overwritten(self) -> None:
+        body = self.old_save()
+        files = self.load(body).files.files
+        emu = self.emulator(files=files)
+        emu.files.busy.add(SIDECAR)
+        emu.hook_fish_save_read(bytes(save_body({})))
+        emu.call(emu.sym("@on_state_load@12"), SLOT, ecx=emu.state)
+        self.assertEqual(emu.files.files[SIDECAR], files[SIDECAR])
+        emu.hook(0x00419100, emu.record("game save", args=1), 4)
+        emu.call(emu.sym("_stub_state_save"), SLOT, ecx=emu.state)
+        self.assertEqual(emu.files.files[SIDECAR[:-4] + ".unreadable-1.dat"], files[SIDECAR])
 
     def test_the_records_stay_until_the_file_is_written(self) -> None:
         body = self.old_save()

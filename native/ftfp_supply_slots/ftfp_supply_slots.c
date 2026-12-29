@@ -57,6 +57,7 @@
 #include <windows.h>
 #include <string.h>
 #include "../ftfp_ds_fish/install_sites.h"
+#include "../common/sidecar_guard.h"
 #include "slot_sites.h"
 #include "../common/exe_stem.h"
 
@@ -383,12 +384,18 @@ static int unpack_sidecar(const unsigned char *bytes, DWORD size) {
     return 1;
 }
 
-static int write_sidecar(int slot) {
+/* The file is written in two steps, around the game's own save: whole to "<name>.dat.tmp" before
+   it, moved over the file once the game's save is written.  When the first step fails, the game's
+   save is not written either (it fails as when its own file does not open) if anything here is
+   the player's: what was moved between the stock places and the extra ones is never in neither
+   file, and the next save tries again. */
+static int stage_sidecar(int slot) {
     wchar_t path[1024], temp[1100];
     HANDLE file;
     DWORD written;
     int ok;
     if (!sidecar_path(slot, path, 1024, 1)) return 0;
+    if (!sc_keep(path)) return 0;
     wcscpy_s(temp, 1100, path);
     wcscat_s(temp, 1100, L".tmp");
     pack_sidecar(file_bytes);
@@ -397,11 +404,19 @@ static int write_sidecar(int slot) {
     ok = WriteFile(file, file_bytes, SIDECAR_BYTES, &written, NULL) && written == SIDECAR_BYTES
          && FlushFileBuffers(file);
     CloseHandle(file);
-    if (!ok || !MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        DeleteFileW(temp);
-        return 0;
-    }
-    return 1;
+    if (!ok) DeleteFileW(temp);
+    return ok;
+}
+
+/* The staged file moved into place, or (keep = 0: the game's save failed) deleted. */
+static int commit_sidecar(int slot, int keep) {
+    wchar_t path[1024], temp[1100];
+    if (!sidecar_path(slot, path, 1024, 0)) return 0;
+    wcscpy_s(temp, 1100, path);
+    wcscat_s(temp, 1100, L".tmp");
+    if (keep && sc_replace(temp, path)) return 1;
+    DeleteFileW(temp);
+    return 0;
 }
 
 /* Keep a file that cannot be read, never delete it. */
@@ -431,7 +446,7 @@ static void read_sidecar(char *state, int slot) {
     int ok;
     reset_slots(state);
     if (!sidecar_path(slot, path, 1024, 0)) return;
-    file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    file = sc_open(path);
     if (file == INVALID_HANDLE_VALUE) return;                /* no file: a slot never saved with them */
     ok = ReadFile(file, file_bytes, sizeof file_bytes, &got, NULL) && unpack_sidecar(file_bytes, got);
     CloseHandle(file);
@@ -816,16 +831,24 @@ static int __fastcall store_buy_hook(char *store, void *edx, int it) {
 /* The save gets the stock records in their places; the file gets the extra slots as they
    are (a held one with its live record). */
 static int save_common(UINT_PTR prev, char *state, int slot) {
-    int result = 0, ours = ready(state) && is_game_slot(slot);
-    if (ours) stock_view_swap();
+    int result = 0, staged = 0, ours = ready(state) && is_game_slot(slot);
+    if (ours) {
+        __try {
+            staged = stage_sidecar(slot);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            staged = 0;
+        }
+        if (!staged && owned) return 0;
+        stock_view_swap();
+    }
     __try {
         result = CALL_PREV1(prev, state, slot);
     } __finally {
         if (ours) stock_view_swap();
     }
-    if (ours && (result & 0xFF) != 0) {
+    if (staged) {
         __try {
-            write_sidecar(slot);
+            commit_sidecar(slot, (result & 0xFF) != 0);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
         }
     }

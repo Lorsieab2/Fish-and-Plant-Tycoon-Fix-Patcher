@@ -37,6 +37,7 @@
 #include "ds_sites.h"
 #include "ds_data.h"
 #include "../common/exe_stem.h"
+#include "../common/sidecar_guard.h"
 
 #define GENE_SEAHORSE 22
 #define GENE_PC_LAST 20
@@ -340,6 +341,7 @@ static void __cdecl on_save(int slot) {
     if (!is_game_slot(slot) || state == NULL || !sidecar_path(slot, path, 1024, 1)) return;
     ds_rows_for(state);
     if (ds_rows == NULL) return;
+    if (!sc_keep(path)) return;
     wcscpy_s(temp, 1100, path);
     wcscat_s(temp, 1100, L".tmp");
     file = CreateFileW(temp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -350,7 +352,7 @@ static void __cdecl on_save(int slot) {
     if (WriteFile(file, header, sizeof header, &written, NULL) && written == sizeof header
         && WriteFile(file, ds_rows, DS_ROWS_BYTES, &written, NULL) && written == DS_ROWS_BYTES) {
         CloseHandle(file);
-        MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING);
+        if (!sc_replace(temp, path)) DeleteFileW(temp);
     } else {
         CloseHandle(file);
         DeleteFileW(temp);
@@ -404,7 +406,7 @@ static void __cdecl on_load(int slot) {
     ds_rows_for(state);
     if (ds_rows == NULL) return;
     if (sidecar_path(slot, path, 1024, 0)) {
-        file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        file = sc_open(path);
         if (file != INVALID_HANDLE_VALUE) {
             ok = ReadFile(file, header, sizeof header, &got, NULL) && got == sizeof header
                  && header[0] == SIDECAR_MAGIC && header[1] == SIDECAR_VERSION && header[2] == DS_ROWS_BYTES

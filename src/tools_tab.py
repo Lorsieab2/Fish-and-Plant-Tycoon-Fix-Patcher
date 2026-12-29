@@ -869,6 +869,7 @@ class ToolsTab:
             title = "Move Player Slot"
             try:
                 plan = save_tools.plan_move(game(), folder, item[0], slot, overwrite=replacing is not None)
+                shown = plan.signature()             # the files as they are now, before any question
             except (OSError, save_tools.SaveToolError) as exc:
                 messagebox.showerror(title, str(exc), parent=dialog)
                 return
@@ -886,7 +887,7 @@ class ToolsTab:
                 return
             try:
                 report = save_tools.move_slot(game(), folder, item[0], slot, overwrite=replacing is not None,
-                                              expected=plan.signature())
+                                              expected=shown)
             except (OSError, save_tools.SaveToolError, save_backup.BackupError) as exc:
                 self.app.status_var.set("Move Player Slot: nothing was moved.")
                 messagebox.showerror(title, str(exc), parent=dialog)
@@ -909,6 +910,7 @@ class ToolsTab:
             title = "Delete Player Slot"
             try:
                 plan = save_tools.plan_delete(game(), folder, item[0])
+                shown = plan.signature()
             except (OSError, save_tools.SaveToolError) as exc:
                 messagebox.showerror(title, str(exc), parent=dialog)
                 return
@@ -926,8 +928,8 @@ class ToolsTab:
                 return
             try:
                 report = save_tools.delete_slot(game(), folder, item[0], confirmed_list=True, confirmed_final=True,
-                                                expected=plan.signature())
-            except (OSError, save_tools.SaveToolError) as exc:
+                                                expected=shown)
+            except (OSError, save_tools.SaveToolError, save_backup.BackupError) as exc:
                 self.app.status_var.set("Delete Player Slot: nothing was deleted.")
                 messagebox.showerror(title, str(exc), parent=dialog)
                 load_slots()
