@@ -17,6 +17,7 @@ CHAINS, EVIDENCE).
 """
 from __future__ import annotations
 
+import os
 import hashlib
 import json
 import re
@@ -44,7 +45,7 @@ SETTING = "big_window"
 DLL_NAME = "Big Window.dll"
 NATIVE = ROOT / "native"
 COMMON = NATIVE / "common"
-VS_TOOLS = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231")
+VS_TOOLS = Path(os.environ.get("FTFP_MSVC_ROOT") or r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC") / "14.52.37025"
 CL = VS_TOOLS / "bin" / "Hostx64" / "x86" / "cl.exe"
 SDK = Path(r"C:\Program Files (x86)\Windows Kits\10")
 SDK_VERSION = "10.0.26100.0"

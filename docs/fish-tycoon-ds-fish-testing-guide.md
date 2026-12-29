@@ -117,6 +117,6 @@ push one step deeper.
 - Every DS fish (any DS body or DS fin, Trigger and Clown included) loses
   health at environment levels 1-2 and holds steady at level 3.
 - Saving, quitting and reloading keeps DS fish and DS species data (the file
-  `Fish Tycoon Fix Patcher Data\DS Fish <slot>.dat` beside the saves).
+  `Patcher\DS Fish <slot>.dat` beside the saves).
 - A Wasp Grouper in the tank occasionally gives a DS baby from Spotanus or
   Twin-Fin parents.

@@ -10,7 +10,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUTS = ROOT / "outputs"
-VERSION = "v1.0.38"
+VERSION = "v1.0.39"
 NAME = f"Fish-and-Plant-Tycoon-Fix-Patcher-{VERSION}.zip"
 # GitHub refuses a release asset of 2 GiB or more, and both games' HD art is about 2.4 GiB, so the release is the
 # patcher's ZIP (no HD art) plus one ZIP per game and scale ("Fish HD Art 2x", fp_hd_art.release_label), whose files
@@ -112,6 +112,7 @@ FILES = [
     "src/long_paths.py",
     "src/save_backup.py",
     "src/save_tools.py",
+    "src/side_files.py",
     "src/save_folder.py",
     "src/save_folder_window.py",
     "src/scroll_both.py",
@@ -370,6 +371,11 @@ def imported_modules(entry: str = "tycoon_fix_patcher_gui") -> set[str]:
             elif (isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "import_module"
                   and node.args and isinstance(node.args[0], ast.Constant)):
                 todo.append(str(node.args[0].value).split(".")[0])
+            elif (isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict)
+                  and any(getattr(target, "id", "").endswith("_MODULES") for target in node.targets)):
+                # a table of modules picked at run time (picture_studio.RENDERER_MODULES)
+                todo.extend(value.value for value in node.value.values if isinstance(value, ast.Constant)
+                            and isinstance(value.value, str))
     return seen
 
 

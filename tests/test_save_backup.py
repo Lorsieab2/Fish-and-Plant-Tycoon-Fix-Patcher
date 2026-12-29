@@ -127,9 +127,9 @@ class SaveBackupTests(unittest.TestCase):
     def test_back_up_and_restore_carry_the_names_file(self) -> None:
         """A long name's short form and its record in "Names <slot>.dat" go into the backup and come
         back with the slot, byte for byte (a UTF-8 short form included); the backup lists the whole name."""
-        data = self.folder / "Plant Tycoon Fix Patcher Data"
+        data = self.folder / "Patcher"
         data.mkdir(exist_ok=True)
-        (data / "Unicode Text.ini").write_text("names in any script (UTF-8).")
+        (data / "Unicode.ini").write_text("names in any script (UTF-8).")
         whole = "山田 太郎 Bartholomew Montgomery 🐟"
         save_tools.rename_slot("plant", self.folder, 2, whole, FakeProcesses())
         field = save_tools.read_slot_fields("plant", self.folder)[1]

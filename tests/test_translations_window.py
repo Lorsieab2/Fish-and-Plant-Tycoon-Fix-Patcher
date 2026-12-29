@@ -279,6 +279,23 @@ class Window(unittest.TestCase):
         editor.tree.selection_set(iid)
         editor.show_row()
 
+    def test_a_line_with_an_email_address_is_never_written(self) -> None:
+        editor = self._wrap_open(("Âge:", "Malade", ""))
+        row = next(r for r in editor.file.rows if r.english == "Sick")
+        row.translation = "ann@example.com"
+        editor.dirty = True
+        editor.save()
+        raw = editor.path.read_bytes()
+        self.assertNotIn(b"example.com", raw)
+        self.assertIn("Âge:", raw.decode("utf-8-sig"))                    # every other line is saved
+        self.assertEqual(row.translation, "ann@example.com")               # and the line stays as typed
+        self.assertIn("without the line", editor.saved.get())
+        row.translation = "Malade"
+        editor.dirty = True
+        editor.save()
+        self.assertIn("Malade", editor.path.read_text(encoding="utf-8-sig"))
+        editor.close()
+
     def test_wrap_selected_and_undo(self) -> None:
         editor = self._wrap_open(("Âge:", "", "Vous avez vendu beaucoup de poissons"))
         self._wrap_select(editor, "You have sold %d fish!")

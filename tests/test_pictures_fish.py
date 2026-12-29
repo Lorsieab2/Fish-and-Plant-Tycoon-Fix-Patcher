@@ -537,7 +537,7 @@ class SaveReaderTests(unittest.TestCase):
 
     def test_extra_tanks_v4_and_v3(self) -> None:
         make_save(self.folder, 1)
-        sidecars = self.folder / pf.SIDECAR_FOLDER
+        sidecars = self.folder / "Fish Tycoon Fix Patcher Data"
         sidecars.mkdir()
         for version in (4, 3):
             held = pf.TANK_STRIDE + (5 * pf.SLOT_STRIDE if version == 4 else 0)
@@ -575,7 +575,7 @@ class SaveReaderTests(unittest.TestCase):
             struct.pack_into("<i", state, 0x3C - 8, 9)
             struct.pack_into("<i", state, 0x44 - 8, 300)
         make_save(self.folder, 3, state_extra=fingerprint)
-        sidecars = self.folder / pf.SIDECAR_FOLDER
+        sidecars = self.folder / "Fish Tycoon Fix Patcher Data"
         sidecars.mkdir()
         records = bytearray(15 * pf.SLOT_STRIDE)
         records[0:pf.SLOT_STRIDE] = animal_record(30)                      # Tank 1
@@ -600,7 +600,7 @@ class SaveReaderTests(unittest.TestCase):
 
     def test_multiple_ornaments_copies(self) -> None:
         make_save(self.folder, 1)
-        sidecars = self.folder / pf.SIDECAR_FOLDER
+        sidecars = self.folder / "Fish Tycoon Fix Patcher Data"
         sidecars.mkdir()
         counts = [0] * 8
         records = bytearray(8 * 10 * pf.ORN_STRIDE)

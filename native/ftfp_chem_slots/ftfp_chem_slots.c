@@ -31,7 +31,7 @@
    STATE.  The save keeps its stock layout: the four stock records are in
    their places whenever the game saves (a held page-2 bottle is put back
    for the save and picked up again after it).  Page 2 and the purchase are
-   kept per slot in "Plant Tycoon Fix Patcher Data\Extra Chemical Slots
+   kept per slot in "Patcher\Chemicals
    <slot>.dat" (chem_slots_file.h), written when the game saves; Store
    Upgrades and Items.dll passes on the save, load, delete and new-game
    events.  A new game empties page 2 and forgets the purchase.

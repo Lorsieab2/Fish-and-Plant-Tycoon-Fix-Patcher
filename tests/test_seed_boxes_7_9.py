@@ -510,7 +510,7 @@ class SeedStorageTests(unittest.TestCase):
         emu.hook_import("GetModuleFileNameW", lambda e: files._put(e.arg(1), "C:\\Game\\Plant Tycoon.exe"), 12)
         return files
 
-    PATH = "C:\\Docs\\LDW\\Plant Tycoon\\Plant Tycoon Fix Patcher Data\\Seed Boxes 3.dat"
+    PATH = "C:\\Docs\\LDW\\Plant Tycoon\\Patcher\\Seeds 3.dat"
 
     def empty_chest(self, emu) -> bytes:
         at = emu.alloc(RECORDS * REC)
@@ -590,7 +590,7 @@ class BackupNamingTests(unittest.TestCase):
             self.assertEqual(save_backup.file_slot("plant", Path("Plant Tycoon Fix Patcher Data")
                                                    / f"Seed Boxes {20 + slot}.dat"), slot)    # the game's backups
         source = (ROOT / "native" / "ftfp_seed_boxes" / "ftfp_seed_boxes.c").read_text(encoding="utf-8")
-        self.assertIn('L"\\\\Seed Boxes "', source)
+        self.assertIn('L"Seed Boxes", L"Seeds", slot', source)
         self.assertIn('L".unreadable"', source)
         self.assertIn('L".tmp"', source)
 

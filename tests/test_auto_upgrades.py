@@ -294,7 +294,7 @@ class FishTests(unittest.TestCase):
         from test_ds_store_animals import Files
         emu = self.store(0)
         files = Files(emu)
-        path = "C:\\Docs\\LDW\\Fish Tycoon\\Fish Tycoon Fix Patcher Data\\Auto Upgrades 3.dat"
+        path = "C:\\Docs\\LDW\\Fish Tycoon\\Patcher\\Auto 3.dat"
         emu.uc.mem_write(emu.sym("_auto_owned"), bytes([0, 1]))
         emu.call(emu.sym("_auto_save"), 3)
         self.assertEqual(files.files[path], struct.pack("<4I", 0x55415446, 1, 0, 1))
@@ -320,7 +320,7 @@ class FishTests(unittest.TestCase):
         self.select(emu, HEALER)
         files = Files(emu)
         emu.call(emu.sym("_auto_save"), 2)
-        path = "C:\\Docs\\LDW\\Fish Tycoon\\Fish Tycoon Fix Patcher Data\\Auto Upgrades 2.dat"
+        path = "C:\\Docs\\LDW\\Fish Tycoon\\Patcher\\Auto 2.dat"
         self.assertEqual(files.files[path], struct.pack("<4I", 0x55415446, 1, 0, 0))
 
     # ------------------------------------------------------------ the effect
@@ -608,7 +608,7 @@ class PlantTests(unittest.TestCase):
         emu.hook_import("LoadLibraryW", lambda e: 0x7000, 4)
         emu.hook_import("GetModuleFileNameW",
                         lambda e: files._put(e.arg(1), "C:\\Game\\Plant Tycoon.exe"), 12)
-        path = "C:\\Docs\\LDW\\Plant Tycoon\\Plant Tycoon Fix Patcher Data\\Auto Upgrades 2.dat"
+        path = "C:\\Docs\\LDW\\Plant Tycoon\\Patcher\\Auto 2.dat"
         emu.uc.mem_write(emu.sym("_auto_owned"), b"\x01\x00")
         emu.call(emu.sym("_auto_save"), 2)
         self.assertEqual(files.files[path], struct.pack("<4I", 0x55415050, 1, 1, 0))

@@ -15,6 +15,7 @@ Virtual Families patchers).
 """
 from __future__ import annotations
 
+import os
 import hashlib
 import json
 import re
@@ -43,7 +44,7 @@ SETTING = "sharp_picture"
 DLL_NAME = "Sharp Picture.dll"
 NATIVE = ROOT / "native"
 COMMON = NATIVE / "common"
-VS_TOOLS = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025")
+VS_TOOLS = Path(os.environ.get("FTFP_MSVC_ROOT") or r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC") / "14.52.37025"
 if not (VS_TOOLS / "bin" / "Hostx64" / "x86" / "cl.exe").is_file() and VS_TOOLS.parent.is_dir():
     # a newer MSVC replaced it (as scripts/build_ftfp_sharp_picture.ps1): the newest with the x86 compiler
     _found = sorted((p for p in VS_TOOLS.parent.iterdir() if (p / "bin" / "Hostx64" / "x86" / "cl.exe").is_file()),

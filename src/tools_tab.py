@@ -84,7 +84,7 @@ HELP = {
             "the game's own 31-byte field is kept there as it is; a longer one is kept there as its "
             "short form (its start and \"...\", or \"2...\", \"3...\" when two would start alike), "
             "so a copy of the game without it still loads the save, and the whole name is kept beside "
-            "the save, in <Game> Fix Patcher Data\\Names <slot>.dat.",
+            "the save, in Patcher\\Names <slot>.dat.",
             "The game must be closed: it saves when you quit, which would put the old name back. The "
             "save folder is backed up first, as \"Backup <date> (before rename)\".",
         ],
@@ -100,7 +100,7 @@ HELP = {
             "file is empty, whatever the player list still says. A slot in use can be copied over too: "
             "it asks first (No is the default) and the player there is replaced. The replaced player's "
             "files, or anything an earlier player left on an empty slot, are not deleted but moved into "
-            "Backups\\Replaced by copy <date> - Player <n> - <name>, so nothing of them mixes in. The new "
+            "Backups\\Replaced by copy <date> - Player <n>, so nothing of them mixes in. The new "
             "name follows the "
             f"game's rules: up to 31 plain characters ({LIMIT:,} bytes where the copy has Render Unicode "
             "with In-Game Fonts or Use Unicode Font, the Names file copied with the new name's record), "
@@ -869,6 +869,7 @@ class ToolsTab:
             title = "Move Player Slot"
             try:
                 plan = save_tools.plan_move(game(), folder, item[0], slot, overwrite=replacing is not None)
+                shown = plan.signature()             # the files as they are now, before any question
             except (OSError, save_tools.SaveToolError) as exc:
                 messagebox.showerror(title, str(exc), parent=dialog)
                 return
@@ -886,7 +887,7 @@ class ToolsTab:
                 return
             try:
                 report = save_tools.move_slot(game(), folder, item[0], slot, overwrite=replacing is not None,
-                                              expected=plan.signature())
+                                              expected=shown)
             except (OSError, save_tools.SaveToolError, save_backup.BackupError) as exc:
                 self.app.status_var.set("Move Player Slot: nothing was moved.")
                 messagebox.showerror(title, str(exc), parent=dialog)
@@ -909,6 +910,7 @@ class ToolsTab:
             title = "Delete Player Slot"
             try:
                 plan = save_tools.plan_delete(game(), folder, item[0])
+                shown = plan.signature()
             except (OSError, save_tools.SaveToolError) as exc:
                 messagebox.showerror(title, str(exc), parent=dialog)
                 return
@@ -926,8 +928,8 @@ class ToolsTab:
                 return
             try:
                 report = save_tools.delete_slot(game(), folder, item[0], confirmed_list=True, confirmed_final=True,
-                                                expected=plan.signature())
-            except (OSError, save_tools.SaveToolError) as exc:
+                                                expected=shown)
+            except (OSError, save_tools.SaveToolError, save_backup.BackupError) as exc:
                 self.app.status_var.set("Delete Player Slot: nothing was deleted.")
                 messagebox.showerror(title, str(exc), parent=dialog)
                 load_slots()

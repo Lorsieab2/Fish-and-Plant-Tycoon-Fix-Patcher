@@ -1238,11 +1238,22 @@ class TranslationEditor:
         if self.file.fatal or not self.dirty:
             return
         self._after = None
+        # A line with an email address is never written, not even to this PC's own file: it is saved
+        # empty (English shows), stays in the window as typed, and is saved once the address is out.
+        held = [(row, row.translation) for row in self.file.rows if tfmt.contains_email(row.translation)]
         try:
-            self.path.write_bytes(tfmt.to_bytes(self.file))
+            for row, _text in held:
+                row.translation = ""
+            try:
+                data = tfmt.to_bytes(self.file)
+            finally:
+                for row, text in held:
+                    row.translation = text
+            self.path.write_bytes(data)
             self.dirty = False
             if hasattr(self, "saved"):
-                self.saved.set(f"Saved {self.path.name}.")
+                self.saved.set(f"Saved {self.path.name}, without the line that holds an email address."
+                               if held else f"Saved {self.path.name}.")
             if self.on_save:
                 self.on_save(self.path)
         except OSError as exc:

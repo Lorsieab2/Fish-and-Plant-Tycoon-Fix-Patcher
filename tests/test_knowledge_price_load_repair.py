@@ -141,6 +141,7 @@ class Files:
         emu.hook_import("WriteFile", self.write, 20)
         emu.hook_import("CloseHandle", lambda e: 1, 4)
         emu.hook_import("MoveFileExW", self.move, 12)
+        emu.hook_import("GetFileAttributesW", lambda e: 0x80 if e.wstring(e.arg(0)) in self.files else 0xFFFFFFFF, 4)
         emu.hook_import("DeleteFileW", self.delete, 4)
 
     def _put(self, address: int, text: str) -> int:
@@ -188,7 +189,7 @@ class Files:
         return 1
 
 
-SIDECAR = f"C:\\Docs\\LDW\\Plant Tycoon\\Plant Tycoon Fix Patcher Data\\New Flowers {SLOT}.dat"
+SIDECAR = f"C:\\Docs\\LDW\\Plant Tycoon\\Patcher\\Flowers {SLOT}.dat"
 
 
 class Harness:

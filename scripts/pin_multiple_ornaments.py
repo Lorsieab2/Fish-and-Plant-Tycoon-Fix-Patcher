@@ -50,7 +50,7 @@ SETTING = {
         "and you can throw it in the trash can. The ornament's effect (one more customer in the selling "
         "scene, and fewer \"more decor\" thoughts) comes from owning it, once, as in the stock game: copies "
         "never add to it, and throwing copies away never takes it away. Up to 10 copies per tank. The copies "
-        "are kept beside each save slot in \"Fish Tycoon Fix Patcher Data\\Ornaments <slot>.dat\"; the save "
+        "are kept beside each save slot in \"Patcher\\Ornaments <slot>.dat\"; the save "
         "itself keeps its layout."
     ),
     "warning": (

@@ -25,6 +25,7 @@ import struct
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import test_unicode_text as T
 from test_unicode_text import E, needs
@@ -33,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import save_tools  # noqa: E402
 import unicode_data  # noqa: E402
 
-SLOTS_PATH = "{docs}\\LDW\\{title} - Modded Upgrades\\{title} Fix Patcher Data\\Names {slot}.dat"
+SLOTS_PATH = "{docs}\\LDW\\{title} - Modded Upgrades\\Patcher\\Names {slot}.dat"
 NAME_BOX_BYTES = unicode_data.NAME_BOX_BYTES
 SHORT_BYTES = 32
 HEADER = b"FTFP Names 1\n"
@@ -154,7 +155,7 @@ class Game:
         as they are now (the oracle the DLL must agree with)."""
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
-            data = folder / f"{TITLE_OF[self.game]} Fix Patcher Data"
+            data = folder / "Patcher"
             data.mkdir()
             for n in range(1, 6):
                 body = self.names_file(n)
@@ -424,6 +425,37 @@ class NamesCase:
         emu.uc.reg_write(E.X.UC_X86_REG_EAX, g.state + 8)
         emu.uc.emu_start(GAMES[self.game]["save"], GAMES[self.game]["save_end"], count=2_000_000)
         self.assertEqual(emu.uc.reg_read(E.X.UC_X86_REG_ECX), g.state)       # ecx survived the sync
+
+    def test_every_name_the_files_can_hold_is_kept(self) -> None:
+        """More than the 256 records and 160 KB an earlier build had room for."""
+        names = {slot: [(f"S{slot}n{i:04d}...".encode(), f"Player {slot} number {i:04d} " + "x" * 150)
+                        for i in range(400)] for slot in range(1, 4)}
+        existing = {names_path(self.game, slot): HEADER + b"".join(record(s, w) for s, w in rows)
+                    for slot, rows in names.items()}
+        self.assertTrue(all(len(data) < 256 * 1024 for data in existing.values()))
+        with mock.patch.object(E.Emulator, "call_count", 400_000_000):
+            g = Game(self.game, existing=existing)
+        self.assertEqual(g.emu.read32(g.emu.sym("_rec_count")), 1200)
+
+    def test_a_busy_names_file_is_never_written_over(self) -> None:
+        old = HEADER + record(b"Ann~1", "Annabelle With A Very Long Name Indeed")
+        path = names_path(self.game, 2)
+        g = Game(self.game, existing={path: old})
+        g.emu.hook_import("Sleep", lambda e: 0, 4)
+        g.emu.hook_import("GetFileAttributesW", lambda e: 0x80, 4)
+        real_create, busy = g.emu.hooks[g.emu.imports["CreateFileW"]][0], {"on": True}
+
+        def create(e) -> int:
+            if busy["on"] and e.arg(1) & 0x80000000 and e.wstring(e.arg(0)) == path:
+                return 0xFFFFFFFF
+            return real_create(e)
+        g.emu.hook_import("CreateFileW", create, 28)
+        name = "Another Name That Is Longer Than Its Field"
+        short = g.type_name(name, 2).rstrip(b"\0")
+        self.assertIsNone(g.names_file(2))                    # nothing written: the old file is as it was
+        busy["on"] = False
+        self.run_save(g)
+        self.assertEqual(g.names_file(2), old + record(short, name))
 
     def test_pending_records_are_written_by_the_games_save_path(self) -> None:
         """A name whose slot is unknown, and one whose first write failed, are pending; the game's

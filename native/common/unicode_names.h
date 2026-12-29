@@ -25,7 +25,7 @@
        short form already standing for this very name is used again.
    The stock game loads such a save as always and shows the short form.
 
-   THE NAMES FILE.  The whole name goes into "<Game> Fix Patcher Data\Names <slot>.dat" beside
+   THE NAMES FILE.  The whole name goes into "Patcher\Names <slot>.dat" beside
    the save, the shared format: a header line ("FTFP Names 1"), then one record a line,
    short<TAB>room<TAB>whole<TAB>CRC-32 (8 upper-case hex digits over everything before the last
    tab), in UTF-8. Records are never removed; the first record of a short form wins; a record
@@ -54,8 +54,10 @@
 #define SHORT_BYTES 32               /* the game's field: 31 bytes and a NUL */
 #define SHORT_ROOM (SHORT_BYTES - 1)
 #define SLOTS 5
-#define NAME_RECS 256                /* records kept in memory (all slots); the files keep every one */
-#define NAME_POOL (160 * 1024)       /* their whole names */
+#include "side_path.h"
+
+#define NAME_RECS 8192               /* records kept in memory (all slots): what the five files can hold */
+#define NAME_POOL (5 * 256 * 1024)   /* their whole names (SLOTS x NAMES_FILE_MAX) */
 #define NAMES_FILE_MAX (256 * 1024)  /* the most of one Names file read and rewritten */
 #define NAME_LETTERS_MAX NAME_BOX_BYTES   /* a name of NAME_BOX_BYTES bytes has at most as many letters */
 #define LINE_MAX (8 * NAME_BOX_BYTES + 64)
@@ -85,19 +87,14 @@ static const char *rec_whole(const name_rec *r) {
 
 /* ---- the files beside the save */
 
-static wchar_t names_folder[1024];
+static wchar_t names_folder[1024];       /* the save folder */
+static const wchar_t *names_old_folder;  /* side_path.h */
 static int names_folder_ready;
 
 static int names_path(int slot, wchar_t *path) {
-    wchar_t digit[2];
-    if (!names_folder_ready || wcslen(names_folder) + 24 >= 1024) return 0;
-    digit[0] = (wchar_t)(L'0' + slot);
-    digit[1] = L'\0';
+    if (!names_folder_ready) return 0;
     wcscpy_s(path, 1024, names_folder);
-    wcscat_s(path, 1024, L"\\Names ");
-    wcscat_s(path, 1024, digit);
-    wcscat_s(path, 1024, L".dat");
-    return 1;
+    return side_path(path, 1024, names_old_folder, L"Names", L"Names", slot, L"", 1);
 }
 
 /* A record for `slot` (the first of its short form wins): the record, or NULL when memory is full. */
@@ -271,7 +268,7 @@ static int read_names_file(int slot) {
     HANDLE file;
     int n = 0;
     if (!names_path(slot, path)) return 0;
-    file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    file = sc_open(path);
     if (file == INVALID_HANDLE_VALUE) return 0;
     for (;;) {
         if (n >= NAMES_FILE_MAX) {
@@ -334,6 +331,7 @@ static int write_slot_file(int slot) {
     const int cap = NAMES_FILE_MAX + LINE_MAX;
     if (!names_path(slot, path) || wcslen(path) + 5 >= 1024) return 0;
     n = read_names_file(slot);
+    if (sc_last_busy) return 0;                         /* there but busy: kept pending, never written over */
     if (n < 0) return 0;                               /* too long to rewrite: kept pending */
     if (has_header(file_buf, n)) {
         at = n;
@@ -356,7 +354,7 @@ static int write_slot_file(int slot) {
     if (!any && at == n) return 1;
     wcscpy_s(temp, 1024, path);
     wcscat_s(temp, 1024, L".tmp");
-    if (!(write_file(temp, file_buf, at) && MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))) {
+    if (!(write_file(temp, file_buf, at) && sc_replace(temp, path))) {
         DeleteFileW(temp);
         if (!write_file(path, file_buf, at)) return 0;
     }
@@ -368,7 +366,8 @@ static int write_slot_file(int slot) {
 
 static void names_start(const wchar_t *data_folder) {
     int slot, n;
-    names_folder_ready = unicode_data_folder(data_folder, names_folder, 1024);
+    names_old_folder = data_folder;
+    names_folder_ready = unicode_save_folder(names_folder, 1024);
     for (slot = 1; slot <= SLOTS; ++slot) {
         n = read_names_file(slot);
         if (n > 0) parse_names(slot, file_buf, n);

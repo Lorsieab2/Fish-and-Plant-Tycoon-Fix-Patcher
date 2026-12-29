@@ -78,7 +78,7 @@ per tank of their own, in the DLL, and a tank full of fish still takes up to
 - an animal dropped on a tank button moves to that tank's animal records;
 - a new game clears them (`0x41AACA`).
 
-**Saved beside the save.** "Fish Tycoon Fix Patcher Data\Tank Animals
+**Saved beside the save.** "Patcher\Animals
 <slot>.dat" (next to DS Fish's "DS Fish <slot>.dat"), written whenever the
 game saves that slot, before the game writes its own file: the state's
 Save(slot) `0x419100` is reached through its vtable slot `0x4424D4` and its
@@ -474,7 +474,7 @@ to keep using them:
 
 ## Ownership and saves
 
-- the companions: "Tank Animals <slot>.dat" beside the save (above);
+- the companions: "Animals <slot>.dat" beside the save (above);
 - the rock is an ornament record, in the game's save;
 - the eggs are the slot #4 record, in the game's save.
 
@@ -523,7 +523,7 @@ to keep using them:
   selling-tank guards (they are a compare and a jump each, pinned by the
   header script).
 - Not yet checked in the running game (emulated only, tests/test_ds_store_animals.py):
-  the animals' own records and "Tank Animals <slot>.dat" (2026-10-30). The
+  the animals' own records and "Animals <slot>.dat" (2026-10-30). The
   live checks above were made when they sat in records 26-30.
 
 ## The Auto-Feeder and the Auto-Healer
@@ -549,6 +549,6 @@ Food: feeding gives +50 and costs 2 health when food would pass 100 (0x4121CB). 
 (food 100, no health lost); without it, stock. Below 5 health gains are lost; at 2 or
 less the fish starves. The game has no water quality.
 
-Ownership: "Fish Tycoon Fix Patcher Data\Auto Upgrades <slot>.dat", 16 bytes
+Ownership: "Patcher\Auto <slot>.dat", 16 bytes
 ("FTAU", version 1, feeder, healer), written before the game's save through a
 .tmp; read after a load; a new game clears both. Tests: tests/test_auto_upgrades.py.

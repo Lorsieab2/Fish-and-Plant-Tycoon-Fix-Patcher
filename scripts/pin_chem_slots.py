@@ -59,7 +59,7 @@ SETTING = experimental.mark({
         "Upgrades screen's chemicals go in the trash from page 2 too. A chemical you hold can be put on any "
         "other slot of either page: into an empty slot, onto the same chemical (the doses add up) or swapping "
         "places. The tray is shared by every greenhouse. Page 2 and the purchase are kept beside each save in "
-        "\"Plant Tycoon Fix Patcher Data\\Extra Chemical Slots <slot>.dat\"; the save itself keeps the stock "
+        "\"Patcher\\Chemicals <slot>.dat\"; the save itself keeps the stock "
         "layout. Runs as a companion DLL the game loads at start."
     ),
     "warning": (

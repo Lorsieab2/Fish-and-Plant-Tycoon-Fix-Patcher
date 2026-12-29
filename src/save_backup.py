@@ -4,7 +4,7 @@ consistent tool across the owner's patchers.
 
 Back up
     Everything in the save folder (the game's .ldw files and the patcher's
-    "<Game> Fix Patcher Data" folder) except its Backups folder is copied into
+    "Patcher" folder) except its Backups folder is copied into
     "Backups\\Backup YYYY-MM-DD HH-MM-SS" inside the same save folder. Each file
     is read back and checked against the original's size and SHA-256, and keeps
     the original's times. The copy is made under "... (in progress)" and gets
@@ -54,6 +54,7 @@ from typing import Iterator, Protocol
 
 import long_paths
 import save_tools
+import side_files
 
 BACKUPS_FOLDER = "Backups"
 BACKUP_PREFIX = "Backup "
@@ -519,7 +520,7 @@ def file_slot(game_id: str, relative: Path) -> int | str:
                 if 1 <= number - extra <= fmt.slots:
                     return number - extra
         return "unknown"
-    if relative.parts[0].casefold() == f"{fmt.title} Fix Patcher Data".casefold():
+    if side_files.is_data_folder(game_id, relative.parts[0]):
         match = _SIDE_FILE_SLOT.search(name)
         if match:
             number = int(match.group(1))

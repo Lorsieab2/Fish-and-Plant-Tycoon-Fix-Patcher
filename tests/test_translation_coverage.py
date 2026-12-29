@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 
+import side_files  # noqa: E402
 import translation_coverage as tc  # noqa: E402
 import translation_strings as ts  # noqa: E402
 
@@ -74,13 +75,15 @@ ALLOWED: dict[str, tuple[set[str], str]] = {
     "names file": ({"FTFP Names 1\n"}, "the first line of a Names <slot>.dat file, never shown in the game"),
     "font fit": ({"The quick brown fox jumps over the lazy dog 0123456789"},
                  "the sentence the DLL measures to fit a chosen font to the game font; it is never drawn"),
-    "data folder": ({"Fish Tycoon Fix Patcher Data", "Plant Tycoon Fix Patcher Data", "unreadable", "other-save"},
+    "data folder": ({"Fish Tycoon Fix Patcher Data", "Plant Tycoon Fix Patcher Data", "unreadable", "other-save"}
+                    | {name for names in side_files.OLD_NAMES.values() for pair in names.items() for name in pair},
                     "a folder or file name in Documents\\LDW"),
     "ds store log": ({"Slot ", ": played and saved without DS Store Items since; its animals are back",
-                      ": a Tank Animals file did not belong to this save; it was set aside",
-                      " animal(s) found in the save's fish records; Tank Animals.dat could not be written, so they "
+                      ": an Animals file did not belong to this save; it was set aside",
+                      ": an Animals file is in use by another program and was not read",
+                      " animal(s) found in the save's fish records; Animals.dat could not be written, so they "
                       "stay in the save until the next save",
-                      ": Tank Animals.dat could not be written; the previous one is kept"}, _LOG),
+                      ": Animals.dat could not be written; the previous one is kept"}, _LOG),
     "german": ({
         # Tank Counts
         "Fische: ", " von ", "ausgewachsen", "halbw\xfcchsig", "jung", "Tot: ", "Krank: ", "Pilzinfektion",

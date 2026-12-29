@@ -38,7 +38,7 @@
    STATE.  The save keeps its stock layout: before every save of a game
    slot the stock blocks are put back in their own places, and the three
    extra blocks are written to
-   "<Documents>\LDW\<exe name>\Fish Tycoon Fix Patcher Data\Extra Tanks <slot>.dat"
+   "<Documents>\LDW\<exe name>\Patcher\Tanks <slot>.dat"
    (beside DS Fish's data, written to a .tmp file and moved over the old
    one, so it is never half-written).  Loading a slot reads it back; a file
    that cannot be read is set aside, never deleted, and the extra tanks
@@ -50,6 +50,7 @@
 #include <windows.h>
 #include <string.h>
 #include "../ftfp_ds_fish/install_sites.h"
+#include "../common/side_path.h"
 #include "tank_sites.h"
 #include "../common/exe_stem.h"
 
@@ -282,7 +283,7 @@ static int is_game_slot(int slot) {
     return slot != 0 && slot != 0xB;          /* 0 = settings, 11 = the game's own extra record */
 }
 
-/* "<Documents>\LDW\<exe name>\Fish Tycoon Fix Patcher Data\Extra Tanks <slot>.dat",
+/* "<Documents>\LDW\<exe name>\Patcher\Tanks <slot>.dat",
    the folder the game saves in, as DS Fish's sidecar. */
 static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     wchar_t exe[MAX_PATH];
@@ -299,17 +300,7 @@ static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     wcscat_s(out, cap, L"\\LDW\\");
     wcscat_s(out, cap, name);
     if (make_folder) CreateDirectoryW(out, NULL);
-    wcscat_s(out, cap, L"\\Fish Tycoon Fix Patcher Data");
-    if (make_folder) CreateDirectoryW(out, NULL);
-    wcscat_s(out, cap, L"\\Extra Tanks ");
-    {
-        wchar_t digits[12];
-        int i = 0, v = slot;
-        do { digits[i++] = (wchar_t)(L'0' + v % 10); v /= 10; } while (v && i < 11);
-        while (i) { size_t len = wcslen(out); out[len] = digits[--i]; out[len + 1] = L'\0'; }
-    }
-    wcscat_s(out, cap, L".dat");
-    return 1;
+    return side_path(out, cap, L"Fish Tycoon Fix Patcher Data", L"Extra Tanks", L"Tanks", slot, L"", make_folder);
 }
 
 /* The file's bytes: magic, version, tank count, block size, CRC-32 of the
@@ -372,13 +363,21 @@ static int unpack_sidecar(const unsigned char *bytes, DWORD size) {
     return 1;
 }
 
-static int write_sidecar(int slot) {
+/* The file is written in two steps, around the game's own save: whole to "<name>.dat.tmp" before
+   it, moved over the file once the game's save is written.  When the first step fails, the game's
+   save is not written either (it fails as when its own file does not open) if anything here is
+   the player's: what was moved between the stock places and the extra ones is never in neither
+   file, and the next save tries again. */
+static wchar_t staged_path[1024];      /* the name staged under: the commit must not look it up again */
+
+static int stage_sidecar(int slot) {
     wchar_t path[1024], temp[1100];
     HANDLE file;
     unsigned int header[HEADER_WORDS];
     DWORD written;
     int ok;
     if (!sidecar_path(slot, path, 1024, 1)) return 0;
+    if (!sc_keep(path)) return 0;
     wcscpy_s(temp, 1100, path);
     wcscat_s(temp, 1100, L".tmp");
     pack_sidecar(header);
@@ -388,11 +387,19 @@ static int write_sidecar(int slot) {
          && WriteFile(file, store, sizeof store, &written, NULL) && written == sizeof store
          && FlushFileBuffers(file);
     CloseHandle(file);
-    if (!ok || !MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        DeleteFileW(temp);
-        return 0;
-    }
-    return 1;
+    if (!ok) DeleteFileW(temp);
+    wcscpy_s(staged_path, 1024, path);
+    return ok;
+}
+
+/* The staged file moved into place, or (keep = 0: the game's save failed) deleted. */
+static int commit_sidecar(int keep) {
+    wchar_t temp[1100];
+    wcscpy_s(temp, 1100, staged_path);
+    wcscat_s(temp, 1100, L".tmp");
+    if (keep && sc_replace(temp, staged_path)) return 1;
+    DeleteFileW(temp);
+    return 0;
 }
 
 /* Keep a file that cannot be read, never delete it. */
@@ -424,7 +431,7 @@ static void read_sidecar(char *state, int slot) {
     int ok = 0;
     reset_extras(state);
     if (!sidecar_path(slot, path, 1024, 0)) return;
-    file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    file = sc_open(path);
     if (file == INVALID_HANDLE_VALUE) return;                /* no file: a slot never saved with them */
     ok = ReadFile(file, file_bytes, sizeof file_bytes, &got, NULL) && unpack_sidecar(file_bytes, got);
     CloseHandle(file);
@@ -1115,7 +1122,7 @@ static void draw_sign_on(char *impl) {
        they follow (scene + 0x64: live, healthy, not a seahorse-type) cover
        every selling tank, and the crowd (adults / 3 in the formula at
        0x423F2E) counts the adults of every selling tank, but never more than
-       one full tank's (the tank size), so the crowd never passes the stock
+       a stock full tank's (21, with "Bigger tanks" too), so the crowd never passes the stock
        maximum;
      * the "Fish for sale" number (0x423800: adults, healthy, not a
        seahorse-type) counts every selling tank.
@@ -1204,7 +1211,9 @@ static int __fastcall thoughts_hook(char *view, void *edx) {
     return result;
 }
 
-/* The crowd (0x413C10(view, crowd)) with every selling tank's adults, at most a full tank's. */
+/* The crowd (0x413C10(view, crowd)) with every selling tank's adults, at most a stock full tank's:
+   "Bigger tanks" caps the Sale Tank's own count at 21 there too (scripts/pin_tank_expansion.py). */
+#define STOCK_TANK 21
 static int __fastcall crowd_hook(void *view, void *edx, int crowd) {
     char *state = *(char **)(UINT_PTR)STATE_GLOBAL;
     int list[EXTRA], adv, own, all;
@@ -1213,8 +1222,8 @@ static int __fastcall crowd_hook(void *view, void *edx, int crowd) {
         adv = *I(state, 0x26C);                                      /* Advertising level (0x423F43) */
         own = count_in(block(state, 2), 0);
         all = count_selling(state, 0);
-        if (all > fish_slots()) all = fish_slots();
-        if (own > fish_slots()) own = fish_slots();
+        if (all > STOCK_TANK) all = STOCK_TANK;
+        if (own > STOCK_TANK) own = STOCK_TANK;
         crowd += 2 * adv * (all / 3 - own / 3);
     }
     return CALL_PREV1(prev_crowd, view, crowd);
@@ -1260,8 +1269,9 @@ static int save_common(UINT_PTR prev, char *state, int slot) {
         unshow(state);                               /* the save gets the stock tanks in their places */
     }
     __try {
-        result = CALL_PREV1(prev, state, slot);
-        if (ours && (result & 0xFF) != 0) write_sidecar(slot);
+        int staged = ours && stage_sidecar(slot);
+        if (!ours || staged || owned == 0) result = CALL_PREV1(prev, state, slot);
+        if (staged) commit_sidecar((result & 0xFF) != 0);
     } __finally {
         if (ours && was >= 0) show(state, was);
     }

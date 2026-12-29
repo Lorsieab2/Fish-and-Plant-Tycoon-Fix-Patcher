@@ -128,6 +128,7 @@ def hook_windows(emu, game: str, present: set[str] | None = None, existing: dict
         path = e.wstring(e.arg(0))
         name = path.rsplit("\\", 1)[-1]
         ok = path.startswith(GAME_DIR[game] + "Images\\") and (present is None or name in present)
+        ok = ok or path in files["raw"] or path in files["existing"]
         return 0x20 if ok else 0xFFFFFFFF
 
     def protect(e) -> int:
@@ -202,6 +203,7 @@ def hook_windows(emu, game: str, present: set[str] | None = None, existing: dict
     emu.hook_import("LoadLibraryW", lambda e: 0x7000_0000, 4)
     emu.hook_import("GetProcAddress", lambda e: special if e.cstring(e.arg(1)) == b"SHGetSpecialFolderPathW" else 0, 8)
     emu.hook_import("CreateDirectoryW", make_folder, 8)
+    emu.hook_import("Sleep", lambda e: 0, 4)
     emu.hook_import("MoveFileExW", move, 12)
     emu.hook_import("DeleteFileW", delete, 4)
     emu.hook_import("GetTickCount", lambda e: files["tick"], 0)
@@ -227,7 +229,7 @@ DOCUMENTS = "C:\\Users\\Player\\Documents"
 
 def marker_path(game: str) -> str:
     title = tm.GAME_TITLES[game]
-    return f"{DOCUMENTS}\\LDW\\{title} - Modded Upgrades\\{title} Fix Patcher Data\\Unicode Text.ini"
+    return f"{DOCUMENTS}\\LDW\\{title} - Modded Upgrades\\Patcher\\Unicode.ini"
 
 
 DLL_BASE = 0x10000000

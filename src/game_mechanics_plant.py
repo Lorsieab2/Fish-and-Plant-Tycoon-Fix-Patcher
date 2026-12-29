@@ -720,8 +720,7 @@ TOOLS = (
                   "hand above 900 is back at 800 before the next pest roll. Dead plants and empty pots are never watered. A purchase waters every "
                   "live plant at once. Click it again on the Upgrades view and answer Yes to unpurchase "
                   "it: it stops at once, nothing it did is undone, there is no refund and buying it again "
-                  "costs the full price. Kept per save slot in \"Plant Tycoon Fix Patcher Data\\Auto "
-                  "Upgrades <slot>.dat\"; a new game starts without it."),
+                  "costs the full price. Kept per save slot in \"Patcher\\Auto <slot>.dat\"; a new game starts without it."),
                  ("extra_greenhouses", "Greenhouses 2-6 too, on screen or not."),
                  ("free_upgrades", "Automatic Sprinklers cost $0."),),
     ),
@@ -737,7 +736,7 @@ TOOLS = (
                   "Revival Potion's job), and one that dies of old age during a catch-up is left as the "
                   "game leaves it. Old age still ends a plant's life (No old age plant deaths stops "
                   "that). A purchase heals every live plant at once. Unpurchase as the sprinklers; kept "
-                  "in the same \"Auto Upgrades <slot>.dat\"."),
+                  "in the same \"Auto <slot>.dat\"."),
                  ("extra_greenhouses", "Greenhouses 2-6 too, on screen or not."),
                  ("free_upgrades", "the Auto-Healer costs $0."),),
     ),
@@ -1805,7 +1804,7 @@ EXTRA_GREENHOUSES = (
     ),
     Fact(
         "Saves: the save file keeps the stock layout (Greenhouse 1's pots). Greenhouses 2-6 are kept beside "
-        "it in \"Plant Tycoon Fix Patcher Data\\Extra Greenhouses <slot>.dat\", written with every save "
+        "it in \"Patcher\\Greenhouses <slot>.dat\", written with every save "
         "(to a temporary file, then renamed) and read back when the slot loads. A file that cannot be read "
         "is set aside as \".unreadable\" and never overwritten; deleting the slot deletes it. Switching the "
         "setting off hides Greenhouses 2-6 with their plants (they come back when it is on again), so empty "
@@ -1858,8 +1857,7 @@ EXTRA_NURSERIES = (
         "nurseries are full!\".",
     ),
     Fact(
-        "Saves: the nurseries bought are kept with the extra greenhouses in \"Plant Tycoon Fix Patcher "
-        "Data\\Extra Greenhouses <slot>.dat\". Switching the setting off brings back the stock limit of 15; "
+        "Saves: the nurseries bought are kept with the extra greenhouses in \"Patcher\\Greenhouses <slot>.dat\". Switching the setting off brings back the stock limit of 15; "
         "take plants off sale until 15 or fewer are for sale first.",
     ),
 )

@@ -50,6 +50,7 @@ import zipfile
 import breeding_pictures
 import save_tools
 import scroll_both
+import side_files
 
 TITLES = {"fish": "Fish Tycoon", "plant": "Plant Tycoon"}
 MODEL_MODULES = {"fish": "breeding_fish", "plant": "breeding_plant"}
@@ -114,10 +115,10 @@ class Extras:
     SETTINGS = {
         "fish": ("ds_fish", "DS Exclusive Fish", "FishTycoonBugFixPatchLog.json",
                  "Fish Tycoon Fix Patcher DLLs\\DS Exclusive Fish.dll",
-                 "Fish Tycoon Fix Patcher Data\\DS Fish {slot}.dat"),
+                 "DS Fish"),
         "plant": ("new_flowers", "Unused Flowers", "PlantTycoonFixPatchLog.json",
                   "Plant Tycoon Fix Patcher DLLs\\Unused Flowers.dll",
-                  "Plant Tycoon Fix Patcher Data\\New Flowers {slot}.dat"),
+                  "Flowers"),
     }
 
 
@@ -224,8 +225,8 @@ def detect_extras(game_id: str, save_folder: Path | None, slot: int | None, pare
         if (copy / dll).is_file():
             return True, f"{title} is installed in {copy}."
         return False, f"{title} is not installed in {copy}."
-    if slot is not None and (Path(save_folder) / data.format(slot=slot)).is_file():
-        return True, f"This save has {title} data ({data.format(slot=slot)})."
+    if slot is not None and side_files.path(game_id, save_folder, data, slot).is_file():
+        return True, f"This save has {title} data ({side_files.path(game_id, save_folder, data, slot).name})."
     return False, f"{title} is not on for this save (no game copy or data file shows it)."
 
 
@@ -1337,10 +1338,13 @@ class BreedingGuide:
         top = ttk.Frame(tab)
         top.pack(fill="x")
         find = None
-        if source.problem:
+        note = "" if source.problem else getattr(source, "note", "")
+        if note:
+            note = f"These pictures are read from your game copy each time; they could not be kept ({note})."
+        if source.problem or note:
             find = ttk.Button(top, text="Find game...", command=self.find_game)
             find.pack(side="right", padx=(8, 0))
-        message = ttk.Label(top, text=source.problem, foreground="#a01010", wraplength=950, justify="left")
+        message = ttk.Label(top, text=source.problem or note, foreground="#a01010", wraplength=950, justify="left")
         message.pack(side="left", anchor="w")
         area = ttk.Frame(tab)
         area.pack(fill="both", expand=True)
@@ -1422,7 +1426,7 @@ class BreedingGuide:
             row += (len(group.items) + per_row - 1) // per_row
         source.close()
         if missing and not source.problem:
-            message.configure(text=f"{missing} picture(s) could not be read from {source.copy}.")
+            message.configure(text=f"{missing} picture(s) could not be read from {source.copy}. {note}".strip())
         canvas.scrollbar = scroll
         self.pictures[tab_id] = {"groups": groups, "cells": cells, "message": message, "canvas": canvas,
                                  "cache": cache, "source": source, "find": find, "header": header,

@@ -26,11 +26,12 @@
    whenever the Seed Storage screen opens), so saves keep their stock
    layout and load as vanilla without the mod.  The two new chests and the
    six purchases are kept per slot in
-   "<save folder>\Plant Tycoon Fix Patcher Data\Seed Boxes <slot>.dat"
+   "<save folder>\Patcher\Seeds <slot>.dat"
    (version 2; a version 1 file, the Fourth-Sixth only, still loads). */
 #include <windows.h>
 #include <string.h>
 #include "../ftfp_ds_fish/install_sites.h"
+#include "../common/side_path.h"
 #include "box_sites.h"
 #include "../common/exe_stem.h"
 
@@ -267,7 +268,7 @@ int __cdecl FtfpSeedBoxesChestList(char *state, unsigned char **chests, int *row
 #define SIDECAR_VERSION 2u             /* 1: the Fourth-Sixth only (sidecar_body_v1) */
 typedef BOOL (WINAPI *special_folder_fn)(HWND, LPWSTR, int, BOOL);
 
-/* "<Documents>\LDW\<exe name>\Plant Tycoon Fix Patcher Data\Seed Boxes <slot>.dat". */
+/* "<Documents>\LDW\<exe name>\Patcher\Seeds <slot>.dat". */
 static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     wchar_t exe[MAX_PATH];
     wchar_t *name;
@@ -281,17 +282,7 @@ static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     if (wcslen(out) + wcslen(name) + 90 >= cap) return 0;
     wcscat_s(out, cap, L"\\LDW\\");
     wcscat_s(out, cap, name);
-    wcscat_s(out, cap, L"\\Plant Tycoon Fix Patcher Data");
-    if (make_folder) CreateDirectoryW(out, NULL);
-    wcscat_s(out, cap, L"\\Seed Boxes ");
-    {
-        wchar_t digits[12];
-        int i = 0, v = slot;
-        do { digits[i++] = (wchar_t)(L'0' + v % 10); v /= 10; } while (v && i < 11);
-        while (i) { size_t len = wcslen(out); out[len] = digits[--i]; out[len + 1] = L'\0'; }
-    }
-    wcscat_s(out, cap, L".dat");
-    return 1;
+    return side_path(out, cap, L"Plant Tycoon Fix Patcher Data", L"Seed Boxes", L"Seeds", slot, L"", make_folder);
 }
 
 /* Version 1: the Fourth, Fifth and Sixth (owned[0..2], owned[3] 0) and boxes 4-6. */
@@ -319,6 +310,7 @@ static void __cdecl on_save(const char *state_unused, int slot) {
     memset(body.owned, 0, sizeof body.owned);
     memcpy(body.owned, owned, EXTRA_BOXES);
     for (c = 1; c < CHESTS; ++c) memcpy(body.chest[c - 1], held[c], BOX_BYTES);   /* never resident here */
+    if (!sc_keep(path)) return;
     wcscpy_s(temp, 1100, path);
     wcscat_s(temp, 1100, L".tmp");
     file = CreateFileW(temp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -329,7 +321,7 @@ static void __cdecl on_save(const char *state_unused, int slot) {
     if (WriteFile(file, header, sizeof header, &written, NULL) && written == sizeof header
         && WriteFile(file, &body, sizeof body, &written, NULL) && written == sizeof body) {
         CloseHandle(file);
-        MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING);
+        if (!sc_replace(temp, path)) DeleteFileW(temp);
     } else {
         CloseHandle(file);
         DeleteFileW(temp);
@@ -373,7 +365,7 @@ static void __cdecl on_load(const char *state, int slot) {
     if (slot <= 0) return;
     clear_new_chests();
     if (sidecar_path(slot, path, 1024, 0)) {
-        file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        file = sc_open(path);
         if (file != INVALID_HANDLE_VALUE) {
             ok = read_sidecar(file, &body);
             CloseHandle(file);

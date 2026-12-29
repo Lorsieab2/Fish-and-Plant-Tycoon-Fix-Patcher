@@ -1,6 +1,6 @@
 /* chem_slots_file.h -- the Extra Chemical Slots file of one save slot.
 
-   "<Documents>\LDW\<exe name>\Plant Tycoon Fix Patcher Data\Extra Chemical Slots <slot>.dat":
+   "<Documents>\LDW\<exe name>\Patcher\Chemicals <slot>.dat":
    five 32-bit words (magic "PTCS", version 1, bought 0/1, records 8, record
    bytes 12), then page 2's eight records in the stock tray layout (present
    byte and three pad bytes, chemical id, doses).  It is written to a .tmp
@@ -18,6 +18,7 @@
 #include <wchar.h>
 #include <string.h>
 #include "../common/exe_stem.h"
+#include "../common/side_path.h"
 
 #define CHEM_PAGE_SLOTS 8
 #define CHEM_RECORD_BYTES 12
@@ -47,17 +48,7 @@ static int chem_file_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     if (wcslen(out) + wcslen(name) + 100 >= cap) return 0;
     wcscat_s(out, cap, L"\\LDW\\");
     wcscat_s(out, cap, name);
-    wcscat_s(out, cap, L"\\Plant Tycoon Fix Patcher Data");
-    if (make_folder) CreateDirectoryW(out, NULL);
-    wcscat_s(out, cap, L"\\Extra Chemical Slots ");
-    {
-        wchar_t digits[12];
-        int i = 0, v = slot;
-        do { digits[i++] = (wchar_t)(L'0' + v % 10); v /= 10; } while (v && i < 11);
-        while (i) { size_t len = wcslen(out); out[len] = digits[--i]; out[len + 1] = L'\0'; }
-    }
-    wcscat_s(out, cap, L".dat");
-    return 1;
+    return side_path(out, cap, L"Plant Tycoon Fix Patcher Data", L"Extra Chemical Slots", L"Chemicals", slot, L"", make_folder);
 }
 
 /* A record as the stock tray keeps it: an empty slot is all zero. */
@@ -78,6 +69,7 @@ static int chem_file_write(int slot, int owned, const chem_record *page) {
     HANDLE file;
     int ok;
     if (!chem_file_path(slot, path, 1024, 1)) return 0;
+    if (!sc_keep(path)) return 0;
     wcscpy_s(temp, 1100, path);
     wcscat_s(temp, 1100, L".tmp");
     file = CreateFileW(temp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -92,7 +84,7 @@ static int chem_file_write(int slot, int owned, const chem_record *page) {
          && written == CHEM_PAGE_SLOTS * CHEM_RECORD_BYTES
          && FlushFileBuffers(file);
     CloseHandle(file);
-    if (ok) ok = MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    if (ok) ok = sc_replace(temp, path);
     if (!ok) DeleteFileW(temp);
     return ok;
 }
@@ -127,7 +119,7 @@ static int chem_file_read(int slot, int *owned, chem_record *page) {
     *owned = 0;
     memset(page, 0, CHEM_PAGE_SLOTS * sizeof *page);
     if (!chem_file_path(slot, path, 1024, 0)) return 0;
-    file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    file = sc_open(path);
     if (file == INVALID_HANDLE_VALUE) return 0;
     ok = GetFileSizeEx(file, &size) && size.QuadPart == (LONGLONG)(sizeof header + sizeof body)
          && ReadFile(file, header, sizeof header, &got, NULL) && got == sizeof header

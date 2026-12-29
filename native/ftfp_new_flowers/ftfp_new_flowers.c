@@ -22,11 +22,12 @@
    discovered flag, reached through the game's own index arithmetic (the 15
    index sites swap the index for a flower 24-37 so the game's own read or
    write lands in these tables).  P and discovered are saved per slot in
-   "<save folder>\Plant Tycoon Fix Patcher Data\New Flowers <slot>.dat"; the
+   "<save folder>\Patcher\Flowers <slot>.dat"; the
    save itself keeps its stock layout and size. */
 #include <windows.h>
 #include <string.h>
 #include "../ftfp_ds_fish/install_sites.h"
+#include "../common/side_path.h"
 #include "flower_sites.h"
 #include "../common/exe_stem.h"
 
@@ -259,7 +260,7 @@ static const char *__cdecl species_name(int foliage, int flower) {
 #define SIDECAR_VERSION 1u
 typedef BOOL (WINAPI *special_folder_fn)(HWND, LPWSTR, int, BOOL);
 
-/* "<Documents>\LDW\<exe name>\Plant Tycoon Fix Patcher Data\New Flowers <slot>.dat". */
+/* "<Documents>\LDW\<exe name>\Patcher\Flowers <slot>.dat". */
 static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     wchar_t exe[MAX_PATH];
     wchar_t *name;
@@ -273,17 +274,7 @@ static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     if (wcslen(out) + wcslen(name) + 90 >= cap) return 0;
     wcscat_s(out, cap, L"\\LDW\\");
     wcscat_s(out, cap, name);
-    wcscat_s(out, cap, L"\\Plant Tycoon Fix Patcher Data");
-    if (make_folder) CreateDirectoryW(out, NULL);
-    wcscat_s(out, cap, L"\\New Flowers ");
-    {
-        wchar_t digits[12];
-        int i = 0, v = slot;
-        do { digits[i++] = (wchar_t)(L'0' + v % 10); v /= 10; } while (v && i < 11);
-        while (i) { size_t len = wcslen(out); out[len] = digits[--i]; out[len + 1] = L'\0'; }
-    }
-    wcscat_s(out, cap, L".dat");
-    return 1;
+    return side_path(out, cap, L"Plant Tycoon Fix Patcher Data", L"New Flowers", L"Flowers", slot, L"", make_folder);
 }
 
 typedef struct sidecar_body {
@@ -299,6 +290,7 @@ static void __cdecl on_save(int slot) {
     if (slot <= 0 || !sidecar_path(slot, path, 1024, 1)) return;
     memcpy(body.price, price, sizeof price);
     memcpy(body.discovered, discovered, sizeof discovered);
+    if (!sc_keep(path)) return;
     wcscpy_s(temp, 1100, path);
     wcscat_s(temp, 1100, L".tmp");
     file = CreateFileW(temp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -309,7 +301,7 @@ static void __cdecl on_save(int slot) {
     if (WriteFile(file, header, sizeof header, &written, NULL) && written == sizeof header
         && WriteFile(file, &body, sizeof body, &written, NULL) && written == sizeof body) {
         CloseHandle(file);
-        MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING);
+        if (!sc_replace(temp, path)) DeleteFileW(temp);
     } else {
         CloseHandle(file);
         DeleteFileW(temp);
@@ -326,7 +318,7 @@ static void __cdecl on_load(const char *state, int slot) {
     static sidecar_body body;
     if (slot <= 0) return;
     if (sidecar_path(slot, path, 1024, 0)) {
-        file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        file = sc_open(path);
         if (file != INVALID_HANDLE_VALUE) {
             ok = ReadFile(file, header, sizeof header, &got, NULL) && got == sizeof header
                  && header[0] == SIDECAR_MAGIC && header[1] == SIDECAR_VERSION && header[2] == sizeof body

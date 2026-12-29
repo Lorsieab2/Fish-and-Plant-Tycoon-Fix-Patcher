@@ -41,6 +41,7 @@ import random
 import struct
 
 import pictures_plant_data as D
+import side_files
 import picture_image as pi
 from picture_image import (Draw, Field, Image, Option, PictureError, SavedItem, Sheets, Subject,
                            decode_png)
@@ -788,7 +789,7 @@ def save_path(save_folder, slot: int) -> Path:
 
 
 def sidecar_path(save_folder, slot: int) -> Path:
-    return Path(save_folder) / "Plant Tycoon Fix Patcher Data" / f"Extra Greenhouses {int(slot)}.dat"
+    return side_files.path("plant", save_folder, "Greenhouses", slot)
 
 
 # ------------------------------------------------------------------ decorations, bugs and pots

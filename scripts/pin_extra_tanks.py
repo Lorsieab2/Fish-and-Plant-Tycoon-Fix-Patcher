@@ -57,8 +57,7 @@ SETTING = {
         "Sale! sign and its fish sell together with the Sale Tank's, through the game's own sale (one sale a "
         "second, the same prices and odds, and never a bigger crowd than the stock game's most). "
         "Runs as a companion DLL the game loads at start; the save files keep their stock layout, and each "
-        "save slot keeps its extra tanks, with their store animals and For sale buttons, in \"Fish Tycoon Fix "
-        "Patcher Data\\Extra Tanks <slot>.dat\" beside the saves. Needs DS Store Items, which it turns on (the "
+        "save slot keeps its extra tanks, with their store animals and For sale buttons, in \"Patcher\\Tanks <slot>.dat\" beside the saves. Needs DS Store Items, which it turns on (the "
         "Upgrades screen it is sold on)."
     ),
     "warning": (

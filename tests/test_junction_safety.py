@@ -150,11 +150,28 @@ class SlotWalkTests(Base):
                     (self.outside / name).write_bytes(b"not ours")
                 junction(data, self.outside)
                 self.assertEqual([p for p in save_tools.slot_files(game_id, folder, 2) if p.parent == data], [])
-                self.assertEqual(save_tools._slot_side_files(fmt, folder, 2), [])
-                self.assertEqual(save_tools._slot_side_files(fmt, folder, 3), [])
+                self.assertEqual(save_tools._slot_side_files(game_id, folder, 2), [])
+                self.assertEqual(save_tools._slot_side_files(game_id, folder, 3), [])
                 save_tools.copy_slot(game_id, folder, 2, 3, "Bo Again", NoGame(), overwrite=True)   # Cy replaced
                 self.assertEqual(sorted(p.name for p in self.outside.iterdir()), ["Extra Tanks 2.dat", "Extra Tanks 3.dat"])
                 self.assertEqual((self.outside / "Extra Tanks 3.dat").read_bytes(), b"not ours")
+
+    def test_nothing_is_written_through_a_linked_patcher_folder(self) -> None:
+        """The files are still in the old folder and "Patcher", where a copy would go, is a junction."""
+        from test_save_tools import NoGame
+        for game_id in save_tools.FORMATS:
+            with self.subTest(game=game_id):
+                self.outside = Path(tempfile.mkdtemp(dir=self.root))
+                folder, _data = self.make(game_id)
+                (self.outside / "Tanks 3.dat").write_bytes(b"not ours")
+                junction(folder / "Patcher", self.outside)
+                before = {p.name: p.read_bytes() for p in folder.iterdir() if p.is_file()}
+                with self.assertRaises(save_tools.SaveToolError):
+                    save_tools.copy_slot(game_id, folder, 2, 3, "Bo Again", NoGame(), overwrite=True)
+                with self.assertRaises(save_tools.SaveToolError):
+                    save_tools.rename_slot(game_id, folder, 2, "Bob", NoGame())
+                self.assertEqual({p.name: p.read_bytes() for p in self.outside.iterdir()}, {"Tanks 3.dat": b"not ours"})
+                self.assertEqual({p.name: p.read_bytes() for p in folder.iterdir() if p.is_file()}, before)
 
     def test_delete_slot_sends_nothing_from_outside(self) -> None:
         from test_save_tools import NoGame

@@ -96,7 +96,7 @@ def make_sidecar(folder: Path, slot: int, discovered: dict[tuple[int, int], int]
             rows[at: at + len(text)] = text
             struct.pack_into("<ii", rows, at + bf.ENTRY_PRICE, discovered.get((body, fin), -1),
                              bf.base_price(body, fin))
-    data_folder = folder / bf.SIDECAR_FOLDER
+    data_folder = folder / "Fish Tycoon Fix Patcher Data"
     data_folder.mkdir(exist_ok=True)
     path = data_folder / f"DS Fish {slot}.dat"
     path.write_bytes(struct.pack("<3I", bf.SIDECAR_MAGIC, bf.SIDECAR_VERSION, bf.DS_ROWS_BYTES) + bytes(rows))

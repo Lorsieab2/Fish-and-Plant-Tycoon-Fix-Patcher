@@ -46,9 +46,9 @@ SETTING = {
         "move: drop the eel on its rock to send it home, and drag it out by its head. Trashing "
         "the eel trashes its rock, and the other way round. The animals never take a fish's "
         "place: each tank has 5 animal places of its own, the Golden Seahorse's included, kept "
-        "beside the save in \"Tank Animals <slot>.dat\" (a save from an earlier build has its animals "
+        "beside the save in \"Animals <slot>.dat\" (a save from an earlier build has its animals "
         "moved there the first time it loads); with 3 extra tanks, the animals in Tanks 4-6 move with "
-        "their tank and are kept with it in \"Extra Tanks <slot>.dat\". "
+        "their tank and are kept with it in \"Tanks <slot>.dat\". "
         "Exotic Fish Eggs ($2300) hatch only the DS-exclusive bodies and fins. The Radioactive "
         "Growth Hormone ($10,000, 3 doses) is a green Growth Hormone used the same way, on every "
         "live fish in the tank you use it on, any age: each pregnant one "
@@ -77,7 +77,7 @@ SETTING = {
         "cures fungus and ick (each cure counts under Fish Cured) and keeps health at 100. Neither "
         "touches a dead fish. Unpurchase: click an owned one again and answer Yes; it switches off at "
         "once, with no refund (buying it again costs the full price). Ownership is kept beside the save "
-        "in \"Auto Upgrades <slot>.dat\"; a new game starts without them. The Golden "
+        "in \"Auto <slot>.dat\"; a new game starts without them. The Golden "
         "Seahorse keeps its PC effects and gains its DS one. Every supply slot (the stock four, and the "
         "extra ones with Extra supply slots) shows a tooltip while the mouse is over it, in the game's own "
         "hint box: the item's name and what is left of it, as the game will spend it (doses, the Unknown "
@@ -85,7 +85,7 @@ SETTING = {
     ),
     "warning": (
         "Turning this off hides the store animals and the Golden Seahorse: they wait in "
-        "\"Tank Animals <slot>.dat\" beside the save and come back when it is on again. The eel's "
+        "\"Animals <slot>.dat\" beside the save and come back when it is on again. The eel's "
         "rock stays in the tank as a sprite the game cannot draw; trash the eel (its rock goes "
         "with it) before switching it off if you mind."
     ),

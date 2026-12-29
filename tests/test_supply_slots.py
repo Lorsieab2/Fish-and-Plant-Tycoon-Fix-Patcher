@@ -998,7 +998,7 @@ class UpgradesScreenItem(unittest.TestCase):
 
 @unittest.skipUnless(ready(), "needs Unicorn, MSVC, the vanilla Fish Tycoon.exe and the built DLL")
 class SavesAndSidecar(unittest.TestCase):
-    PATH = "C:\\Docs\\LDW\\Fish Tycoon - Modded Upgrades\\Fish Tycoon Fix Patcher Data\\Extra Supply Slots 3.dat"
+    PATH = "C:\\Docs\\LDW\\Fish Tycoon - Modded Upgrades\\Patcher\\Supplies 3.dat"
 
     def rig(self):
         from test_extra_tanks import FakeFiles
@@ -1029,6 +1029,27 @@ class SavesAndSidecar(unittest.TestCase):
         self.assertEqual(rig.r("_owned"), 1)
         self.assertEqual(rig.r("_page"), 0, "a loaded game opens on page 1")
         self.assertEqual(rig.r("_owner"), rig.state)
+
+    def test_the_first_save_after_a_busy_old_named_file_is_whole(self) -> None:
+        rig, files = self.rig()
+        old = self.PATH.replace("Patcher\\Supplies", "Fish Tycoon Fix Patcher Data\\Extra Supply Slots")
+        rig.emu.call(rig.sym["@save_slot_hook@12"], 3, ecx=rig.state)
+        data = files.files.pop(self.PATH)
+        files.files[old] = data
+        files.busy[old] = 1000
+        rig.emu.hook_import("MoveFileExW", lambda e: 0, 12)              # in use: not renamed either
+        rig.emu.call(rig.sym["@load_hook@12"], 3, ecx=rig.state)
+        rig.emu.hook_import("MoveFileExW", files._move, 12)
+        files.busy.clear()
+        rig.w("_owned", 1)
+        rig.put_extra(5, record(6, 2))
+        rig.emu.call(rig.sym["@save_slot_hook@12"], 3, ecx=rig.state)
+        self.assertEqual(files.files[old[:-4] + ".unreadable-1.dat"], data)
+        self.assertEqual(len(files.files), 2, "no .tmp is left")
+        rig.put_extra(5, EMPTY)
+        rig.emu.call(rig.sym["@load_hook@12"], 3, ecx=rig.state)
+        self.assertEqual(rig.extra(5), record(6, 2))
+        self.assertIn(self.PATH, files.files)
 
     def test_a_save_while_an_extra_slot_is_held(self) -> None:
         """Quitting with an extra slot's item in the hand: the save gets the stock slots in their own
@@ -1073,6 +1094,15 @@ class SavesAndSidecar(unittest.TestCase):
         self.assertEqual(rig.extra(1), EMPTY)
         self.assertEqual(rig.r("_owned"), 0, "a new game has not bought them")
         self.assertIn(("stock new game",), rig.calls)
+
+    def test_the_game_does_not_save_when_the_slots_cannot_be_written(self) -> None:
+        for owned in (0, 1):
+            rig, files = self.rig()
+            files.fail.add(self.PATH + ".tmp")
+            rig.w("_owned", owned)
+            result = rig.emu.call(rig.sym["@save_slot_hook@12"], 3, ecx=rig.state) & 0xFF
+            self.assertEqual((result, len(rig.saved)), (0, 0) if owned else (1, 1))
+            self.assertEqual(files.files, {})
 
     def test_a_failed_game_save_writes_no_sidecar(self) -> None:
         rig, files = self.rig()

@@ -1300,11 +1300,14 @@ class App(tk.Tk):
             scale.configure(state="normal" if ai else "disabled", foreground="#000000" if ai else "#999999")
 
     def _picture_changed(self, gid: str) -> None:
+        before = picture_image.hd_scales.get(gid)
         self._save_settings()
         share_hd_art(self)
         self._picture_strength_state(gid)
         pane = vars(self).get("picture_previews", {}).get(gid)
         if pane is not None:
+            if picture_image.hd_scales.get(gid) != before:
+                pane._cache = {}          # the scene is drawn from the HD art too: made again
             pane.changed()
 
     def _build_tools_tab(self, tab: ttk.Frame) -> None:

@@ -2,7 +2,7 @@
 
 A modded copy is staged beside the chosen location and a save backup nests
 inside its save folder ("...\\Backups\\Backup <date> (before restore) (in
-progress)\\<Game> Fix Patcher Data\\..."), so with a deep location or a long
+progress)\\Patcher\\..."), so with a deep location or a long
 user name a full path can pass 260 characters, where plain Windows file calls
 fail with "path too long". The extended-length form ("\\\\?\\C:\\..." or
 "\\\\?\\UNC\\server\\share\\...") lifts that limit to about 32,000 characters,

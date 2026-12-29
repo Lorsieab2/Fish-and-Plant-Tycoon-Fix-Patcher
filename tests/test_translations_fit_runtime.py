@@ -201,6 +201,23 @@ class Fitting(unittest.TestCase):
         self.assertLessEqual(self.fonts.size(0, got)[0], limit.width)
         self.assertTrue("Einstellungsmöglichkeiten des Spiels Einstellungsmöglichkeiten des Spiels Einstellungsmöglichkeiten des Spiels Einstellungsmöglichkeiten des Spiels ".encode("cp1252").startswith(got[:-3]))
 
+    def test_a_cut_never_splits_a_letter_from_its_marks(self) -> None:
+        """Burmese, Khmer and Devanagari: the cut line ends at a whole user-perceived character."""
+        import unicode_data
+        english = self.english("plant", 0x9)
+        for word in ("ကြိုက်နှစ်သက်သည်", "ស្រឡាញ់ត្រីនិងរុក្ខជាតិ", "क्षत्रियस्वास्थ्य"):
+            text = word * 12
+            got = self.one("plant", 0x9, english, text, utf8=True).decode("utf-8")
+            if got == english:
+                continue
+            self.assertTrue(got.endswith("..."), got)
+            clusters, at, ends = unicode_data.graphemes(text), 0, {0}
+            for c in clusters:
+                at += len(c)
+                ends.add(at)
+            self.assertTrue(text.startswith(got[:-3]))
+            self.assertIn(len(got) - 3, ends, got)
+
     def test_a_short_line_is_left_alone(self) -> None:
         english = self.english("plant", 0x9)
         self.assertEqual(self.one("plant", 0x9, english, "Optionen"), b"Optionen")

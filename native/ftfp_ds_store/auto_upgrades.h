@@ -51,8 +51,7 @@
    is dying, and is left to die).  On a purchase every live fish of every
    tank gets the same at once.
 
-   OWNED.  Per save slot, "<save folder>\Fish Tycoon Fix Patcher Data\Auto
-   Upgrades <slot>.dat", written whenever the game saves that slot (before
+   OWNED.  Per save slot, "<save folder>\Patcher\Auto <slot>.dat", written whenever the game saves that slot (before
    its own file), atomically (a .tmp file renamed over the old one); a new
    game owns neither; an unreadable file is set aside (".unreadable") and owns
    neither. */
@@ -150,7 +149,7 @@ static const char *auto_owned_line(int item) {
 #define AUTO_MAGIC 0x55415446u              /* "FTAU" */
 #define AUTO_VERSION 1u
 
-/* "<Documents>\LDW\<exe name>\Fish Tycoon Fix Patcher Data\Auto Upgrades <slot>.dat". */
+/* "<Documents>\LDW\<exe name>\Patcher\Auto <slot>.dat". */
 static int auto_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     wchar_t exe[MAX_PATH];
     wchar_t *name;
@@ -158,9 +157,6 @@ static int auto_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     special_fn special;
     HMODULE shell = GetModuleHandleW(L"shell32.dll");
     DWORD n = GetModuleFileNameW(NULL, exe, MAX_PATH);
-    wchar_t digits[12];
-    int d = 0;
-    unsigned int v = (unsigned int)slot;
     if (shell == NULL) shell = LoadLibraryW(L"shell32.dll");
     if (shell == NULL || n == 0 || n >= MAX_PATH) return 0;
     special = (special_fn)GetProcAddress(shell, "SHGetSpecialFolderPathW");
@@ -169,13 +165,7 @@ static int auto_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     if (wcslen(out) + wcslen(name) + 96 >= cap) return 0;
     wcscat_s(out, cap, L"\\LDW\\");
     wcscat_s(out, cap, name);
-    wcscat_s(out, cap, L"\\Fish Tycoon Fix Patcher Data");
-    if (make_folder) CreateDirectoryW(out, NULL);
-    wcscat_s(out, cap, L"\\Auto Upgrades ");
-    do { digits[d++] = (wchar_t)(L'0' + v % 10); v /= 10; } while (v && d < 11);
-    while (d) { size_t len = wcslen(out); out[len] = digits[--d]; out[len + 1] = L'\0'; }
-    wcscat_s(out, cap, L".dat");
-    return 1;
+    return side_path(out, cap, L"Fish Tycoon Fix Patcher Data", L"Auto Upgrades", L"Auto", slot, L"", make_folder);
 }
 
 __declspec(noinline) static void auto_save(int slot) {
@@ -184,6 +174,7 @@ __declspec(noinline) static void auto_save(int slot) {
     DWORD body[4], written = 0;
     int ok;
     if (!auto_path(slot, path, 1024, 1)) return;
+    if (!sc_keep(path)) return;
     wcscpy_s(temp, 1100, path);
     wcscat_s(temp, 1100, L".tmp");
     body[0] = AUTO_MAGIC;
@@ -194,8 +185,7 @@ __declspec(noinline) static void auto_save(int slot) {
     if (file == INVALID_HANDLE_VALUE) return;
     ok = WriteFile(file, body, sizeof body, &written, NULL) && written == sizeof body && FlushFileBuffers(file);
     CloseHandle(file);
-    if (ok) MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
-    else DeleteFileW(temp);
+    if (!ok || !sc_replace(temp, path)) DeleteFileW(temp);
 }
 
 __declspec(noinline) static void auto_load(int slot) {
@@ -206,7 +196,7 @@ __declspec(noinline) static void auto_load(int slot) {
     int ok;
     auto_owned[AUTO_FEEDER] = auto_owned[AUTO_HEALER] = 0;
     if (!auto_path(slot, path, 1024, 0)) return;
-    file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    file = sc_open(path);
     if (file == INVALID_HANDLE_VALUE) return;                    /* a save from before: owns neither */
     ok = ReadFile(file, body, sizeof body, &got, NULL) && got == sizeof body
          && ReadFile(file, &probe, 1, &extra, NULL) && extra == 0

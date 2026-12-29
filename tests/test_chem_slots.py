@@ -49,7 +49,7 @@ SHEET_CHEMICALS = 0xB3
 SOUND_BUTTON, SOUND_DROP, TRASH_BIN = 0x0C, 0x0D, 0x23
 DOCS = "C:\\Docs"
 EXE_PATH = "C:\\Games\\Plant Tycoon\\Plant Tycoon.exe"
-SIDECAR = DOCS + "\\LDW\\Plant Tycoon\\Plant Tycoon Fix Patcher Data\\Extra Chemical Slots {}.dat"
+SIDECAR = DOCS + "\\LDW\\Plant Tycoon\\Patcher\\Chemicals {}.dat"
 
 # Page 1: slot i drawn at (2 + 45 i, 173), hit x 20..47 + 45 i, y 173..253 (0x4165A0 / 0x416650).
 # Page 2: the same columns, row 1 drawn at y 126 (hit 136..184), row 2 at 173 (hit 185..253).
@@ -90,6 +90,9 @@ class FakeFiles:
         emu.hook(self.special, self._special, 16)
         hook("GetModuleFileNameW", self._exe_name, 12)
         hook("CreateDirectoryW", lambda e: 1, 8)
+        self.busy: set[str] = set()                          # paths another program holds
+        hook("GetFileAttributesW", lambda e: 0x80 if e.wstring(e.arg(0)) in self.files else 0xFFFFFFFF, 4)
+        hook("Sleep", lambda e: 0, 4)
         hook("CreateFileW", self._create, 28)
         hook("WriteFile", self._write, 20)
         hook("ReadFile", self._read, 20)
@@ -110,7 +113,7 @@ class FakeFiles:
 
     def _create(self, e) -> int:
         path, disposition = e.wstring(e.arg(0)), e.arg(4)
-        if disposition == 3 and path not in self.files:      # OPEN_EXISTING
+        if disposition == 3 and (path not in self.files or path in self.busy):      # OPEN_EXISTING
             return 0xFFFFFFFF
         if disposition == 2:                                 # CREATE_ALWAYS
             self.files[path] = b""
@@ -916,6 +919,16 @@ class SidecarTests(ChemSlotsCase):
             g = self.game(slot=4, files={SIDECAR.format(4): bad})
             self.assertEqual((g.call("_FtfpChemSlotsOwned"), g.page2()), (0, [None] * 8))
             self.assertEqual(g.files.files.get(SIDECAR.format(4) + ".unreadable-1"), bad)     # set aside, kept
+
+    def test_a_busy_file_is_moved_aside_never_overwritten(self) -> None:
+        name, page = SIDECAR.format(4), sidecar(1, [(30, 2)] + [None] * 7)
+        g = self.game(slot=2, files={name: page})
+        g.files.busy.add(name)
+        g.load(4)
+        self.assertEqual(g.files.files[name], page)
+        g.save(4)
+        self.assertEqual(g.files.files[name[:-4] + ".unreadable-1.dat"], page)
+        self.assertIn(name, g.files.files)
 
     def test_the_muta_chemicals_load_and_show_their_names(self) -> None:
         # 48 and 49 are chemicals (their sheet rows 21 and 22); 40-47 are rows of other pictures.

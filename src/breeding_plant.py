@@ -74,6 +74,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from breeding_guide import Part, Prices, Species        # the interface's dataclasses, defined once
+import side_files
 
 
 GAME = "plant"
@@ -753,7 +754,7 @@ SIDECAR_BODY = 24 * 14 * 4 + 24 * 14     # price[24][14] then discovered[24][14]
 
 def discovered(save_folder, slot: int, extras: bool) -> set[tuple[int, int]]:
     """The species slot `slot`'s save ("Plant Tycoon<slot>.ldw") has discovered; with Unused Flowers,
-    also its "Plant Tycoon Fix Patcher Data\\New Flowers <slot>.dat". The game's only discovery
+    also its "Patcher\\Flowers <slot>.dat". The game's only discovery
     record is this byte per species, state + 0x64 + foliage x 24 + flower, set to 1 at exactly two
     places: a plant reaching maturity (0x42E2C4) and a Mutation Liquid dose (0x426F11); the
     Unused Flowers DLL hooks both (mark_discovered) into its own discovered[24][14], which it
@@ -765,7 +766,7 @@ def discovered(save_folder, slot: int, extras: bool) -> set[tuple[int, int]]:
     base = SAVE_HEADER + DISCOVERED_STATE - 8
     found = {(f, fl) for f in STOCK_FOLIAGES for fl in STOCK_FLOWERS if data[base + f * 24 + fl]}
     if extras:
-        side = folder / "Plant Tycoon Fix Patcher Data" / f"New Flowers {int(slot)}.dat"
+        side = side_files.path("plant", folder, "Flowers", slot)
         if side.is_file():
             raw = side.read_bytes()
             if len(raw) == 12 + SIDECAR_BODY and struct.unpack_from("<3I", raw) == (SIDECAR_MAGIC, SIDECAR_VERSION, SIDECAR_BODY):

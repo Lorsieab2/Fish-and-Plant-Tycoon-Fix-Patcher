@@ -54,6 +54,38 @@ class LongPathTests(unittest.TestCase):
         self.assertEqual(long_paths.plain(long_paths.extended(self.root)), Path(os.path.abspath(self.root)))
 
     @unittest.skipUnless(os.name == "nt", "the 260-character limit is Windows'")
+    def test_an_unrecognized_output_past_260_characters_is_refused(self) -> None:
+        import fish_patcher
+        for game, engine in (("fish", fish_patcher), ("plant", plant_patcher)):
+            output = self.deep("My own folder")
+            long_paths.extended(output).mkdir(parents=True, exist_ok=True)
+            (long_paths.extended(output) / "my notes.txt").write_text("mine", encoding="utf-8")
+            with self.assertRaises(engine.PatchError) as caught:
+                engine.refuse_unrecognized_output(output, combined.load_manifest(game))
+            self.assertNotIn("\\\\?\\", str(caught.exception))
+
+    @unittest.skipUnless(os.name == "nt", "the 260-character limit is Windows'")
+    def test_files_set_aside_past_260_characters(self) -> None:
+        """Copy and move over a player: the set-aside folder's names are the longest ones."""
+        from test_save_tools import NoGame, make_folder
+        base = self.root
+        while len(str(base)) < 150:
+            base = base / "a folder with a name"
+        long_paths.extended(base).mkdir(parents=True, exist_ok=True)
+        for how in ("copy", "move"):
+            folder = make_folder(base / how, "fish", ["Ana", "Bo", "A player with a fairly long name"], "Fish Tycoon")
+            data = folder / "Fish Tycoon Fix Patcher Data"
+            long_paths.extended(data).mkdir(exist_ok=True)
+            (long_paths.extended(data) / "Extra Tanks 3.dat").write_bytes(b"three")
+            if how == "copy":
+                report = save_tools.copy_slot("fish", folder, 1, 3, "Ana Two", NoGame(), overwrite=True)
+            else:
+                report = save_tools.move_slot("fish", folder, 1, 3, NoGame(), overwrite=True)
+            kept = Path(report["set_aside"]) / data.name / "Extra Tanks 3.dat"
+            self.assertGreater(len(str(kept)), 260)
+            self.assertEqual(long_paths.extended(kept).read_bytes(), b"three")
+
+    @unittest.skipUnless(os.name == "nt", "the 260-character limit is Windows'")
     def test_backup_and_restore_in_a_save_folder_past_260_characters(self) -> None:
         fmt = save_tools.FORMATS["plant"]
         folder = self.deep("Plant Tycoon - Modded")

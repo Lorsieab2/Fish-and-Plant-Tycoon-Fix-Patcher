@@ -112,7 +112,7 @@ slot `0x4424D0` = `0x41AE70`. Both are also called virtually from
 list) and `0x41ACA6`-`0x41ADFA`, and directly at `0x41A663` (quitting). The
 save has no spare room for three more blocks (84 KB), so **the extra tanks
 live in a sidecar**: `Documents\LDW\<exe name>\Fish Tycoon Fix Patcher
-Data\Extra Tanks <slot>.dat`, beside DS Fish's.
+Data\Tanks <slot>.dat`, beside DS Fish's.
 
 ### Every loop over tanks
 

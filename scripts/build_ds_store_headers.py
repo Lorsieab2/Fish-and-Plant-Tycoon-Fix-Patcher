@@ -63,7 +63,7 @@ SITES = [
     # The tank's info panel asks the species table for the held fish's name; seahorse-type
     # animals have none there, so the DLL names them.
     ("held_name", 0x41DA0A, ["call 0x419290"]),
-    # The animals live in the DLL's own records (saved in "Tank Animals <slot>.dat"): the two loops
+    # The animals live in the DLL's own records (saved in "Animals <slot>.dat"): the two loops
     # that build and refresh the swimming fish (the view) go on from the last fish slot to the
     # tank's animals at their `jl` back to the top (the bound itself, 21 or 30 with "Bigger tanks",
     # stays the setting's), and the state's Save(slot) writes the animals' file first.

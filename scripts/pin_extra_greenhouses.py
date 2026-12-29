@@ -61,7 +61,7 @@ GREENHOUSES = {
         "take from a plant are carried along, and tools, chemicals and tray seeds stay in your hand. Plants "
         "tagged for sale in any greenhouse go to the nursery; without 5 extra nurseries the game's limit holds: "
         "at most 15 plants are for sale at once, counting every greenhouse. Greenhouses 2-6 are kept beside "
-        "each save in \"Plant Tycoon Fix Patcher Data\\Extra Greenhouses <slot>.dat\"; the save itself keeps "
+        "each save in \"Patcher\\Greenhouses <slot>.dat\"; the save itself keeps "
         "the stock layout. Runs as a companion DLL the game loads at start."
     ),
     "warning": (
@@ -94,8 +94,7 @@ NURSERIES = {
         "the screen says \"Nursery 2 of 3\". Plants are tagged for sale in the greenhouse as in the stock game "
         "and fill the nurseries in order: Nursery 1 first (a Greenhouse 1 plant at its own pot's spot, as in "
         "the stock game), then Nursery 2, and so on. While you are in the nursery, all of them sell at once "
-        "through the game's own buy roll; away from it nothing sells, as in the stock game. Kept beside each save with the extra greenhouses in \"Plant Tycoon Fix Patcher "
-        "Data\\Extra Greenhouses <slot>.dat\". Runs as a companion DLL the game loads at start."
+        "through the game's own buy roll; away from it nothing sells, as in the stock game. Kept beside each save with the extra greenhouses in \"Patcher\\Greenhouses <slot>.dat\". Runs as a companion DLL the game loads at start."
     ),
     "warning": (
         "Before switching it off, take plants off sale until 15 or fewer are for sale; the nurseries you "

@@ -8,7 +8,7 @@ An offline Windows patcher combining the current Fish Tycoon Fix Patcher and
 Plant Tycoon Fix Patcher in the same player-facing format as the Virtual
 Villagers Fun Patcher.
 
-Current release: **v1.0.38**. See [CHANGELOG.md](CHANGELOG.md) for what each
+Current release: **v1.0.39**. See [CHANGELOG.md](CHANGELOG.md) for what each
 version changed.
 
 ## Supported copies
@@ -122,8 +122,7 @@ program that uses it, such as the other Last Day of Work patchers.
   (`Fish Tycoon Fix Patcher DLLs\Extra Tanks.dll`), in the "Modded Upgrades"
   copy; the saves keep their stock layout and each save slot keeps its extra
   tanks, with their DS store animals and For sale buttons, and how many are
-  bought, in `Fish Tycoon Fix Patcher Data\Extra
-  Tanks <slot>.dat` beside the saves; a new game starts with none. Empty the
+  bought, in `Patcher\Tanks <slot>.dat` beside the saves; a new game starts with none. Empty the
   three tanks before turning it off again. Design and the emulated checks:
   [docs/fish-tycoon-extra-tanks-design.md](docs/fish-tycoon-extra-tanks-design.md).
   Pictures: [docs/images/extra-tanks-extra-page.png](docs/images/extra-tanks-extra-page.png).
@@ -217,7 +216,7 @@ program that uses it, such as the other Last Day of Work patchers.
   to keep its health, like the PC's rare fish. It runs as a companion DLL the game loads at
   start (`Fish Tycoon Fix Patcher DLLs\DS Exclusive Fish.dll`), its sprites go
   in `Images`, and each save slot keeps its DS species data in
-  `Fish Tycoon Fix Patcher Data\DS Fish <slot>.dat` beside the saves; the
+  `Patcher\DS Fish <slot>.dat` beside the saves; the
   save files themselves keep their stock layout. How to get each one:
   [docs/fish-tycoon-ds-fish-testing-guide.md](docs/fish-tycoon-ds-fish-testing-guide.md);
   every address it uses:
@@ -234,9 +233,9 @@ program that uses it, such as the other Last Day of Work patchers.
   Trashing the eel trashes its rock, and the other way round, wherever the
   other one is (Tanks 4-6 included). The animals,
   the Golden Seahorse included, never take a fish's place: each tank has 5
-  animal slots of its own, kept in `Fish Tycoon Fix Patcher Data\Tank Animals
+  animal slots of its own, kept in `Patcher\Animals
   <slot>.dat` beside the saves (with 3 extra tanks, the animals in Tanks 4-6
-  move with their tank and are kept in its `Extra Tanks <slot>.dat`). Without
+  move with their tank and are kept in its `Tanks <slot>.dat`). Without
   Buy Multiple Golden Seahorses each animal is one of each, counting every
   tank, Tanks 4-6 included. The store animals arrive with full health and
   food (100 and 100), and ones already in a save (the eel in its rock too)
@@ -308,7 +307,7 @@ program that uses it, such as the other Last Day of Work patchers.
   fish is cured of ick and fungus (each counted under Fish Cured) and kept at
   health 100. Neither touches a dead fish. Click an owned one again and answer
   Yes to unpurchase it: it switches off at once, with no refund (buying it
-  again costs the full price). Ownership is kept in `Auto Upgrades <slot>.dat`
+  again costs the full price). Ownership is kept in `Auto <slot>.dat`
   beside the save. Picture:
   [docs/images/auto-upgrades-fish.png](docs/images/auto-upgrades-fish.png).
   The Golden Seahorse keeps its PC effects and gains its DS one. Every supply
@@ -327,7 +326,7 @@ program that uses it, such as the other Last Day of Work patchers.
   [eggs](docs/images/supply-slot-tooltip-eggs.png). It runs as a
   second companion DLL (`Fish Tycoon Fix Patcher DLLs\DS Store Items.dll`),
   loaded by DS Fish's; besides the game's own save it writes only the
-  animals' `Tank Animals <slot>.dat`.
+  animals' `Animals <slot>.dat`.
   Design and live checks:
   [docs/fish-tycoon-ds-store-items-design.md](docs/fish-tycoon-ds-store-items-design.md).
   Trash the store animals, and let the eel out of its rock, before turning it
@@ -418,7 +417,7 @@ program that uses it, such as the other Last Day of Work patchers.
   a companion DLL the game loads at start (`Fish Tycoon Fix Patcher
   DLLs\Extra Supply Slots.dll`), in the "Modded Upgrades" copy; the saves keep
   their stock layout and each save slot keeps its seven extra slots and the
-  purchase in `Fish Tycoon Fix Patcher Data\Extra Supply Slots <slot>.dat`
+  purchase in `Patcher\Supplies <slot>.dat`
   beside the saves (written whole or not at all; one that cannot be read is
   set aside as `.unreadable-<n>.dat`, never deleted). A new game empties them.
   Turning it off: use or move what is on pages 2 and 3 first. Nothing is
@@ -489,8 +488,7 @@ program that uses it, such as the other Last Day of Work patchers.
   (`Fish Tycoon Fix Patcher DLLs\Unicode Text.dll`, loaded after every other
   one), which checks the four places it changes and writes all or none.
   Rename Players and Copy Player Slot accept these names for a save folder
-  whose copy has the setting (it leaves `Fish Tycoon Fix Patcher Data\Unicode
-  Text.ini` there when it starts). Long names, everywhere: every name box
+  whose copy has the setting (it leaves `Patcher\Unicode.ini` there when it starts). Long names, everywhere: every name box
   (the five player rows and the new player's box) takes names up to 1,200
   bytes as the save stores them (up to 1,200 plain letters; fewer when
   letters need more bytes); Rename Players and Copy Player Slot take the same.
@@ -501,7 +499,7 @@ program that uses it, such as the other Last Day of Work patchers.
   as before (one byte for a Windows-1252 character, UTF-8 for any other); a
   longer one is kept there as its short form (its start and "...", or
   "2...", "3..." when two would start alike), and the whole name is kept
-  beside the save, in `Fish Tycoon Fix Patcher Data\Names <slot>.dat` (a
+  beside the save, in `Patcher\Names <slot>.dat` (a
   header line, then one `short<TAB>room<TAB>whole<TAB>CRC-32` record a name,
   never removed; the files of v1.0.25 and before are still read). Back Up
   Saves, Restore Saves and Copy Player Slot carry the Names files with the
@@ -584,7 +582,7 @@ program that uses it, such as the other Last Day of Work patchers.
   - It runs as a companion DLL the game loads at start
     (`Plant Tycoon Fix Patcher DLLs\Unused Flowers.dll`). Each save slot
     keeps the new species' prices and discoveries in
-    `Plant Tycoon Fix Patcher Data\New Flowers <slot>.dat` beside the saves.
+    `Patcher\Flowers <slot>.dat` beside the saves.
   - Design:
     [docs/plant-tycoon-new-flowers-design.md](docs/plant-tycoon-new-flowers-design.md).
     Sell or compost the new flowers before turning it off again.
@@ -658,7 +656,7 @@ program that uses it, such as the other Last Day of Work patchers.
     Revival Potion's job), and old age still ends a plant's life. Click an
     owned one and answer Yes to unpurchase it: it switches off at once, with
     no refund (buying it again costs the full price). Ownership is kept in
-    `Auto Upgrades <slot>.dat`. Picture:
+    `Auto <slot>.dat`. Picture:
     [docs/images/auto-upgrades-plant.png](docs/images/auto-upgrades-plant.png).
   - One Extra Seed Box item on the tool shelf, beside the Extra Greenhouse:
     each click buys the next of the Fourth to Ninth Seed Box, in order, $1000
@@ -669,7 +667,7 @@ program that uses it, such as the other Last Day of Work patchers.
     chest, boxes 7-9 in a third. The gold arrows on the Seed Storage title bar
     step through boxes 1-3, 4-6 and 7-9 (each page once it has a box, then
     round again), and the greenhouse fills boxes 4-6 once 1-3 are full, then
-    7-9: 360 seeds in all. Kept in `Seed Boxes <slot>.dat` (a file from an
+    7-9: 360 seeds in all. Kept in `Seeds <slot>.dat` (a file from an
     older version, boxes 4-6 only, still loads). Pictures:
     [docs/images/extra-seed-box-store.png](docs/images/extra-seed-box-store.png),
     [docs/images/seed-boxes-7-9-storage.png](docs/images/seed-boxes-7-9-storage.png).
@@ -800,7 +798,7 @@ program that uses it, such as the other Last Day of Work patchers.
   shows the plants for sale from every greenhouse in its stock 15 spots, and
   without 5 extra nurseries at most 15 plants can be for sale at once.
   Greenhouses 2-6 are kept per slot in
-  "Plant Tycoon Fix Patcher Data\Extra Greenhouses <slot>.dat" beside the
+  "Patcher\Greenhouses <slot>.dat" beside the
   saves (the save itself keeps its stock layout). **Empty Greenhouses 2-6
   before switching it off.**
   - Pictures: [docs/images/extra-greenhouses-switch.png](docs/images/extra-greenhouses-switch.png),
@@ -849,8 +847,7 @@ program that uses it, such as the other Last Day of Work patchers.
   and the doses left ("Revival Potion / 2 doses left"), nothing over an
   empty slot; this replaces the stock tray tooltips while the setting is on,
   bought or not. The tray is shared by every greenhouse. Page 2 and the
-  purchase are kept per slot in "Plant Tycoon Fix Patcher Data\Extra Chemical
-  Slots <slot>.dat" (the save keeps its stock layout); a new game empties
+  purchase are kept per slot in "Patcher\Chemicals <slot>.dat" (the save keeps its stock layout); a new game empties
   page 2. The store's own tray picture shows page 1. **Turning it off hides
   page 2 but loses nothing:** while Add new store upgrades and items stays on,
   loading a save puts page 2's chemicals into the 4 stock slots as far as
@@ -1101,14 +1098,14 @@ folder never fails with "path too long".
   in `src/save_tools.py`.
 - **Copy Player Slot.** Copies a player into another slot of the same save
   folder under a new name: the slot's save files and the
-  patcher's own files for it (`<Game> Fix Patcher Data\<what> <slot>.dat`
+  patcher's own files for it (`Patcher\<what> <slot>.dat`
   and their `.previous` copies: extra tanks and greenhouses, supply slots, DS
   fish, tank animals, seed boxes, new flowers and the rest), with the new name
   in the player list and inside the copied save. The original is not changed.
   The target can be an empty slot or one in use, whose player is replaced
   after a warning that names them (No is the default). The replaced player's
   files, or anything an earlier player left on an empty slot, are not deleted
-  but moved into `Backups\Replaced by copy <date> - Player <n> - <name>`,
+  but moved into `Backups\Replaced by copy <date> - Player <n>`,
   keeping their paths, and moved back if the copy fails; that folder is not a
   backup Restore Saves lists. It asks before copying, needs the game closed
   and backs the save folder up first, as `(before copy)`. As in
@@ -1124,8 +1121,8 @@ folder never fails with "path too long".
   list entry goes with it. No file records its slot inside, so the files are
   renamed to the new slot number. It shows every file first (No is the
   default), backs the save folder up first (`(before move)`), keeps an
-  occupied target's files in `Backups\Replaced by move <date> - Player <n> -
-  <name>` (never deleted) and puts everything back if anything fails.
+  occupied target's files in `Backups\Replaced by move <date> - Player <n>`
+  (never deleted) and puts everything back if anything fails.
   **Delete** sends every file of a slot to the Recycle Bin (never a permanent
   delete): its saves, the patcher's own files for it and its files inside each
   backup and set-aside folder. Pictures are never touched, no new backup is
@@ -1187,7 +1184,7 @@ folder never fails with "path too long".
   0x426F11), and both name a fish or plant only by its species. So a part is
   discovered when a species the save has discovered has it; the DS species
   are read from "DS Fish <slot>.dat" and the save's own spare columns, the
-  Unused Flowers from "New Flowers <slot>.dat", as their DLLs keep them.
+  Unused Flowers from "Flowers <slot>.dat", as their DLLs keep them.
   Undiscovered parts are left out (no "?"), and no column, detail, effects
   label or export names an undiscovered part or species (the Mutation fish
   is "Magic Fish of Mutation" until it is discovered). The patcher's own
@@ -1236,7 +1233,7 @@ folder never fails with "path too long".
     creatures in a "Decorations and creatures" folder inside it, and says how
     many of each it saved. In
     Plant Tycoon: every pot, greenhouse by greenhouse (Greenhouses 2-6 from
-    "Extra Greenhouses <slot>.dat"), and the decorations, each plant at its own
+    "Greenhouses <slot>.dat"), and the decorations, each plant at its own
     age, growth and health; "Save all in this greenhouse".
   - Make your own, Fish Tycoon: Fin, Body, Stage (baby, teen at every age
     6-19, adult) and State (healthy, ick, fungus, dead), facing left or right

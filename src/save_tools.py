@@ -17,7 +17,7 @@ buffer, 0x40BC90); names here are limited to the same, printable ASCII only (wha
 stock fonts draw).
 
 A save folder whose copy of the game has "Render Unicode with In-Game Fonts" or "Use
-Unicode Font" (its "Unicode Text.dll" leaves "<Game> Fix Patcher Data\\Unicode Text.ini"
+Unicode Font" (its "Unicode Text.dll" leaves "Patcher\\Unicode.ini"
 there) takes the DLL's names (docs/UNICODE_SPEC.md section 2, the same in every Fun
 Patcher): up to NAME_BOX_BYTES (unicode_data.py) bytes as stored, no character cap, cut at
 whole characters (grapheme clusters). The bytes are the shared write rule: a Windows-1252
@@ -50,6 +50,7 @@ import re
 import zlib
 
 import long_paths
+import side_files
 import unicode_data
 
 
@@ -227,23 +228,17 @@ def players(game_id: str, folder: Path) -> list[tuple[int, str]]:
             if slot_is_active(game_id, folder, slot, name)]
 
 
-UNICODE_MARKER = "Unicode Text.ini"
 NAME_BOX_BYTES = unicode_data.NAME_BOX_BYTES   # every name box with Unicode Text.dll (bytes as stored)
-NAMES_FILE = "Names {slot}.dat"
 NAMES_HEADER = "FTFP Names 1"                    # the shared sidecar format's header line
 NAME_MARK = "..."                                # ends every short form ("2...", "3..." when taken)
 LATIN1, ANY_SCRIPT = 1, 2   # unicode_level
 
 
-def _data_folder(fmt: SaveFormat, folder: Path) -> Path:
-    return folder / f"{fmt.title} Fix Patcher Data"
-
-
 def unicode_level(game_id: str, folder: Path) -> int:
     """What this save folder's copy of the game types and draws in names: 0 plain ASCII (the stock
     game), LATIN1, or ANY_SCRIPT once its "Unicode Text.dll" draws UTF-8. The DLL (Render Unicode
-    with In-Game Fonts, or Use Unicode Font) leaves its marker in "<Game> Fix Patcher Data"."""
-    marker = _data_folder(FORMATS[game_id], folder) / UNICODE_MARKER
+    with In-Game Fonts, or Use Unicode Font) leaves its marker beside the saves (side_files.marker)."""
+    marker = side_files.marker(game_id, folder)
     if not marker.is_file():
         return 0
     try:
@@ -414,13 +409,13 @@ def render_names(data: bytes, new: list[NameRecord]) -> bytes:
     return out + b"".join(record_line(r) for r in new)
 
 
-def _names_path(fmt: SaveFormat, folder: Path, slot: int) -> Path:
-    return _data_folder(fmt, folder) / NAMES_FILE.format(slot=slot)
+def _names_path(game_id: str, folder: Path, slot: int) -> Path:
+    return side_files.path(game_id, folder, "Names", slot)
 
 
 def read_names(game_id: str, folder: Path, slot: int) -> list[NameRecord]:
     try:
-        return parse_names(_names_path(FORMATS[game_id], folder, slot).read_bytes())
+        return parse_names(_names_path(game_id, folder, slot).read_bytes())
     except OSError:
         return []
 
@@ -583,6 +578,7 @@ def rename_slot(game_id: str, folder: Path, slot: int, new_name: str,
         raise SaveToolError(f"Slot {slot} has no saved game to rename; only slots in use can be renamed.")
     if save_backup.game_running(folder, processes):
         raise SaveToolError(f"{save_backup.game_exe_name(folder)} is running. Quit the game first; nothing was changed.")
+    _refuse_linked_folder(folder)
     fields = _fields(game_id, folder)
     old_field = fields[slot]
     record = None
@@ -596,7 +592,7 @@ def rename_slot(game_id: str, folder: Path, slot: int, new_name: str,
     changed, skipped = [], []
     if record is not None:
         # the whole name beside the save, for the copy's Unicode Text.dll: written first
-        names = _names_path(fmt, folder, slot)
+        names = _names_path(game_id, folder, slot)
         names.parent.mkdir(parents=True, exist_ok=True)
         old = names.read_bytes() if names.is_file() else b""
         writes.append((names, render_names(old, [record])))
@@ -623,19 +619,29 @@ def rename_slot(game_id: str, folder: Path, slot: int, new_name: str,
             "skipped": skipped, "backup": str(backup)}
 
 
-# The patcher's own per-slot files, "<Game> Fix Patcher Data\<what> <n>.dat" and the
+# The patcher's own per-slot files, "Patcher\<what> <n>.dat" (side_files.py) and the
 # ".previous" copy its DLLs keep; anything else there (".tmp", set-aside files) is not copied.
 _SIDE_FILE = re.compile(r"^(?P<what>.+) (?P<n>\d+)(?P<kind>\.previous)?\.dat$", re.I)
 
 
-def _slot_side_files(fmt: SaveFormat, folder: Path, slot: int) -> list[tuple[Path, str, int, str]]:
+def _refuse_linked_folder(folder: Path) -> None:
+    """The patcher's files are never written through a link: what is behind it is in no backup."""
+    import save_backup
+    data = folder / side_files.FOLDER
+    if os.path.lexists(data) and save_backup._is_link(data):
+        raise SaveToolError(f"{data} is a link to another folder; nothing was changed.")
+
+
+def _slot_side_files(game_id: str, folder: Path, slot: int) -> list[tuple[Path, str, int, str]]:
     """(path, what, extra, kind) of each patcher data file of `slot`. Never through a link: not when the data
     folder is one, and never a file that is one (iterdir and is_file go through them, and Copy Player Slot moves
     the target slot's files aside and reads the source slot's), as the Virtual Villagers patcher's #1039."""
     import save_backup
-    data = folder / f"{fmt.title} Fix Patcher Data"
+    fmt = FORMATS[game_id]
     found = []
-    if data.is_dir() and not save_backup._is_link(data):
+    for data in side_files.folders(game_id, folder):
+        if not data.is_dir() or save_backup._is_link(data):
+            continue
         for path in sorted(data.iterdir()):
             match = _SIDE_FILE.match(path.name)
             if not match or not path.is_file() or save_backup._is_link(path):
@@ -689,6 +695,7 @@ def copy_slot(game_id: str, folder: Path, source: int, target: int, new_name: st
                                                             replaced=target)
     else:
         new_field = new_name.encode("ascii")
+    _refuse_linked_folder(folder)
     copies: list[tuple[Path, bytes]] = []
     for extra in fmt.slot_file_offsets:
         path = folder / f"{fmt.title}{source + extra}.ldw"
@@ -700,12 +707,16 @@ def copy_slot(game_id: str, folder: Path, source: int, target: int, new_name: st
             field = fmt.max_name + 1
             data[at: at + field] = new_field.ljust(field, b"\0")
         copies.append((folder / f"{fmt.title}{target + extra}.ldw", bytes(data)))
-    target_names = _names_path(fmt, folder, target)
-    source_names = _names_path(fmt, folder, source)
-    for path, what, extra, kind in _slot_side_files(fmt, folder, source):
-        copy_to = path.with_name(f"{what} {target + extra}{kind}.dat")
-        if copy_to != target_names:            # the Names file is written below
-            copies.append((copy_to, path.read_bytes()))
+    target_names = folder / side_files.FOLDER / f"Names {target}.dat"
+    source_names = _names_path(game_id, folder, source)
+    side: dict[Path, bytes] = {}
+    for path, what, extra, kind in _slot_side_files(game_id, folder, source):
+        what = side_files.short_name(game_id, what)
+        # under the present name; the present folder's file comes first and wins over an old one
+        copy_to = folder / side_files.FOLDER / f"{what} {target + extra}{kind}.dat"
+        if copy_to != target_names and copy_to not in side:     # the Names file is written below
+            side[copy_to] = path.read_bytes()
+    copies += side.items()
     if source_names.is_file() or record is not None:
         # the source's records (the shared format), plus the new name's: the copy's own Names file
         old = source_names.read_bytes() if source_names.is_file() else b""
@@ -713,18 +724,15 @@ def copy_slot(game_id: str, folder: Path, source: int, target: int, new_name: st
     backup = save_backup.copy_save_folder(folder, suffix=save_backup.BEFORE_COPY).backup_folder
 
     # The target slot's own files (a replaced player's, or an empty slot's leftovers) are set
-    # aside, not deleted: moved into "Backups\Replaced by copy <date> - Player <n> - <old name>",
+    # aside, not deleted: moved into "Backups\Replaced by copy <date> - Player <n>",
     # keeping their paths (as every LDW patcher does), and moved back if the copy fails.
     old_files = [folder / f"{fmt.title}{target + extra}.ldw" for extra in fmt.slot_file_offsets]
     old_files = [path for path in old_files if path.is_file()]
-    old_files += [path for path, *_rest in _slot_side_files(fmt, folder, target)]
-    gone = full_name(game_id, folder, target, player_name(game_id, folder, target, names[target - 1]))
-    gone = gone.strip() or EMPTY_SLOT_NAME
-    gone = re.sub(r'[\\/:*?"<>|]', "_", gone).rstrip(". ")[:80].rstrip(". ")
+    old_files += [path for path, *_rest in _slot_side_files(game_id, folder, target)]
     aside = folder / save_backup.BACKUPS_FOLDER / (
-        f"Replaced by copy {datetime.now():%Y-%m-%d %H-%M-%S} - Player {target} - {gone}")
+        f"Replaced by copy {datetime.now():%Y-%m-%d %H-%M-%S} - Player {target}")
     base, count = aside, 1
-    while aside.exists():
+    while long_paths.extended(aside).exists():
         count += 1
         aside = base.with_name(f"{base.name} ({count})")
     offset = fmt.names_offset + (target - 1) * fmt.name_stride
@@ -736,8 +744,7 @@ def copy_slot(game_id: str, folder: Path, source: int, target: int, new_name: st
     try:
         for path in old_files:
             dest = aside / path.relative_to(folder)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            path.replace(dest)
+            _set_aside(path, dest)
             moved.append((path, dest))
         for path, data in copies:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -752,7 +759,7 @@ def copy_slot(game_id: str, folder: Path, source: int, target: int, new_name: st
         for path in written:
             path.unlink(missing_ok=True)
         for path, dest in reversed(moved):
-            dest.replace(path)
+            _rename(dest, path)
         raise
     return {"source": source, "target": target, "old_name": old_full, "new_name": new_name,
             "copied": [path.name for path, _data in copies[:-1]],
@@ -764,13 +771,24 @@ def copy_slot(game_id: str, folder: Path, source: int, target: int, new_name: st
 # ----------------------------------------------------------------------------- move and delete a slot
 #
 # Port of the Virtual Villagers Fun Patcher's Move and Delete choices of Copy Player Slot. A slot's files
-# are its saves "<Game><n>.ldw" (n = slot, +20, +40) and the patcher's per-slot files in "<Game> Fix
-# Patcher Data" ("<what> <n>.dat" and their ".previous", ".tmp" and ".unreadable-..." copies; the
+# are its saves "<Game><n>.ldw" (n = slot, +20, +40) and the patcher's per-slot files in "Patcher"
+# or, before v1.0.39, "<Game> Fix Patcher Data"
+# ("<what> <n>.dat" and their ".previous", ".tmp" and ".unreadable-..." copies; the
 # "Names <slot>.dat" long-names sidecar included). The slot is in each file's NAME only (n = slot + 0, 20
 # or 40); no file of either game records its own slot number inside, so a move renames and nothing is
 # rewritten but the player list's entry in "<Game>0.ldw". Pictures are never part of a slot.
 
 PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".html", ".htm")
+
+
+def _rename(source: Path, dest: Path) -> None:
+    """A rename in the extended-length form: the names in Backups can pass Windows' 260 characters."""
+    long_paths.extended(source).replace(long_paths.extended(dest))
+
+
+def _set_aside(path: Path, dest: Path) -> None:
+    long_paths.extended(dest.parent).mkdir(parents=True, exist_ok=True)
+    _rename(path, dest)
 
 
 def _check_slots(fmt: SaveFormat, *slots: int) -> None:
@@ -788,8 +806,9 @@ def slot_files(game_id: str, folder: Path, slot: int) -> list[Path]:
     import save_backup
     fmt = FORMATS[game_id]
     found = [folder / f"{fmt.title}{slot + extra}.ldw" for extra in fmt.slot_file_offsets]
-    data = _data_folder(fmt, folder)
-    if data.is_dir() and not save_backup._is_link(data):   # never through a link: these files are moved and deleted
+    for data in side_files.folders(game_id, folder):
+        if not data.is_dir() or save_backup._is_link(data):   # never through a link: these files are moved and deleted
+            continue
         found += [path for path in long_paths.files_under(data)
                   if not _is_picture(path) and save_backup.file_slot(game_id, path.relative_to(folder)) == slot]
     return sorted((path for path in found if path.is_file()), key=lambda p: str(p).casefold())
@@ -869,7 +888,7 @@ def move_slot(game_id: str, folder: Path, source: int, target: int, processes=No
               expected: tuple | None = None) -> dict:
     """Move player slot `source` and every file tied to it to slot `target`, leaving `source` empty, with
     the game closed. The folder is backed up first ("Backup <date> (before move)"); the target's own files
-    are set aside in "Backups\\Replaced by move <date> - Player <n> - <name>", never deleted; the player
+    are set aside in "Backups\\Replaced by move <date> - Player <n>", never deleted; the player
     list's entry goes with the player. Any failure puts every file and the player list back. `expected`:
     a MovePlan.signature() the player was shown; the move is refused when the files changed since."""
     import save_backup
@@ -890,20 +909,17 @@ def move_slot(game_id: str, folder: Path, source: int, target: int, processes=No
     settings[fmt.started_offset + target - 1] = settings[fmt.started_offset + source - 1] or 1
     settings[fmt.started_offset + source - 1] = 0
     backup = save_backup.copy_save_folder(folder, suffix=save_backup.BEFORE_MOVE).backup_folder
-    gone = re.sub(r'[\\/:*?"<>|]', "_", (plan.replaced or EMPTY_SLOT_NAME).strip() or EMPTY_SLOT_NAME)
-    gone = gone.rstrip(". ")[:80].rstrip(". ")
     aside = folder / save_backup.BACKUPS_FOLDER / (
-        f"Replaced by move {datetime.now():%Y-%m-%d %H-%M-%S} - Player {target} - {gone}")
+        f"Replaced by move {datetime.now():%Y-%m-%d %H-%M-%S} - Player {target}")
     base, count = aside, 1
-    while aside.exists():
+    while long_paths.extended(aside).exists():
         count += 1
         aside = base.with_name(f"{base.name} ({count})")
     done: list[tuple[Path, Path]] = []            # (from, to) of every rename made, undone in reverse
     try:
         for path in plan.aside:
             dest = aside / path.relative_to(folder)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            path.replace(dest)
+            _set_aside(path, dest)
             done.append((path, dest))
         for path, dest in plan.moves:
             sizes = path.stat().st_size
@@ -920,7 +936,7 @@ def move_slot(game_id: str, folder: Path, source: int, target: int, processes=No
     except BaseException:
         settings_path.with_name(settings_path.name + ".tmp").unlink(missing_ok=True)
         for path, dest in reversed(done):
-            dest.replace(path)
+            _rename(dest, path)
         settings_path.write_bytes(before)
         raise
     return {"source": source, "target": target, "name": plan.name, "replaced": plan.replaced,

@@ -17,6 +17,7 @@ that every assigned code point is taken and drawn.
 
 from __future__ import annotations
 
+import os
 import hashlib
 import json
 from pathlib import Path
@@ -32,7 +33,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import unicode_data as U  # noqa: E402
 
 DATA = ROOT / "data" / "unicode"
-MSVC = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231")
+MSVC = Path(os.environ.get("FTFP_MSVC_ROOT") or r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC") / "14.52.37025"
 SDK = Path(r"C:\Program Files (x86)\Windows Kits\10")
 SDK_VERSION = "10.0.26100.0"
 
