@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.38
+
+- **Fixed: thin lines and outlines with HD art on** (the owner, 2026-12-28). A picture that has no HD art, or whose HD art is still loading, is drawn from the game's own small picture, enlarged. The enlarging read one pixel into the next picture on the same sheet, which showed as thin lines (beside the menu words in Fish Tycoon, between the pieces of Plant Tycoon's message boxes), and mixed in the color of invisible pixels, which showed as gray or colored outlines around light pictures. It now stays inside each picture and leaves invisible pixels out. Both games, 2x and 4x.
+- The HD art itself is the same as v1.0.37's. To get the fix in a game you already patched, patch it again.
+
 ## v1.0.37
 
 - **New: the launcher offers to install Python** (the owner, 2026-12-28: "give prompts to install python and its dependencies"). On a PC with no Python 3.10 or newer that works, it says so and asks whether to install Python 3.13 with Windows' own installer tool (winget), then opens the patcher. If you say no, or Windows has no winget, it shows where to get Python. The "python" that is only a link to the Microsoft Store no longer counts as Python.
