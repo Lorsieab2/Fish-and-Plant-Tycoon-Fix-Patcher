@@ -40,6 +40,15 @@ foreach ($entry in @(@("vs_draw", "vs_3_0"), @("ps_tex", "ps_3_0"), @("ps_color"
     }
 }
 
+# This patcher's own (native\common\hd\hd_fp_shaders.hlsl): the game's 1x pictures enlarged.
+foreach ($entry in @("ps_soft_tex", "ps_soft_sdl", "ps_soft_ex", "ps_soft_tint")) {
+    & $fxc /nologo /T ps_3_0 /E $entry /O3 /Vn ("g_hd_" + $entry) /Fh (Join-Path $buildRoot ("hd_" + $entry + ".h")) `
+        (Join-Path $commonRoot "hd\hd_fp_shaders.hlsl") | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw ("Shader compilation failed (hd " + $entry + ").")
+    }
+}
+
 foreach ($game in @("fish", "plant")) {
     $project = "ftfp_" + $game + "_sharp_picture"
     $nativeRoot = Join-Path $projectRoot ("native\" + $project)

@@ -392,6 +392,30 @@ def d3d_interfaces() -> dict[str, list[tuple[str, int]]]:
     return out
 
 
+def shader_code(e, at: int) -> bytes:
+    """A shader's bytes to its end token, comments (which may hold anything) stepped over by their length."""
+    code, i = bytes(e.uc.mem_read(at, 0x4000)), 4
+    while True:
+        token = struct.unpack_from("<I", code, i)[0]
+        i += 4
+        if token == 0x0000FFFF:
+            return code[:i]
+        if token & 0xFFFF == 0xFFFE:
+            i += 4 * (token >> 16)
+
+
+def texel_reads(code: bytes) -> int:
+    """How many texture reads (tex 0x42, texldl 0x5F) a shader model 3 shader holds."""
+    i, n = 4, 0
+    while True:
+        token = struct.unpack_from("<I", code, i)[0]
+        op = token & 0xFFFF
+        if op == 0xFFFF:
+            return n
+        n += op in (0x42, 0x5F)
+        i += 4 + 4 * (token >> 16 if op == 0xFFFE else token >> 24 & 0xF)
+
+
 class FakeD3D:
     """Direct3D 9Ex as the two devices (the filter's, HD's) see it: every object a vtable of thunks answered here;
     each device call recorded (device, method, arguments)."""
@@ -455,7 +479,8 @@ class FakeD3D:
             tex = self.make("IDirect3DTexture9", w=w_, h=h_, usage=usage, fmt=fmt, pool=pool, device=this)
             e.write32(out_at, tex)
         elif name in ("CreatePixelShader", "CreateVertexShader"):
-            e.write32(args[1], self.make("IDirect3DPixelShader9", tag=self.shader(e, args[0])))
+            e.write32(args[1], self.make("IDirect3DPixelShader9", tag=self.shader(e, args[0]),
+                                             code=shader_code(e, args[0])))
         elif name == "CreateVertexDeclaration":
             e.write32(args[1], self.make("IDirect3DVertexDeclaration9"))
         elif name == "CreateQuery":
@@ -647,6 +672,7 @@ class Drawing(unittest.TestCase):
                     quads.setdefault(bound, []).append((x0, y0, x1, y1))
         self.assertIn((400.0, 400.0, 432.0, 432.0), quads.get(art[0], []))
         self.assertIn((800.0, 400.0, 832.0, 432.0), quads.get(own[0], []))
+        self.check_enlarged(d3d, hd, later, own[0])
         # the filter on the HD picture: the AI 4K Filter's fit (rows, then columns with Strength 50) from the target
         shaders = {o: i.get("tag") for o, i in d3d.objects.items() if i["iface"] == "IDirect3DPixelShader9"}
         set_ps = [shaders.get(a[0]) for d, n, a in later if d == hd and n == "SetPixelShader"]
@@ -659,6 +685,27 @@ class Drawing(unittest.TestCase):
         strength = next(a[3] for a in consts if a[0] == 4)
         self.assertAlmostEqual(strength[0], 0.5)
         self.assertAlmostEqual(strength[1], 1 / 3200)
+
+    def check_enlarged(self, d3d, hd: int, calls: list, texture: int) -> None:
+        """A picture without HD art is enlarged by hd_fp_shaders.hlsl, told its own rectangle: the card's bilinear
+        filter read the next cell of a sheet (thin lines) and the black of alpha-0 texels (gray outlines)."""
+        bound, shader, sampling, seen = None, None, {}, 0
+        for d, n, a in calls:
+            if d != hd:
+                continue
+            if n == "SetTexture" and a[0] == 0:
+                bound = a[1]
+            elif n == "SetPixelShader":
+                shader = a[0]
+            elif n == "SetSamplerState" and a[0] == 0:
+                sampling[a[1]] = a[2]
+            elif n == "DrawPrimitiveUP" and a[0] == 4 and bound == texture:
+                seen += 1
+                self.assertEqual(texel_reads(d3d.objects[shader]["code"]), 4, "four texels, weighed by the shader")
+                self.assertEqual((sampling[5], sampling[6]), (1, 1), "the shader reads whole texels: POINT")
+                for v in range(0, len(a[4]), 56):
+                    self.assertEqual(struct.unpack_from("<8f", a[4], v + 24), (0, 0, 8, 8, 8, 8, 1, 0))
+        self.assertGreater(seen, 0)
 
     def test_fish(self) -> None:
         self.check("fish")
