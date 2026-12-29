@@ -611,7 +611,11 @@ class PlantSales(unittest.TestCase):
     def game(self, seed: int = 3):
         game = XG.Game(seed)
         emu = game.emu
-        game.upgrades, _ = map_second(emu, self.dll, self.symbols)
+        game.upgrades, imports = map_second(emu, self.dll, self.symbols)
+        # the real link: Store Upgrades and Items asks Extra Greenhouses whether the sale is off screen
+        emu.hook(imports["GetModuleHandleW"], lambda e: 0x5000 if e.wstring(e.arg(0)) == "Extra Greenhouses.dll" else 0, 4)
+        emu.hook(imports["GetProcAddress"], lambda e: emu.sym("_FtfpExtraNurseriesSelling")
+                 if e.cstring(e.arg(1)) == b"FtfpExtraNurseriesSelling" else 0, 8)
         for va, name, stub in ((0x435CF2, "SALE_RECORD", "_stub_sale_record"), (0x435D12, "SALE_CASH", "_stub_sale_cash"),
                                (0x42DF91, "DEAD_UNTAG", "_stub_dead_untag"), (0x42FCDD, "PLANT_SEED", "_stub_plant_seed")):
             branch(emu, va, game.upgrades[stub], site_length(name))
@@ -702,6 +706,7 @@ class PlantSales(unittest.TestCase):
         game.show(0, active=0)
         after = game.pot_bytes(4, 9)
         self.assertEqual((after[0x9E], after[POT_MARK]), (1, 0), "sold in its own pot, the mark spent")
+        self.assertEqual(emu.read32(game.upgrades["_treated_sales_next"]), 0, "no line for a sale nobody sees")
 
     def test_the_mark_follows_the_plant_and_its_record(self) -> None:
         game = self.game()

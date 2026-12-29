@@ -70015,8 +70015,8 @@
           {
             "path": "DS Store Items.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/DS Store Items.dll",
-            "size": 167936,
-            "sha256": "53C42B21737376305AC7CC3B9522F8E426634524527583DEB0F4482192AE5478"
+            "size": 168448,
+            "sha256": "3841FCB626E5F3FD89874466A860FF4E31B3A563315955070138C0432A47F53E"
           },
           {
             "path": "Images/DS_EEL_Grid.png",

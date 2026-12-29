@@ -2693,6 +2693,9 @@ static void settle_animals(char *state, int slot) {
     memset(used, 0, sizeof used);
     pending_any = 0;
     same = ta_load(state, slot);
+    for (t = 0; t < ANIMAL_TANKS; ++t) {       /* only what the file held can match, never one placed below */
+        for (s = 0; s < ANIMAL_SLOTS; ++s) used[t][s] = *I(animal(state, t, s), F_LIVE) == 0;
+    }
     for (t = 0; t <= 3; ++t) {
         for (s = BIG_TANK_FISH; s < RECORDS; ++s) {
             char *f = fish(state, t, s);

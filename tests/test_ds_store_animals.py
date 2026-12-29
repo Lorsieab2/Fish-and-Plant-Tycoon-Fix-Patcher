@@ -371,6 +371,19 @@ class AnimalTests(unittest.TestCase):
             again = self.load(later, files=loaded.files.files)            # and not twice
             self.assertEqual(self.store(again), self.store(loaded))
 
+    def test_two_alike_among_the_fish_both_stay(self) -> None:
+        """Two identical animals not in the file yet, with a file written at that very point of the save."""
+        emu = self.emulator()
+        self.place(emu, 0, animal_record(30))
+        emu.uc.mem_write(emu.state + 8, bytes(save_body({}, money=5000)))
+        emu.hook(0x00419100, emu.record("game save", args=1), 4)
+        emu.call(emu.sym("_stub_state_save"), SLOT, ecx=emu.state)
+        body = save_body({(0, 3): animal_record(22), (0, 4): animal_record(22)}, money=5000)
+        loaded = self.load(body, files=emu.files.files)
+        for got in (loaded, self.load(body, files=loaded.files.files)):
+            fins = sorted(struct.unpack_from("<i", r, 0x50)[0] for r in self.store(got) if any(r))
+            self.assertEqual(fins, [22, 22, 30])
+
     def test_a_busy_file_is_moved_aside_never_overwritten(self) -> None:
         body = self.old_save()
         files = self.load(body).files.files
