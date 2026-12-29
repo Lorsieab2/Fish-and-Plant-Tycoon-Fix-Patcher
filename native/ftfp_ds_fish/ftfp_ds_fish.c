@@ -29,7 +29,7 @@
    live here, in ds_rows, reached through the game's own index arithmetic:
    every `R = body * 31` (33 sites) becomes a call that returns, for a DS
    body, the row index that lands in ds_rows.  ds_rows is saved per slot in
-   "<save folder>\Fish Tycoon Fix Patcher Data\DS Fish <slot>.dat"; the
+   "<save folder>\Patcher\DS Fish <slot>.dat"; the
    save itself keeps its stock layout and size. */
 #include <windows.h>
 #include <string.h>
@@ -37,7 +37,7 @@
 #include "ds_sites.h"
 #include "ds_data.h"
 #include "../common/exe_stem.h"
-#include "../common/sidecar_guard.h"
+#include "../common/side_path.h"
 
 #define GENE_SEAHORSE 22
 #define GENE_PC_LAST 20
@@ -300,7 +300,7 @@ static int __fastcall count_species(char *state) {
 #define SIDECAR_VERSION 1u
 typedef BOOL (WINAPI *special_folder_fn)(HWND, LPWSTR, int, BOOL);
 
-/* "<Documents>\LDW\<exe name>\Fish Tycoon Fix Patcher Data\DS Fish <slot>.dat":
+/* "<Documents>\LDW\<exe name>\Patcher\DS Fish <slot>.dat":
    the folder the game saves in (its own Documents\LDW\<exe name>), so a
    modded copy's data stays beside its own saves. */
 static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
@@ -316,17 +316,7 @@ static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     if (wcslen(out) + wcslen(name) + 80 >= cap) return 0;
     wcscat_s(out, cap, L"\\LDW\\");
     wcscat_s(out, cap, name);
-    wcscat_s(out, cap, L"\\Fish Tycoon Fix Patcher Data");
-    if (make_folder) CreateDirectoryW(out, NULL);
-    wcscat_s(out, cap, L"\\DS Fish ");
-    {
-        wchar_t digits[12];
-        int i = 0, v = slot;
-        do { digits[i++] = (wchar_t)(L'0' + v % 10); v /= 10; } while (v && i < 11);
-        while (i) { size_t len = wcslen(out); out[len] = digits[--i]; out[len + 1] = L'\0'; }
-    }
-    wcscat_s(out, cap, L".dat");
-    return 1;
+    return side_path(out, cap, L"Fish Tycoon Fix Patcher Data", L"DS Fish", L"DS Fish", slot, L"", make_folder);
 }
 
 static int is_game_slot(int slot) {

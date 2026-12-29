@@ -60,7 +60,7 @@
 #include <windows.h>
 #include <string.h>
 #include "../ftfp_ds_fish/install_sites.h"
-#include "../common/sidecar_guard.h"
+#include "../common/side_path.h"
 #include "store_sites.h"
 #include "../common/time_warp_popup.h"
 #include "../common/store_price.h"
@@ -310,7 +310,7 @@ static int is_animal(char *f) {
 /* ---------------------------------------------------- the animals' records
 
    Each of Tank One, Tank Two and the selling tank has 5 animal records of
-   its own, here in the DLL (saved in "Tank Animals <slot>.dat" beside the
+   its own, here in the DLL (saved in "Animals <slot>.dat" beside the
    save), never in the game's 31 fish records, which are all the fish's.
    The game reaches a fish record as state + 0x390 + tank * 0x51EC + slot *
    0x288 (32-bit arithmetic) everywhere it follows a swimming fish's slot,
@@ -1042,7 +1042,7 @@ static int last_tank(void) { return UPDATE_LAST_TANK; }
 
 /* The fish records the update reaches in a tank (21, or 30 with "Bigger tanks"): never fewer
    than 1, never past record 29 (record 30 is never a fish's; the animals have records of their
-   own, kept in "Tank Animals <slot>.dat"). */
+   own, kept in "Animals <slot>.dat"). */
 static int fish_slots(void) {
     int n = UPDATE_SLOTS;
     return n < 1 ? 1 : n > RECORDS - 1 ? RECORDS - 1 : n;
@@ -2413,7 +2413,7 @@ static int __cdecl place_seahorse(char *state, char *rec, int now) {
 /* The game's fish slots are fish_slots() above: 21, or 30 with "Bigger tanks" (the update
    loop's bound, 0x4206B1); record 30 is never a fish's. */
 
-/* Records an earlier build's animals stay in until "Tank Animals <slot>.dat"
+/* Records an earlier build's animals stay in until "Animals <slot>.dat"
    is confirmed written (then they are cleared, before the game saves). */
 static unsigned char pending[4][RECORDS];
 static int pending_any = 0;
@@ -2434,13 +2434,13 @@ static void __cdecl clear_animals(char *state) {
     }
 }
 
-/* ------------------------------------------- "Tank Animals <slot>.dat"
+/* ------------------------------------------- "Animals <slot>.dat"
 
    Beside the save, as DS Exclusive Fish's "DS Fish <slot>.dat":
-   "<Documents>\LDW\<exe name>\Fish Tycoon Fix Patcher Data\Tank Animals <slot>.dat".
+   "<Documents>\LDW\<exe name>\Patcher\Animals <slot>.dat".
    Written whenever the game saves that slot (before the game writes its own
    file), atomically: a .tmp file, flushed, then moved over the old one,
-   which becomes "Tank Animals <slot>.previous.dat"; then read back and
+   which becomes "Animals <slot>.previous.dat"; then read back and
    compared.  It names the save it belongs to (its money, money spent,
    sessions and minutes played as saved), so a save restored from a backup
    never picks up a later or another save's animals: such a file is set
@@ -2483,13 +2483,7 @@ static int ta_path(int slot, const wchar_t *kind, wchar_t *out, DWORD cap, int m
     if (wcslen(out) + wcslen(name) + wcslen(kind) + 96 >= cap) return 0;
     wcscat_s(out, cap, L"\\LDW\\");
     wcscat_s(out, cap, name);
-    wcscat_s(out, cap, L"\\Fish Tycoon Fix Patcher Data");
-    if (make_folder) CreateDirectoryW(out, NULL);
-    wcscat_s(out, cap, L"\\Tank Animals ");
-    append_number(out, cap, slot);
-    wcscat_s(out, cap, kind);
-    wcscat_s(out, cap, L".dat");
-    return 1;
+    return side_path(out, cap, L"Fish Tycoon Fix Patcher Data", L"Tank Animals", L"Animals", slot, kind, make_folder);
 }
 
 static int is_game_slot(int slot) {
@@ -2626,7 +2620,7 @@ static int ta_load(char *state, int slot) {
     a = ta_read(state, path);
     if (a == 1) { ta_take(state); return 1; }
     b = ta_read(state, previous);
-    if (b == 1) { ta_take(state); log_slot("Slot ", slot, -1, ": the animals came from Tank Animals .previous.dat"); return 1; }
+    if (b == 1) { ta_take(state); log_slot("Slot ", slot, -1, ": the animals came from Animals .previous.dat"); return 1; }
     if (a == 2 && ta_read(state, path) == 2) {
         ta_take(state);
         log_slot("Slot ", slot, -1, ": played and saved without DS Store Items since; its animals are back");
@@ -2636,8 +2630,8 @@ static int ta_load(char *state, int slot) {
     if (a == -2) set_aside(slot, path, L"other-save");
     if (b == -1) set_aside(slot, previous, L"unreadable");
     if (b == -2) set_aside(slot, previous, L"other-save");
-    if (a == -3 || b == -3) log_slot("Slot ", slot, -1, ": a Tank Animals file is in use by another program and was not read");
-    else if (a < 0 || b < 0) log_slot("Slot ", slot, -1, ": a Tank Animals file did not belong to this save; it was set aside");
+    if (a == -3 || b == -3) log_slot("Slot ", slot, -1, ": an Animals file is in use by another program and was not read");
+    else if (a < 0 || b < 0) log_slot("Slot ", slot, -1, ": an Animals file did not belong to this save; it was set aside");
     return 0;
 }
 
@@ -2734,9 +2728,9 @@ static void settle_animals(char *state, int slot) {
     if (moved == 0) return;
     if (added == 0 || ta_write(state, slot)) {        /* all of them already in the file: nothing to write */
         clear_pending(state);
-        log_slot("Slot ", slot, moved, " animal(s) moved from the save's fish records into Tank Animals.dat");
+        log_slot("Slot ", slot, moved, " animal(s) moved from the save's fish records into Animals.dat");
     } else {
-        log_slot("Slot ", slot, moved, " animal(s) found in the save's fish records; Tank Animals.dat could not be "
+        log_slot("Slot ", slot, moved, " animal(s) found in the save's fish records; Animals.dat could not be "
                  "written, so they stay in the save until the next save");
     }
 }
@@ -2749,7 +2743,7 @@ static void __cdecl on_store_save(char *state, int slot) {
     if (ta_write(state, slot)) {
         if (pending_any) clear_pending(state);
     } else {
-        log_slot("Slot ", slot, -1, ": Tank Animals.dat could not be written; the previous one is kept");
+        log_slot("Slot ", slot, -1, ": Animals.dat could not be written; the previous one is kept");
     }
 }
 

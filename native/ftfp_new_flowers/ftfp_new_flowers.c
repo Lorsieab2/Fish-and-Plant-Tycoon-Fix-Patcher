@@ -22,12 +22,12 @@
    discovered flag, reached through the game's own index arithmetic (the 15
    index sites swap the index for a flower 24-37 so the game's own read or
    write lands in these tables).  P and discovered are saved per slot in
-   "<save folder>\Plant Tycoon Fix Patcher Data\New Flowers <slot>.dat"; the
+   "<save folder>\Patcher\Flowers <slot>.dat"; the
    save itself keeps its stock layout and size. */
 #include <windows.h>
 #include <string.h>
 #include "../ftfp_ds_fish/install_sites.h"
-#include "../common/sidecar_guard.h"
+#include "../common/side_path.h"
 #include "flower_sites.h"
 #include "../common/exe_stem.h"
 
@@ -260,7 +260,7 @@ static const char *__cdecl species_name(int foliage, int flower) {
 #define SIDECAR_VERSION 1u
 typedef BOOL (WINAPI *special_folder_fn)(HWND, LPWSTR, int, BOOL);
 
-/* "<Documents>\LDW\<exe name>\Plant Tycoon Fix Patcher Data\New Flowers <slot>.dat". */
+/* "<Documents>\LDW\<exe name>\Patcher\Flowers <slot>.dat". */
 static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     wchar_t exe[MAX_PATH];
     wchar_t *name;
@@ -274,17 +274,7 @@ static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     if (wcslen(out) + wcslen(name) + 90 >= cap) return 0;
     wcscat_s(out, cap, L"\\LDW\\");
     wcscat_s(out, cap, name);
-    wcscat_s(out, cap, L"\\Plant Tycoon Fix Patcher Data");
-    if (make_folder) CreateDirectoryW(out, NULL);
-    wcscat_s(out, cap, L"\\New Flowers ");
-    {
-        wchar_t digits[12];
-        int i = 0, v = slot;
-        do { digits[i++] = (wchar_t)(L'0' + v % 10); v /= 10; } while (v && i < 11);
-        while (i) { size_t len = wcslen(out); out[len] = digits[--i]; out[len + 1] = L'\0'; }
-    }
-    wcscat_s(out, cap, L".dat");
-    return 1;
+    return side_path(out, cap, L"Plant Tycoon Fix Patcher Data", L"New Flowers", L"Flowers", slot, L"", make_folder);
 }
 
 typedef struct sidecar_body {

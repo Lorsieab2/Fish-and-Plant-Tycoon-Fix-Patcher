@@ -46,6 +46,7 @@ from pathlib import Path
 import struct
 
 import picture_image as pi
+import side_files
 from picture_image import Draw, Field, Option, PictureError, SavedItem, Subject
 
 try:
@@ -452,7 +453,6 @@ SAVE_HEADER = 0x18                    # "ldwg", then the state from +8: state of
 STATE_SIZE = 0x1E3C8
 FISH_BASE, TANK_STRIDE, SLOT_STRIDE, RECORDS = 0x390, 0x51EC, 0x288, 31
 ORN_BASE, ORN_STRIDE, ORN_SLOTS = 0x5208, 0x2C, 6
-SIDECAR_FOLDER = "Fish Tycoon Fix Patcher Data"
 ANIMAL_MARK = 0x41435446              # "FTCA" at +0x14
 TANK_NAMES = ("Tank 1", "Tank 2", "Tank 3 (Sale Tank)", "Isolation Tank", "Tank 4", "Tank 5", "Tank 6")
 EXTRA_MAGIC, EXTRA_BLOCKS = 0x54585446, 3       # "FTXT" (ftfp_extra_tanks.c)
@@ -528,18 +528,17 @@ def read_save(save_folder, slot: int) -> SaveRead:
         tanks.append(_read_block(TANK_NAMES[t], block, []))
     owned = {off: _i32(data, state(off)) != 0 for off, _n, _s in EQUIPMENT}
     owned[SNAIL_FLAG] = _i32(data, state(SNAIL_FLAG)) != 0
-    sidecars = folder / SIDECAR_FOLDER
-    # DS Store Items' animals of Tanks 1-3 ("Tank Animals <slot>.dat", ta_load's rules).
+    # DS Store Items' animals of Tanks 1-3 ("Animals <slot>.dat", ta_load's rules).
     fingerprint = tuple(struct.unpack_from("<I", data, state(off))[0] for off in (0x38C, 0x24, 0x3C, 0x44))
-    animals = _read_tank_animals(sidecars, slot, fingerprint, notes)
+    animals = _read_tank_animals(folder, slot, fingerprint, notes)
     if animals is not None:
         for t in range(3):
             tanks[t].animals = [(k, rec) for k, rec in enumerate(animals[t]) if _is_animal(rec)]
-    # 3 extra tanks ("Extra Tanks <slot>.dat").
-    for e, (block, extra_animals) in enumerate(_read_extra_tanks(sidecars, slot, notes)):
+    # 3 extra tanks ("Tanks <slot>.dat").
+    for e, (block, extra_animals) in enumerate(_read_extra_tanks(folder, slot, notes)):
         tanks.append(_read_block(TANK_NAMES[4 + e], block, extra_animals))
     # Multiple Ornaments' copies ("Ornaments <slot>.dat"): logical tanks 0-2, then 3-5 = Tanks 4-6.
-    copies = _read_ornament_copies(sidecars, slot, notes)
+    copies = _read_ornament_copies(folder, slot, notes)
     for logical, records in copies.items():
         target = logical if logical < 3 else logical + 1
         if target < len(tanks):
@@ -579,10 +578,10 @@ def _read_tank_animals(folder: Path, slot: int, fingerprint: tuple, notes: list)
         later = h[6] <= fingerprint[2] and h[7] <= fingerprint[3] and (h[6] < fingerprint[2] or h[7] < fingerprint[3])
         return (2 if later else -2), raw
 
-    a, raw_a = read(folder / f"Tank Animals {int(slot)}.dat")
+    a, raw_a = read(side_files.path("fish", folder, "Animals", slot))
     chosen = raw_a if a == 1 else None
     if chosen is None:
-        b, raw_b = read(folder / f"Tank Animals {int(slot)}.previous.dat")
+        b, raw_b = read(side_files.path("fish", folder, "Animals", slot, ".previous"))
         chosen = raw_b if b == 1 else (raw_a if a == 2 else None)
     if chosen is None:
         if a < 0:
@@ -593,7 +592,7 @@ def _read_tank_animals(folder: Path, slot: int, fingerprint: tuple, notes: list)
 
 
 def _read_extra_tanks(folder: Path, slot: int, notes: list) -> list:
-    path = folder / f"Extra Tanks {int(slot)}.dat"
+    path = side_files.path("fish", folder, "Tanks", slot)
     try:
         raw = path.read_bytes()
     except OSError:
@@ -632,7 +631,7 @@ def _read_extra_tanks(folder: Path, slot: int, notes: list) -> list:
 
 
 def _read_ornament_copies(folder: Path, slot: int, notes: list) -> dict:
-    path = folder / f"Ornaments {int(slot)}.dat"
+    path = side_files.path("fish", folder, "Ornaments", slot)
     try:
         raw = path.read_bytes()
     except OSError:

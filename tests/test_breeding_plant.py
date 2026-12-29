@@ -695,7 +695,7 @@ class DiscoveredTests(unittest.TestCase):
         source = (ROOT / "native" / "ftfp_new_flowers" / "ftfp_new_flowers.c").read_text(encoding="utf-8")
         for text in ("#define SIDECAR_MAGIC 0x574C4650u", "#define SIDECAR_VERSION 1u",
                      "int price[FOLIAGE_ROWS][NEW_COUNT];\n    unsigned char discovered[FOLIAGE_ROWS][NEW_COUNT];",
-                     "#define FOLIAGE_ROWS 24", "#define NEW_COUNT 14", "L\"\\\\New Flowers \""):
+                     "#define FOLIAGE_ROWS 24", "#define NEW_COUNT 14", "L\"New Flowers\", L\"Flowers\""):
             self.assertIn(text, source)
 
 

@@ -31,7 +31,7 @@
 
    SAFETY.  The save always holds the stock layout: before the game writes
    it, Greenhouse 1 goes back in.  The five extra greenhouses are kept per
-   slot in "<save folder>\Plant Tycoon Fix Patcher Data\Extra Greenhouses
+   slot in "<save folder>\Patcher\Greenhouses
    <slot>.dat", written to a temporary file and renamed over the old one.
    An unreadable file is set aside (".unreadable"), never overwritten.
    Every code site and vtable slot is checked before anything is written,
@@ -43,7 +43,7 @@
 #include <windows.h>
 #include <string.h>
 #include "../ftfp_ds_fish/install_sites.h"
-#include "../common/sidecar_guard.h"
+#include "../common/side_path.h"
 #include "greenhouse_sites.h"
 #include "../common/setting_file.h"
 #include "../common/translated_count.h"
@@ -952,7 +952,7 @@ static void __fastcall sn_activate(char *s, int e, int on) {
 #define SIDECAR_VERSION 1u
 typedef BOOL (WINAPI *special_folder_fn)(HWND, LPWSTR, int, BOOL);
 
-/* "<Documents>\LDW\<exe name>\Plant Tycoon Fix Patcher Data\Extra Greenhouses <slot>.dat". */
+/* "<Documents>\LDW\<exe name>\Patcher\Greenhouses <slot>.dat". */
 static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     wchar_t exe[MAX_PATH];
     wchar_t *name;
@@ -966,17 +966,7 @@ static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     if (wcslen(out) + wcslen(name) + 100 >= cap) return 0;
     wcscat_s(out, cap, L"\\LDW\\");
     wcscat_s(out, cap, name);
-    wcscat_s(out, cap, L"\\Plant Tycoon Fix Patcher Data");
-    if (make_folder) CreateDirectoryW(out, NULL);
-    wcscat_s(out, cap, L"\\Extra Greenhouses ");
-    {
-        wchar_t digits[12];
-        int i = 0, v = slot;
-        do { digits[i++] = (wchar_t)(L'0' + v % 10); v /= 10; } while (v && i < 11);
-        while (i) { size_t len = wcslen(out); out[len] = digits[--i]; out[len + 1] = L'\0'; }
-    }
-    wcscat_s(out, cap, L".dat");
-    return 1;
+    return side_path(out, cap, L"Plant Tycoon Fix Patcher Data", L"Extra Greenhouses", L"Greenhouses", slot, L"", make_folder);
 }
 
 /* Header: magic, version, greenhouses kept, pots each, bytes per pot. */

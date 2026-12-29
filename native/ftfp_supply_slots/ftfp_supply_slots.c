@@ -45,7 +45,7 @@
    STATE.  The save keeps its stock layout: the stock records are always in
    their places when the game saves, and the seven extra records and the
    purchase are written to
-   "<Documents>\LDW\<exe name>\Fish Tycoon Fix Patcher Data\Extra Supply Slots <slot>.dat"
+   "<Documents>\LDW\<exe name>\Patcher\Supplies <slot>.dat"
    (a .tmp file moved over the old one, so it is never half-written).
    Loading a slot reads it back; a file that cannot be read is set aside
    ("Extra Supply Slots <slot>.unreadable-<n>.dat"), never deleted, and the
@@ -57,7 +57,7 @@
 #include <windows.h>
 #include <string.h>
 #include "../ftfp_ds_fish/install_sites.h"
-#include "../common/sidecar_guard.h"
+#include "../common/side_path.h"
 #include "slot_sites.h"
 #include "../common/exe_stem.h"
 
@@ -327,7 +327,7 @@ static int is_game_slot(int slot) {
     return slot != 0 && slot != 0xB;          /* 0 = settings, 11 = the game's own extra record */
 }
 
-/* "<Documents>\LDW\<exe name>\Fish Tycoon Fix Patcher Data\Extra Supply Slots <slot>.dat". */
+/* "<Documents>\LDW\<exe name>\Patcher\Supplies <slot>.dat". */
 static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     wchar_t exe[MAX_PATH];
     wchar_t *name;
@@ -343,17 +343,7 @@ static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     wcscat_s(out, cap, L"\\LDW\\");
     wcscat_s(out, cap, name);
     if (make_folder) CreateDirectoryW(out, NULL);
-    wcscat_s(out, cap, L"\\Fish Tycoon Fix Patcher Data");
-    if (make_folder) CreateDirectoryW(out, NULL);
-    wcscat_s(out, cap, L"\\Extra Supply Slots ");
-    {
-        wchar_t digits[12];
-        int i = 0, v = slot;
-        do { digits[i++] = (wchar_t)(L'0' + v % 10); v /= 10; } while (v && i < 11);
-        while (i) { size_t len = wcslen(out); out[len] = digits[--i]; out[len + 1] = L'\0'; }
-    }
-    wcscat_s(out, cap, L".dat");
-    return 1;
+    return side_path(out, cap, L"Fish Tycoon Fix Patcher Data", L"Extra Supply Slots", L"Supplies", slot, L"", make_folder);
 }
 
 /* The file's bytes: magic, version, slot count, record size, CRC-32 of the records, bought

@@ -51,14 +51,14 @@
    new seeds and bottle with no code hook.
 
    STATE.  The three Legendary packets on sale are kept per slot in
-   "<save folder>\Plant Tycoon Fix Patcher Data\Plant Upgrades <slot>.dat";
+   "<save folder>\Patcher\Upgrades <slot>.dat";
    bought seeds and formula doses live in the stock seed and chemical trays,
    so the save keeps its stock layout. */
 #include <windows.h>
 #include <string.h>
 #include <stdio.h>
 #include "../ftfp_ds_fish/install_sites.h"
-#include "../common/sidecar_guard.h"
+#include "../common/side_path.h"
 #include "upgrade_sites.h"
 #include "../common/time_warp_popup.h"
 #include "../common/store_price.h"
@@ -1425,7 +1425,7 @@ static void __cdecl on_hover(int x, int y) {
 #define SIDECAR_VERSION 1u
 typedef BOOL (WINAPI *special_folder_fn)(HWND, LPWSTR, int, BOOL);
 
-/* "<Documents>\LDW\<exe name>\Plant Tycoon Fix Patcher Data\Plant Upgrades <slot>.dat". */
+/* "<Documents>\LDW\<exe name>\Patcher\Upgrades <slot>.dat". */
 static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     wchar_t exe[MAX_PATH];
     wchar_t *name;
@@ -1439,17 +1439,7 @@ static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     if (wcslen(out) + wcslen(name) + 90 >= cap) return 0;
     wcscat_s(out, cap, L"\\LDW\\");
     wcscat_s(out, cap, name);
-    wcscat_s(out, cap, L"\\Plant Tycoon Fix Patcher Data");
-    if (make_folder) CreateDirectoryW(out, NULL);
-    wcscat_s(out, cap, L"\\Plant Upgrades ");
-    {
-        wchar_t digits[12];
-        int i = 0, v = slot;
-        do { digits[i++] = (wchar_t)(L'0' + v % 10); v /= 10; } while (v && i < 11);
-        while (i) { size_t len = wcslen(out); out[len] = digits[--i]; out[len + 1] = L'\0'; }
-    }
-    wcscat_s(out, cap, L".dat");
-    return 1;
+    return side_path(out, cap, L"Plant Tycoon Fix Patcher Data", L"Plant Upgrades", L"Upgrades", slot, L"", make_folder);
 }
 
 static void __cdecl on_save(char *state, int slot) {

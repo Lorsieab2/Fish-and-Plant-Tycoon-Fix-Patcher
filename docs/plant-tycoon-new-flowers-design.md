@@ -85,7 +85,7 @@ The same design as the DS Fish mod:
 - the DLL checks every site it changes and installs all of them or none;
 - saves keep their stock layout. Each save slot's per-species data for the
   322 new species (asking price, discovered flag) and the three tier-4
-  seeds go in "Plant Tycoon Fix Patcher Data\New Flowers <slot>.dat" beside
+  seeds go in "Patcher\Flowers <slot>.dat" beside
   the saves.
 
 ### Hooks (from the site inventory)

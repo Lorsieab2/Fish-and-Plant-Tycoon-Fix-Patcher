@@ -31,6 +31,7 @@ import breeding_guide
 import picture_image as pi
 import save_tools
 import scroll_both
+import side_files
 
 TITLES = breeding_guide.TITLES
 RENDERER_MODULES = {"fish": "pictures_fish", "plant": "pictures_plant"}
@@ -128,11 +129,10 @@ def show_help(parent: tk.Misc) -> tk.Toplevel:
 LOG_NAMES = {"fish": "FishTycoonBugFixPatchLog.json", "plant": "PlantTycoonFixPatchLog.json"}
 # Patcher files beside a save that show a setting was on, when no game copy is found.
 SIDECAR_SIGNS = {
-    "fish": (("ds_fish", "DS Fish {slot}.dat"), ("ds_store", "Tank Animals {slot}.dat"),
-             ("extra_tanks", "Extra Tanks {slot}.dat"), ("multiple_ornaments", "Ornaments {slot}.dat")),
-    "plant": (("new_flowers", "New Flowers {slot}.dat"),),
+    "fish": (("ds_fish", "DS Fish"), ("ds_store", "Animals"),
+             ("extra_tanks", "Tanks"), ("multiple_ornaments", "Ornaments")),
+    "plant": (("new_flowers", "Flowers"),),
 }
-SIDECAR_FOLDERS = {"fish": "Fish Tycoon Fix Patcher Data", "plant": "Plant Tycoon Fix Patcher Data"}
 
 
 def detect_settings(game_id: str, save_folder: Path | None, slot: int | None, parents=()) -> tuple[frozenset, str]:
@@ -151,8 +151,7 @@ def detect_settings(game_id: str, save_folder: Path | None, slot: int | None, pa
             return frozenset(str(s) for s in enabled), f"The patcher's settings come from {copy}."
     found = set()
     if slot is not None:
-        folder = Path(save_folder) / SIDECAR_FOLDERS[game_id]
-        found = {setting for setting, name in SIDECAR_SIGNS.get(game_id, ()) if (folder / name.format(slot=slot)).is_file()}
+        found = {setting for setting, name in SIDECAR_SIGNS.get(game_id, ()) if side_files.path(game_id, save_folder, name, slot).is_file()}
     return frozenset(found), "No game copy was found for this save; its patcher files were read instead."
 
 

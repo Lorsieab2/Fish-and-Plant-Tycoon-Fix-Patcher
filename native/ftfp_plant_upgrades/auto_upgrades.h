@@ -51,8 +51,7 @@
    that update: the stock loop can let a later unit's gain lift it above 0,
    which this never turns into a revival.
 
-   OWNED.  Per save slot, "<save folder>\Plant Tycoon Fix Patcher Data\Auto
-   Upgrades <slot>.dat", written with the save, atomically (a .tmp file
+   OWNED.  Per save slot, "<save folder>\Patcher\Auto <slot>.dat", written with the save, atomically (a .tmp file
    renamed over the old one); a new game owns neither; an unreadable file is
    set aside (".unreadable") and owns neither. */
 
@@ -235,15 +234,13 @@ typedef BOOL (WINAPI *auto_special_fn)(HWND, LPWSTR, int, BOOL);
 #define AUTO_MAGIC 0x55415050u              /* "PPAU" */
 #define AUTO_VERSION 1u
 
-/* "<Documents>\LDW\<exe name>\Plant Tycoon Fix Patcher Data\Auto Upgrades <slot>.dat". */
+/* "<Documents>\LDW\<exe name>\Patcher\Auto <slot>.dat". */
 static int auto_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     wchar_t exe[MAX_PATH];
     wchar_t *name;
     auto_special_fn special;
     HMODULE shell = LoadLibraryW(L"shell32.dll");
     DWORD n = GetModuleFileNameW(NULL, exe, MAX_PATH);
-    wchar_t digits[12];
-    int d = 0, v = slot;
     if (shell == NULL || n == 0 || n >= MAX_PATH || slot <= 0) return 0;
     special = (auto_special_fn)GetProcAddress(shell, "SHGetSpecialFolderPathW");
     if (special == NULL || !special(NULL, out, 0x0005 /* CSIDL_PERSONAL */, FALSE)) return 0;
@@ -251,13 +248,7 @@ static int auto_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     if (wcslen(out) + wcslen(name) + 90 >= cap) return 0;
     wcscat_s(out, cap, L"\\LDW\\");
     wcscat_s(out, cap, name);
-    wcscat_s(out, cap, L"\\Plant Tycoon Fix Patcher Data");
-    if (make_folder) CreateDirectoryW(out, NULL);
-    wcscat_s(out, cap, L"\\Auto Upgrades ");
-    do { digits[d++] = (wchar_t)(L'0' + v % 10); v /= 10; } while (v && d < 11);
-    while (d) { size_t len = wcslen(out); out[len] = digits[--d]; out[len + 1] = L'\0'; }
-    wcscat_s(out, cap, L".dat");
-    return 1;
+    return side_path(out, cap, L"Plant Tycoon Fix Patcher Data", L"Auto Upgrades", L"Auto", slot, L"", make_folder);
 }
 
 __declspec(noinline) static void auto_save(int slot) {

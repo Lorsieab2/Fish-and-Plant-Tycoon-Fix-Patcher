@@ -40,7 +40,7 @@ class ManifestTests(unittest.TestCase):
     def test_setting_is_on_by_default_needs_ds_fish_and_warns(self) -> None:
         self.assertTrue(self.setting["default"])  # on by default (the owner, 2026-11-01: new content stays on)
         self.assertEqual(self.setting["requires_settings"], ["ds_fish"])
-        self.assertIn("Tank Animals <slot>.dat", self.setting["warning"])
+        self.assertIn("Animals <slot>.dat", self.setting["warning"])
         self.assertIn("rock", self.setting["warning"])
         self.assertIn("Game Mechanics", self.setting["description"])
 

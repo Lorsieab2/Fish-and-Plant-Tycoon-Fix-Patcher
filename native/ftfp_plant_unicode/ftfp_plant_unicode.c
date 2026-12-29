@@ -29,7 +29,7 @@
    Both sites hold their stock bytes, or nothing is written (../ftfp_ds_fish/install_sites.h).
    Nothing is saved: a name is the game's own bytes. The result is in
    "Plant Tycoon Fix Patcher DLLs\Unicode Text.log"; once installed, the save folder gets
-   "Plant Tycoon Fix Patcher Data\Unicode Text.ini" so the patcher's tools know this copy takes
+   "Patcher\Unicode.ini" so the patcher's tools know this copy takes
    such names (../common/unicode_marker.h). */
 
 #include <windows.h>

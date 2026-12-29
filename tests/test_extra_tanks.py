@@ -1734,7 +1734,7 @@ class FakeFiles:
 @unittest.skipUnless(HAVE_UNICORN and EXE.is_file() and DLL.is_file() and E.toolchain_ready(),
                      "needs Unicorn, MSVC, the vanilla Fish Tycoon.exe and the built DLL")
 class SavesAndSidecar(unittest.TestCase):
-    PATH = "C:\\Docs\\LDW\\Fish Tycoon - Modded Upgrades\\Fish Tycoon Fix Patcher Data\\Extra Tanks 3.dat"
+    PATH = "C:\\Docs\\LDW\\Fish Tycoon - Modded Upgrades\\Patcher\\Tanks 3.dat"
 
     def rig(self):
         rig = Rig()
@@ -1775,6 +1775,55 @@ class SavesAndSidecar(unittest.TestCase):
         rig.emu.call(rig.sym["@save_slot_hook@12"], 3, ecx=rig.state)
         self.assertEqual(files.files[self.PATH[:-4] + ".unreadable-1.dat"], before)
         self.assertIn(self.PATH, files.files)
+
+    OLD = "C:\\Docs\\LDW\\Fish Tycoon - Modded Upgrades\\Fish Tycoon Fix Patcher Data\\Extra Tanks 3.dat"
+
+    def old_named(self):
+        """A rig whose file is still under the name it had before v1.0.39."""
+        rig, files, _saved = self.rig()
+        rig.put_extra(0, block_with({0: fish(NOW, 4, 5, 22)}))
+        rig.emu.call(rig.sym["@save_slot_hook@12"], 3, ecx=rig.state)
+        files.files = {self.OLD: files.files[self.PATH]}
+        block = rig.extra(0)
+        rig.put_extra(0, bytes(TANK))
+        return rig, files, block
+
+    def test_a_file_under_its_old_long_name_is_renamed_and_read(self) -> None:
+        rig, files, block = self.old_named()
+        data = files.files[self.OLD]
+        rig.emu.call(rig.sym["@load_hook@12"], 3, ecx=rig.state)
+        self.assertEqual(rig.extra(0), block)
+        self.assertEqual(files.files, {self.PATH: data})
+
+    def test_an_old_name_that_cannot_be_renamed_stays_in_use(self) -> None:
+        rig, files, block = self.old_named()
+        data = files.files[self.OLD]
+        rig.emu.hook_import("MoveFileExW", lambda e: 0, 12)
+        rig.emu.call(rig.sym["@load_hook@12"], 3, ecx=rig.state)
+        self.assertEqual(rig.extra(0), block)
+        self.assertEqual(files.files, {self.OLD: data})
+
+    def test_a_busy_file_under_its_old_name_is_never_written_over(self) -> None:
+        rig, files, _block = self.old_named()
+        data = files.files[self.OLD]
+        rig.emu.hook_import("MoveFileExW", lambda e: 0, 12)
+        files.busy[self.OLD] = 1000
+        rig.emu.call(rig.sym["@load_hook@12"], 3, ecx=rig.state)
+        rig.emu.hook_import("MoveFileExW", files._move, 12)              # free again
+        for _ in range(2):
+            rig.emu.call(rig.sym["@save_slot_hook@12"], 3, ecx=rig.state)
+        self.assertEqual(files.files[self.OLD[:-4] + ".unreadable-1.dat"], data)
+        self.assertIn(self.PATH, files.files)
+        self.assertNotIn(self.OLD, files.files)
+
+    def test_where_both_names_are_there_the_old_file_is_kept_aside(self) -> None:
+        rig, files, block = self.old_named()
+        files.files[self.PATH] = files.files[self.OLD]
+        files.files[self.OLD] = b"written by an older copy of the game"
+        rig.emu.call(rig.sym["@load_hook@12"], 3, ecx=rig.state)
+        self.assertEqual(rig.extra(0), block)
+        self.assertEqual(files.files[self.PATH[:-4] + ".older.dat"], b"written by an older copy of the game")
+        self.assertNotIn(self.OLD, files.files)
 
     def test_every_busy_file_is_remembered(self) -> None:
         rig, files, _saved = self.rig()

@@ -112,6 +112,7 @@ FILES = [
     "src/long_paths.py",
     "src/save_backup.py",
     "src/save_tools.py",
+    "src/side_files.py",
     "src/save_folder.py",
     "src/save_folder_window.py",
     "src/scroll_both.py",

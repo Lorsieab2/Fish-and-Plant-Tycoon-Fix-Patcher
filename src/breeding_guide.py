@@ -50,6 +50,7 @@ import zipfile
 import breeding_pictures
 import save_tools
 import scroll_both
+import side_files
 
 TITLES = {"fish": "Fish Tycoon", "plant": "Plant Tycoon"}
 MODEL_MODULES = {"fish": "breeding_fish", "plant": "breeding_plant"}
@@ -114,10 +115,10 @@ class Extras:
     SETTINGS = {
         "fish": ("ds_fish", "DS Exclusive Fish", "FishTycoonBugFixPatchLog.json",
                  "Fish Tycoon Fix Patcher DLLs\\DS Exclusive Fish.dll",
-                 "Fish Tycoon Fix Patcher Data\\DS Fish {slot}.dat"),
+                 "DS Fish"),
         "plant": ("new_flowers", "Unused Flowers", "PlantTycoonFixPatchLog.json",
                   "Plant Tycoon Fix Patcher DLLs\\Unused Flowers.dll",
-                  "Plant Tycoon Fix Patcher Data\\New Flowers {slot}.dat"),
+                  "Flowers"),
     }
 
 
@@ -224,8 +225,8 @@ def detect_extras(game_id: str, save_folder: Path | None, slot: int | None, pare
         if (copy / dll).is_file():
             return True, f"{title} is installed in {copy}."
         return False, f"{title} is not installed in {copy}."
-    if slot is not None and (Path(save_folder) / data.format(slot=slot)).is_file():
-        return True, f"This save has {title} data ({data.format(slot=slot)})."
+    if slot is not None and side_files.path(game_id, save_folder, data, slot).is_file():
+        return True, f"This save has {title} data ({side_files.path(game_id, save_folder, data, slot).name})."
     return False, f"{title} is not on for this save (no game copy or data file shows it)."
 
 

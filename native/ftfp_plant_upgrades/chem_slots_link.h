@@ -14,7 +14,7 @@
 
    THE EVENTS.  The save, load, delete and new-game events this DLL gets
    from "Unused Flowers.dll" go on to the DLL, which keeps page 2 in
-   "Plant Tycoon Fix Patcher Data\Extra Chemical Slots <slot>.dat".
+   "Patcher\Chemicals <slot>.dat".
 
    THE SETTING OFF.  Without the DLL, page 2 would be out of reach.  So when
    a slot is loaded and its file holds chemicals, they go into the stock

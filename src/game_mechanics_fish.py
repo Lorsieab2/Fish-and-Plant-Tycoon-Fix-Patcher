@@ -957,7 +957,7 @@ PERMANENT_ITEMS = (
                   "original, drawn in front of the originals. The trash can takes a copy after the game's "
                   "\"Delete?\" question; the original still can never be thrown away. The effect stays "
                   "one customer per ornament owned: copies never add one, and trashing copies never takes "
-                  "it away. Copies are kept per save slot in \"Fish Tycoon Fix Patcher Data\\Ornaments "
+                  "it away. Copies are kept per save slot in \"Patcher\\Ornaments "
                   "<slot>.dat\"; the save keeps its layout."),
                  ("fix_vanilla_bugs", "an ornament let go on the trash can is thrown away after \"Delete this "
                   "fish?\": its ownership goes too, so it no longer brings a customer and the store sells it "
@@ -985,8 +985,7 @@ PERMANENT_ITEMS = (
                   "never touched. A purchase feeds every fish at once. Units of Food Given counts only "
                   "food you drop. Click it again on the Upgrades page (once it is selected) and answer Yes "
                   "to unpurchase it: it stops at once, nothing it did is undone, there is no refund and "
-                  "buying it again costs the full price. Kept per save slot in \"Fish Tycoon Fix Patcher "
-                  "Data\\Auto Upgrades <slot>.dat\"; a new game starts without it."),
+                  "buying it again costs the full price. Kept per save slot in \"Patcher\\Auto <slot>.dat\"; a new game starts without it."),
                  ("extra_tanks", "Tanks 4-6 too, on screen or not."),
                  ("free_upgrades", "the Auto-Feeder costs $0."),),
     ),
@@ -1001,7 +1000,7 @@ PERMANENT_ITEMS = (
                   "0 within a step is left to die (that can only happen to a fish that was nearly dead "
                   "when it was bought: the purchase heals every live fish at once). The Golden Seahorse "
                   "and the store animals are never touched. Unpurchase as the Auto-Feeder. Kept in the "
-                  "same \"Auto Upgrades <slot>.dat\"."),
+                  "same \"Auto <slot>.dat\"."),
                  ("extra_tanks", "Tanks 4-6 too, on screen or not."),
                  ("free_upgrades", "the Auto-Healer costs $0."),),
     ),
@@ -1322,7 +1321,7 @@ DS_ANIMALS = (
     Fact(
         "Where they live: each of Tank One, Tank Two and the selling tank has 5 animal places of its "
         "own (the Golden Seahorse uses them too), so animals never take a fish's place. They are kept "
-        "beside the save, in \"Fish Tycoon Fix Patcher Data\\Tank Animals <slot>.dat\", written each "
+        "beside the save, in \"Patcher\\Animals <slot>.dat\", written each "
         "time the game saves that slot. A save from an earlier build kept them in the tank's last fish "
         "places (26-30); the first time it loads they move to their own places, and those fish "
         "places are cleared only once the file is written. Their effects reach every fish in their "
@@ -1492,7 +1491,7 @@ EXTRA_TANKS = (
         label="E",
     ),
     Fact(
-        "Saved per save slot in \"Fish Tycoon Fix Patcher Data\\Extra Tanks <slot>.dat\" beside the "
+        "Saved per save slot in \"Patcher\\Tanks <slot>.dat\" beside the "
         "saves, written whenever the game saves (on quitting and the 30-minute autosave), after the "
         "save itself; the save file keeps its stock layout, with Tank 1 in its place. The file holds "
         "each extra tank's block, then its 5 store-animal records (version 4), how many tanks are bought "

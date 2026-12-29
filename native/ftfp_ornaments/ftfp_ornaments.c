@@ -18,7 +18,7 @@
    (it then loads "DS Exclusive Fish.dll" or "Maximizable Window.dll" when
    they are there).  Every write into the game is in orn_sites.h -- all of
    them or none.  The copies are not in the save: each tank's copies are kept
-   here and in "<save folder>\Fish Tycoon Fix Patcher Data\Ornaments <slot>.dat".
+   here and in "<save folder>\Patcher\Ornaments <slot>.dat".
 
    The copies run on the game's own ornament code.  A tank's ornaments are six
    0x2C-byte records at state + 0x5208 + tank * 0x51EC; for each stock pass
@@ -31,7 +31,7 @@
 #include <windows.h>
 #include <string.h>
 #include "../ftfp_ds_fish/install_sites.h"
-#include "../common/sidecar_guard.h"
+#include "../common/side_path.h"
 #include "orn_sites.h"
 #include "../common/store_price.h"
 #include "../common/exe_stem.h"
@@ -465,7 +465,7 @@ static int from_image(const sidecar *s) {
 
 typedef BOOL (WINAPI *special_folder_fn)(HWND, LPWSTR, int, BOOL);
 
-/* "<Documents>\LDW\<exe name>\Fish Tycoon Fix Patcher Data\Ornaments <slot>.dat",
+/* "<Documents>\LDW\<exe name>\Patcher\Ornaments <slot>.dat",
    beside DS Fish's "DS Fish <slot>.dat": the folder the game saves in. */
 static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
 #ifdef FTFP_ORN_HARNESS
@@ -483,17 +483,7 @@ static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     if (wcslen(out) + wcslen(name) + 80 >= cap) return 0;
     wcscat_s(out, cap, L"\\LDW\\");
     wcscat_s(out, cap, name);
-    wcscat_s(out, cap, L"\\Fish Tycoon Fix Patcher Data");
-    if (make_folder) CreateDirectoryW(out, NULL);
-    wcscat_s(out, cap, L"\\Ornaments ");
-    {
-        wchar_t digits[12];
-        int i = 0, v = slot;
-        do { digits[i++] = (wchar_t)(L'0' + v % 10); v /= 10; } while (v && i < 11);
-        while (i) { size_t len = wcslen(out); out[len] = digits[--i]; out[len + 1] = L'\0'; }
-    }
-    wcscat_s(out, cap, L".dat");
-    return 1;
+    return side_path(out, cap, L"Fish Tycoon Fix Patcher Data", L"Ornaments", L"Ornaments", slot, L"", make_folder);
 #endif
 }
 

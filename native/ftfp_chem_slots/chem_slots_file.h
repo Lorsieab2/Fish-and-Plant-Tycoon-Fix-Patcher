@@ -1,6 +1,6 @@
 /* chem_slots_file.h -- the Extra Chemical Slots file of one save slot.
 
-   "<Documents>\LDW\<exe name>\Plant Tycoon Fix Patcher Data\Extra Chemical Slots <slot>.dat":
+   "<Documents>\LDW\<exe name>\Patcher\Chemicals <slot>.dat":
    five 32-bit words (magic "PTCS", version 1, bought 0/1, records 8, record
    bytes 12), then page 2's eight records in the stock tray layout (present
    byte and three pad bytes, chemical id, doses).  It is written to a .tmp
@@ -18,7 +18,7 @@
 #include <wchar.h>
 #include <string.h>
 #include "../common/exe_stem.h"
-#include "../common/sidecar_guard.h"
+#include "../common/side_path.h"
 
 #define CHEM_PAGE_SLOTS 8
 #define CHEM_RECORD_BYTES 12
@@ -48,17 +48,7 @@ static int chem_file_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     if (wcslen(out) + wcslen(name) + 100 >= cap) return 0;
     wcscat_s(out, cap, L"\\LDW\\");
     wcscat_s(out, cap, name);
-    wcscat_s(out, cap, L"\\Plant Tycoon Fix Patcher Data");
-    if (make_folder) CreateDirectoryW(out, NULL);
-    wcscat_s(out, cap, L"\\Extra Chemical Slots ");
-    {
-        wchar_t digits[12];
-        int i = 0, v = slot;
-        do { digits[i++] = (wchar_t)(L'0' + v % 10); v /= 10; } while (v && i < 11);
-        while (i) { size_t len = wcslen(out); out[len] = digits[--i]; out[len + 1] = L'\0'; }
-    }
-    wcscat_s(out, cap, L".dat");
-    return 1;
+    return side_path(out, cap, L"Plant Tycoon Fix Patcher Data", L"Extra Chemical Slots", L"Chemicals", slot, L"", make_folder);
 }
 
 /* A record as the stock tray keeps it: an empty slot is all zero. */

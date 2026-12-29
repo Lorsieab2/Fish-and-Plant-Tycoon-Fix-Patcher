@@ -26,12 +26,12 @@
    whenever the Seed Storage screen opens), so saves keep their stock
    layout and load as vanilla without the mod.  The two new chests and the
    six purchases are kept per slot in
-   "<save folder>\Plant Tycoon Fix Patcher Data\Seed Boxes <slot>.dat"
+   "<save folder>\Patcher\Seeds <slot>.dat"
    (version 2; a version 1 file, the Fourth-Sixth only, still loads). */
 #include <windows.h>
 #include <string.h>
 #include "../ftfp_ds_fish/install_sites.h"
-#include "../common/sidecar_guard.h"
+#include "../common/side_path.h"
 #include "box_sites.h"
 #include "../common/exe_stem.h"
 
@@ -268,7 +268,7 @@ int __cdecl FtfpSeedBoxesChestList(char *state, unsigned char **chests, int *row
 #define SIDECAR_VERSION 2u             /* 1: the Fourth-Sixth only (sidecar_body_v1) */
 typedef BOOL (WINAPI *special_folder_fn)(HWND, LPWSTR, int, BOOL);
 
-/* "<Documents>\LDW\<exe name>\Plant Tycoon Fix Patcher Data\Seed Boxes <slot>.dat". */
+/* "<Documents>\LDW\<exe name>\Patcher\Seeds <slot>.dat". */
 static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     wchar_t exe[MAX_PATH];
     wchar_t *name;
@@ -282,17 +282,7 @@ static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     if (wcslen(out) + wcslen(name) + 90 >= cap) return 0;
     wcscat_s(out, cap, L"\\LDW\\");
     wcscat_s(out, cap, name);
-    wcscat_s(out, cap, L"\\Plant Tycoon Fix Patcher Data");
-    if (make_folder) CreateDirectoryW(out, NULL);
-    wcscat_s(out, cap, L"\\Seed Boxes ");
-    {
-        wchar_t digits[12];
-        int i = 0, v = slot;
-        do { digits[i++] = (wchar_t)(L'0' + v % 10); v /= 10; } while (v && i < 11);
-        while (i) { size_t len = wcslen(out); out[len] = digits[--i]; out[len + 1] = L'\0'; }
-    }
-    wcscat_s(out, cap, L".dat");
-    return 1;
+    return side_path(out, cap, L"Plant Tycoon Fix Patcher Data", L"Seed Boxes", L"Seeds", slot, L"", make_folder);
 }
 
 /* Version 1: the Fourth, Fifth and Sixth (owned[0..2], owned[3] 0) and boxes 4-6. */

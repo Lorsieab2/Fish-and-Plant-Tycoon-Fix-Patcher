@@ -27,6 +27,7 @@ from pathlib import Path
 
 import long_paths
 import save_tools
+import side_files
 
 SAVE_FOLDER_DLL = "FTFP Save Folder.dll"
 # The patcher files folder beside a patched executable (Fish's or Plant's): the save folder DLL, its choice file
@@ -504,6 +505,17 @@ def _link_or_unreadable(path: Path) -> bool:
         return True
 
 
+def _short(title: str, relative: Path) -> Path:
+    """Where a file of the old data folder is once the game has used it (side_files.py)."""
+    game_id = "fish" if title.startswith("Fish") else "plant"
+    what, space, rest = relative.name.partition(" ")
+    for new, old in side_files.OLD_NAMES[game_id].items():
+        if relative.name.casefold().startswith(old.casefold() + " "):
+            what, space, rest = new, " ", relative.name[len(old) + 1:]
+            break
+    return Path(side_files.FOLDER) / relative.with_name(what + space + rest)
+
+
 def carry_last_dot_data(copy_folder: str | os.PathLike[str], exe_names, title: str,
                         documents: Path | None = None) -> list[DottedCarry]:
     r"""Before this version the companions cut a dotted executable name at its LAST dot ("Fish Tycoon - Modded.v2.exe"
@@ -549,7 +561,7 @@ def carry_last_dot_data(copy_folder: str | os.PathLike[str], exe_names, title: s
                     if any(_link_or_unreadable(carry.target / Path(*relative.parts[:n]))
                            for n in range(1, len(relative.parts))):
                         carry.skipped.append(str(relative))
-                    elif long_path(destination).exists():
+                    elif long_path(destination).exists() or long_path(ldw / stem / _short(title, relative)).exists():
                         carry.kept.append(str(relative))
                     else:
                         _copy_verified(path, destination)
@@ -567,7 +579,7 @@ def inventory(ldw: Path, stem: str, exe: str | os.PathLike[str] | None = None,
     as (path relative to LDW, the file):
 
     * LDW\<stem>: the saves (<Game> Tycoon<n>.ldw), the game's ldwLog.txt, Plant's VSTray4.vst, the patcher's
-      "<Game> Tycoon Fix Patcher Data" folder (every <what> <slot>.dat sidecar and the Unicode Text.ini marker),
+      "Patcher" folder (every <what> <slot>.dat sidecar and the Unicode.ini marker; side_files.py),
       Back Up Saves' Backups folder, and anything else in it;
     * LDW\<the exe's name up to its last dot>, when that is another folder;
     * LDW\Save Folder Backups\<stem> <date time>: the backups earlier switches made, from this LDW and from

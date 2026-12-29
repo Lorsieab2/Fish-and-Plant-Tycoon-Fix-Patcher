@@ -168,7 +168,7 @@ Fourth Seed Box for $1000?\n\nEven more space for your seeds! It opens a
 order (`boxes_bought`), so a save with the Fourth to Sixth shows "Extra Seed
 Box 4 of 6". Tooltip: "Extra Seed Box <n> of 6\nPrice: $ 1000", or "Extra Seed
 Box\nSold out", with the stock tick once all are owned. The purchases stay in
-`Seed Boxes <slot>.dat` as before. String ids 0x1F1-0x1F4 and 0x1F8-0x1FA (the
+`Seeds <slot>.dat` as before. String ids 0x1F1-0x1F4 and 0x1F8-0x1FA (the
 old per-box dialog texts) are no longer used.
 
 `ftfp_box_events.version` is 2: `owned` / `set_owned` take boxes 0-5. The
@@ -178,7 +178,7 @@ extra seed boxes!"), so a mixed pair can never take money for a box it cannot
 hold.
 
 Per slot, the three Legendary packets on sale are kept in
-`<save folder>\Plant Tycoon Fix Patcher Data\Plant Upgrades <slot>.dat`; bought
+`<save folder>\Patcher\Upgrades <slot>.dat`; bought
 seeds and doses live in the stock trays, so the save keeps its stock layout.
 
 ## The Seed Boxes DLL: sites (`native/ftfp_seed_boxes/box_sites.h`)
@@ -204,7 +204,7 @@ visit, so the flying seed and the pot-seed overwrite (0x4281AF) see the slot
 the search returned. The drawer level of a resident new chest is its own
 boxes owned, in order (a box counts only when every box before it is owned).
 
-`Seed Boxes <slot>.dat` (magic `PSBX`): version 2 is a 12-byte header
+`Seeds <slot>.dat` (magic `PSBX`): version 2 is a 12-byte header
 {magic, 2, 8648} then owned[8] (the Fourth to Ninth, 6-7 zero), boxes 4-6
 (0x10E0 bytes) and boxes 7-9 (0x10E0 bytes). Version 1 ({magic, 1, 4324},
 owned[4] and boxes 4-6) still loads: the Fourth-Sixth and boxes 4-6 as they
@@ -424,7 +424,7 @@ Water: each unit drops 6 + difficulty - the water upgrade (cacti 3 less); below
 100 after the drop is too dry (-1 health, no gain, size loss before 21); above 900
 the pest roll (0x42CB9E) triples. 800 sits high in 108-900, below the 900 pest line; nothing in the update raises the water.
 
-Ownership: "Plant Tycoon Fix Patcher Data\Auto Upgrades <slot>.dat", 16 bytes
+Ownership: "Patcher\Auto <slot>.dat", 16 bytes
 ("PPAU", version 1, sprinklers, healer), written with the save through a .tmp;
 read at load (no file: neither owned; a bad file is set aside as .unreadable);
 deleted with the slot; a new game clears both. Tests: tests/test_auto_upgrades.py.
@@ -492,7 +492,7 @@ file keeps the rest and the purchase, rewritten at that slot's next save (delete
 then if nothing is left and nothing was bought); a new game's next save deletes the
 slot's old file.
 
-File: "Plant Tycoon Fix Patcher Data\Extra Chemical Slots <slot>.dat"
+File: "Patcher\Chemicals <slot>.dat"
 (`chem_slots_file.h`): "PTCS", version 1, bought, 8, 12, then 8 records; .tmp then
 moved over; unreadable (or a chemical outside 27-39) set aside as
 ".unreadable-<n>"; a chemical in two slots is stacked into the first at load.

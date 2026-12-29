@@ -31,7 +31,7 @@ class SidecarGuard(unittest.TestCase):
         for path, text in guarded:
             with self.subTest(path.name):
                 self.assertTrue("sc_keep(" in text or "sc_last_busy" in text)
-                self.assertRegex(text, r'#include "(\.\./common/)?sidecar_guard\.h"|auto_owned')
+                self.assertRegex(text, r'#include "(\.\./common/)?(sidecar_guard|side_path)\.h"|auto_owned')
                 self.assertIsNone(re.search(r"MoveFileExW\(temp, path, MOVEFILE_REPLACE_EXISTING\)", text))
 
 

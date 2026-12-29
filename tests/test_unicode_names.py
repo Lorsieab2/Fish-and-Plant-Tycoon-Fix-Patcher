@@ -34,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import save_tools  # noqa: E402
 import unicode_data  # noqa: E402
 
-SLOTS_PATH = "{docs}\\LDW\\{title} - Modded Upgrades\\{title} Fix Patcher Data\\Names {slot}.dat"
+SLOTS_PATH = "{docs}\\LDW\\{title} - Modded Upgrades\\Patcher\\Names {slot}.dat"
 NAME_BOX_BYTES = unicode_data.NAME_BOX_BYTES
 SHORT_BYTES = 32
 HEADER = b"FTFP Names 1\n"
@@ -155,7 +155,7 @@ class Game:
         as they are now (the oracle the DLL must agree with)."""
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
-            data = folder / f"{TITLE_OF[self.game]} Fix Patcher Data"
+            data = folder / "Patcher"
             data.mkdir()
             for n in range(1, 6):
                 body = self.names_file(n)

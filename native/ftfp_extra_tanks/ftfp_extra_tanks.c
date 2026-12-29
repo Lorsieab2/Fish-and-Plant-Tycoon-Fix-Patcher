@@ -38,7 +38,7 @@
    STATE.  The save keeps its stock layout: before every save of a game
    slot the stock blocks are put back in their own places, and the three
    extra blocks are written to
-   "<Documents>\LDW\<exe name>\Fish Tycoon Fix Patcher Data\Extra Tanks <slot>.dat"
+   "<Documents>\LDW\<exe name>\Patcher\Tanks <slot>.dat"
    (beside DS Fish's data, written to a .tmp file and moved over the old
    one, so it is never half-written).  Loading a slot reads it back; a file
    that cannot be read is set aside, never deleted, and the extra tanks
@@ -50,7 +50,7 @@
 #include <windows.h>
 #include <string.h>
 #include "../ftfp_ds_fish/install_sites.h"
-#include "../common/sidecar_guard.h"
+#include "../common/side_path.h"
 #include "tank_sites.h"
 #include "../common/exe_stem.h"
 
@@ -283,7 +283,7 @@ static int is_game_slot(int slot) {
     return slot != 0 && slot != 0xB;          /* 0 = settings, 11 = the game's own extra record */
 }
 
-/* "<Documents>\LDW\<exe name>\Fish Tycoon Fix Patcher Data\Extra Tanks <slot>.dat",
+/* "<Documents>\LDW\<exe name>\Patcher\Tanks <slot>.dat",
    the folder the game saves in, as DS Fish's sidecar. */
 static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     wchar_t exe[MAX_PATH];
@@ -300,17 +300,7 @@ static int sidecar_path(int slot, wchar_t *out, DWORD cap, int make_folder) {
     wcscat_s(out, cap, L"\\LDW\\");
     wcscat_s(out, cap, name);
     if (make_folder) CreateDirectoryW(out, NULL);
-    wcscat_s(out, cap, L"\\Fish Tycoon Fix Patcher Data");
-    if (make_folder) CreateDirectoryW(out, NULL);
-    wcscat_s(out, cap, L"\\Extra Tanks ");
-    {
-        wchar_t digits[12];
-        int i = 0, v = slot;
-        do { digits[i++] = (wchar_t)(L'0' + v % 10); v /= 10; } while (v && i < 11);
-        while (i) { size_t len = wcslen(out); out[len] = digits[--i]; out[len + 1] = L'\0'; }
-    }
-    wcscat_s(out, cap, L".dat");
-    return 1;
+    return side_path(out, cap, L"Fish Tycoon Fix Patcher Data", L"Extra Tanks", L"Tanks", slot, L"", make_folder);
 }
 
 /* The file's bytes: magic, version, tank count, block size, CRC-32 of the

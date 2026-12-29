@@ -55,6 +55,7 @@ from pathlib import Path
 import struct
 
 from breeding_guide import Part, Prices, Species        # the interface's dataclasses, defined once
+import side_files
 
 GAME = "fish"
 
@@ -501,7 +502,6 @@ STATE_SIZE = 0x1E3C8
 SPECIES_BASE = 0x14B40             # state offset of the species table
 ROW_STRIDE, ENTRY_SIZE = 31, 40
 ENTRY_PRICE, ENTRY_BASE = 0x20, 0x24
-SIDECAR_FOLDER = "Fish Tycoon Fix Patcher Data"
 SIDECAR_MAGIC, SIDECAR_VERSION = 0x53445446, 1           # "FTDS" (DLL on_save)
 DS_ROWS_BYTES = len(DS_GENES) * ROW_STRIDE * ENTRY_SIZE
 
@@ -520,7 +520,7 @@ def _entry_discovered(data: bytes, at: int) -> bool:
 def read_ds_sidecar(save_folder, slot: int) -> bytes | None:
     """The DS Fish companion's "DS Fish <slot>.dat" (its on_save: "FTDS", version 1, the 7 DS
     body rows), or None when the slot has none or it is not that file. Read only."""
-    sidecar = Path(save_folder) / SIDECAR_FOLDER / f"DS Fish {int(slot)}.dat"
+    sidecar = side_files.path("fish", save_folder, "DS Fish", slot)
     try:
         rows = sidecar.read_bytes()
     except OSError:

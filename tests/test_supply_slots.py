@@ -998,7 +998,7 @@ class UpgradesScreenItem(unittest.TestCase):
 
 @unittest.skipUnless(ready(), "needs Unicorn, MSVC, the vanilla Fish Tycoon.exe and the built DLL")
 class SavesAndSidecar(unittest.TestCase):
-    PATH = "C:\\Docs\\LDW\\Fish Tycoon - Modded Upgrades\\Fish Tycoon Fix Patcher Data\\Extra Supply Slots 3.dat"
+    PATH = "C:\\Docs\\LDW\\Fish Tycoon - Modded Upgrades\\Patcher\\Supplies 3.dat"
 
     def rig(self):
         from test_extra_tanks import FakeFiles

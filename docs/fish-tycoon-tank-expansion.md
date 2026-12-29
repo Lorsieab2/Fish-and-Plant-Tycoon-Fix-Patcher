@@ -137,7 +137,7 @@ crowded 30 fish look.
 ## 6. The DS Store animals
 
 The animals (the Golden Seahorse too, with DS Store Items) used to live in records 26-30. They now have
-5 records per tank of their own inside DS Store Items.dll, saved in `Tank Animals <slot>.dat`
+5 records per tank of their own inside DS Store Items.dll, saved in `Animals <slot>.dat`
 (docs/fish-tycoon-ds-store-items-design.md). How the game still draws, moves, feeds, picks up, drops
 and trashes them with its own code:
 

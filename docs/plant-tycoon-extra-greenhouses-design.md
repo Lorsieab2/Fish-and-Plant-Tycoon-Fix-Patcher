@@ -299,7 +299,7 @@ Ornaments are never placed (each counts once bought), so nothing moves.
 
 ## The sidecar
 
-`<Documents>\LDW\<exe name>\Plant Tycoon Fix Patcher Data\Extra Greenhouses <slot>.dat`:
+`<Documents>\LDW\<exe name>\Patcher\Greenhouses <slot>.dat`:
 a 24-byte header (magic `PTXG`, version 1, greenhouses 5, pots 15, bytes per
 pot 0x5600, greenhouses owned 0-5) and the 75 pot records. Written with every save of the slot to
 `.tmp`, flushed and renamed over the old file; read at load. A file of the

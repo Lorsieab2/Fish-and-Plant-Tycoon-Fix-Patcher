@@ -49,7 +49,7 @@ SHEET_CHEMICALS = 0xB3
 SOUND_BUTTON, SOUND_DROP, TRASH_BIN = 0x0C, 0x0D, 0x23
 DOCS = "C:\\Docs"
 EXE_PATH = "C:\\Games\\Plant Tycoon\\Plant Tycoon.exe"
-SIDECAR = DOCS + "\\LDW\\Plant Tycoon\\Plant Tycoon Fix Patcher Data\\Extra Chemical Slots {}.dat"
+SIDECAR = DOCS + "\\LDW\\Plant Tycoon\\Patcher\\Chemicals {}.dat"
 
 # Page 1: slot i drawn at (2 + 45 i, 173), hit x 20..47 + 45 i, y 173..253 (0x4165A0 / 0x416650).
 # Page 2: the same columns, row 1 drawn at y 126 (hit 136..184), row 2 at 173 (hit 185..253).

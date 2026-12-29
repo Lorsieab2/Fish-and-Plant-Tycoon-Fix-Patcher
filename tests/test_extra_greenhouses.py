@@ -946,7 +946,7 @@ class SidecarTests(unittest.TestCase):
             emu.hook_import(name, handler, pop)
         return disk
 
-    NAME = "C:\\Docs\\LDW\\Plant Tycoon\\Plant Tycoon Fix Patcher Data\\Extra Greenhouses 4.dat"
+    NAME = "C:\\Docs\\LDW\\Plant Tycoon\\Patcher\\Greenhouses 4.dat"
 
     def test_round_trip_and_the_save_holds_the_stock_layout(self) -> None:
         game = Game(6)
@@ -1591,7 +1591,7 @@ class ExtraNurseryTests(unittest.TestCase):
 
 class BackupTests(unittest.TestCase):
     """Back Up Saves and Restore (src/save_backup.py) with the slot files of the extra greenhouses and
-    nurseries ("Plant Tycoon Fix Patcher Data\\Extra Greenhouses <slot>.dat", the pots, the greenhouses and
+    nurseries ("Patcher\\Greenhouses <slot>.dat", the pots, the greenhouses and
     the nurseries bought)."""
 
     def setUp(self) -> None:

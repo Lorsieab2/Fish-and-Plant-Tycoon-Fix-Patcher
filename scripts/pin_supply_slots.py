@@ -64,12 +64,12 @@ SETTING = {
         "Universal supply slots, slots 2-4 keep their own kind (medicine, chemicals, eggs) and each extra "
         "slot holds any one item. The fish food stays in slot 1. Runs as a companion DLL the game loads at "
         "start; the save files keep their stock layout, and each save slot keeps its extra slots and the "
-        "purchase in \"Fish Tycoon Fix Patcher Data\\Extra Supply Slots <slot>.dat\" beside the saves. A new "
+        "purchase in \"Patcher\\Supplies <slot>.dat\" beside the saves. A new "
         "game empties them. Needs DS Store Items, which it turns on (the Upgrades screen they are sold on)."
     ),
     "warning": (
         "Use or move what is in the extra supply slots (pages 2 and 3) before turning this off: without it "
-        "the game cannot reach them. Nothing is deleted -- they stay in \"Extra Supply Slots <slot>.dat\" "
+        "the game cannot reach them. Nothing is deleted -- they stay in \"Supplies <slot>.dat\" "
         "and come back, with the purchase, when you turn it on again -- but until then they are out of the "
         "game."
     ),

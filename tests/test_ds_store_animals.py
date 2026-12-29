@@ -1,4 +1,4 @@
-"""DS Store Items: the animals' own records and "Tank Animals <slot>.dat".
+"""DS Store Items: the animals' own records and "Animals <slot>.dat".
 
 The DLL is rebuilt from its source (tests/store_emulator.py) and run with the
 vanilla executable, stock and with Bigger tanks: 30 fish, in Unicorn. The
@@ -37,7 +37,7 @@ FISH, TANK, RECORD = 0x390, 0x51EC, 0x288
 SAVE_BODY = 0x1E3C8
 FTCA = struct.unpack("<I", b"FTCA")[0]
 SLOT = 3
-SIDECAR = f"C:\\Docs\\LDW\\Fish Tycoon\\Fish Tycoon Fix Patcher Data\\Tank Animals {SLOT}.dat"
+SIDECAR = f"C:\\Docs\\LDW\\Fish Tycoon\\Patcher\\Animals {SLOT}.dat"
 PREVIOUS = SIDECAR.replace(".dat", ".previous.dat")
 
 

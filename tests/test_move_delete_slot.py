@@ -35,15 +35,15 @@ class MoveDeleteTests(unittest.TestCase):
     def make(self, game_id: str, names=NAMES) -> Path:
         folder = make_folder(self.root, game_id, names, f"{game_id} m")
         fmt = save_tools.FORMATS[game_id]
-        data = folder / f"{fmt.title} Fix Patcher Data"
+        data = folder / "Patcher"
         data.mkdir(exist_ok=True)
         for slot in range(1, 6):
             for extra in fmt.slot_file_offsets:
                 n = slot + extra
-                (data / f"Extra Tanks {n}.dat").write_bytes(b"tanks%d" % n)
-            (data / f"Tank Animals {slot}.previous.dat").write_bytes(b"prev%d" % slot)
+                (data / f"Tanks {n}.dat").write_bytes(b"tanks%d" % n)
+            (data / f"Animals {slot}.previous.dat").write_bytes(b"prev%d" % slot)
             (data / f"DS Fish {slot}.dat.tmp").write_bytes(b"tmp%d" % slot)
-            (data / f"Tank Animals {slot}.unreadable-1.dat").write_bytes(b"aside%d" % slot)
+            (data / f"Animals {slot}.unreadable-1.dat").write_bytes(b"aside%d" % slot)
             (data / f"Picture {slot}.png").write_bytes(b"png%d" % slot)
             (data / f"Names {slot}.dat").write_bytes(
                 save_tools.render_names(b"", [save_tools.NameRecord(f"Long{slot}...", 31, f"Long Name {slot}")]))
@@ -68,16 +68,16 @@ class MoveDeleteTests(unittest.TestCase):
             self.assertEqual(save_tools.slot_files(game_id, folder, 2), [], "the source is empty")
             for extra in fmt.slot_file_offsets:
                 self.assertEqual(after[f"{fmt.title}{4 + extra}.ldw"], before[f"{fmt.title}{2 + extra}.ldw"])
-                self.assertEqual(after[f"{fmt.title} Fix Patcher Data\\Extra Tanks {4 + extra}.dat"],
+                self.assertEqual(after[f"Patcher\\Tanks {4 + extra}.dat"],
                                  b"tanks%d" % (2 + extra))
-            names = f"{fmt.title} Fix Patcher Data\\Names 4.dat"
-            self.assertEqual(after[names], before[f"{fmt.title} Fix Patcher Data\\Names 2.dat"])
+            names = f"Patcher\\Names 4.dat"
+            self.assertEqual(after[names], before[f"Patcher\\Names 2.dat"])
             self.assertEqual(save_tools.read_names(game_id, folder, 4)[0].whole, "Long Name 2")
             self.assertEqual(save_tools.read_names(game_id, folder, 2), [])
-            self.assertEqual(after[f"{fmt.title} Fix Patcher Data\\Tank Animals 4.previous.dat"], b"prev2")
-            self.assertEqual(after[f"{fmt.title} Fix Patcher Data\\DS Fish 4.dat.tmp"], b"tmp2")
-            self.assertEqual(after[f"{fmt.title} Fix Patcher Data\\Tank Animals 4.unreadable-1.dat"], b"aside2")
-            self.assertEqual(after[f"{fmt.title} Fix Patcher Data\\Picture 2.png"], b"png2", "pictures stay")
+            self.assertEqual(after[f"Patcher\\Animals 4.previous.dat"], b"prev2")
+            self.assertEqual(after[f"Patcher\\DS Fish 4.dat.tmp"], b"tmp2")
+            self.assertEqual(after[f"Patcher\\Animals 4.unreadable-1.dat"], b"aside2")
+            self.assertEqual(after[f"Patcher\\Picture 2.png"], b"png2", "pictures stay")
             for other in (1, 3, 5):                      # other slots are not touched
                 for rel, body in before.items():
                     if f" {other}." in rel or rel.endswith(f"{fmt.title}{other}.ldw"):
@@ -98,15 +98,15 @@ class MoveDeleteTests(unittest.TestCase):
             self.assertEqual(tree(folder), before, "an occupied target needs overwrite")
             report = save_tools.move_slot(game_id, folder, 2, 3, NoGame(), overwrite=True)
             aside = Path(report["set_aside"])
-            self.assertTrue(aside.name.startswith("Replaced by move ") and aside.name.endswith(" - Player 3 - Cy"))
+            self.assertTrue(aside.name.startswith("Replaced by move ") and aside.name.endswith(" - Player 3"))
             for extra in fmt.slot_file_offsets:
                 self.assertEqual((aside / f"{fmt.title}{3 + extra}.ldw").read_bytes(),
                                  before[f"{fmt.title}{3 + extra}.ldw"])
-            self.assertEqual((aside / f"{fmt.title} Fix Patcher Data" / "Names 3.dat").read_bytes(),
-                             before[f"{fmt.title} Fix Patcher Data\\Names 3.dat"])
+            self.assertEqual((aside / "Patcher" / "Names 3.dat").read_bytes(),
+                             before[f"Patcher\\Names 3.dat"])
             after = tree(folder)
-            self.assertEqual(after[f"{fmt.title} Fix Patcher Data\\Names 3.dat"],
-                             before[f"{fmt.title} Fix Patcher Data\\Names 2.dat"])
+            self.assertEqual(after[f"Patcher\\Names 3.dat"],
+                             before[f"Patcher\\Names 2.dat"])
             self.assertEqual(save_tools.read_slot_names(game_id, folder)[2], "Bo")
             self.assertEqual(save_tools.slot_files(game_id, folder, 2), [])
             self.assertEqual(report["replaced"], "Cy")
@@ -118,7 +118,7 @@ class MoveDeleteTests(unittest.TestCase):
             before = tree(folder)
             fmt = save_tools.FORMATS[game_id]
             real = Path.replace
-            for stop in (f"{fmt.title} Fix Patcher Data", f"{fmt.title}0.ldw.tmp"):
+            for stop in ("Patcher", f"{fmt.title}0.ldw.tmp"):
                 def failing(path, target, stop=stop):
                     if (stop.endswith(".tmp") and path.name == stop) or \
                             (not stop.endswith(".tmp") and path.name == "Names 2.dat"):
@@ -142,14 +142,14 @@ class MoveDeleteTests(unittest.TestCase):
             with self.assertRaises(save_tools.SaveToolError):
                 save_tools.move_slot("fish", folder, 2, 3, Running(), overwrite=True)
         shown = save_tools.plan_move("fish", folder, 2, 3, True).signature()
-        (folder / "Fish Tycoon Fix Patcher Data" / "Extra Tanks 2.dat").write_bytes(b"changed!!")
+        (folder / "Patcher" / "Tanks 2.dat").write_bytes(b"changed!!")
         with self.assertRaises(save_tools.SaveToolError):
             save_tools.move_slot("fish", folder, 2, 3, NoGame(), overwrite=True, expected=shown)
         for source, target in ((2, 2), (0, 3), (2, 6)):
             with self.assertRaises(save_tools.SaveToolError):
                 save_tools.move_slot("fish", folder, source, target, NoGame())
-        self.assertEqual({k: v for k, v in tree(folder).items() if "Extra Tanks 2.dat" not in k},
-                         {k: v for k, v in before.items() if "Extra Tanks 2.dat" not in k})
+        self.assertEqual({k: v for k, v in tree(folder).items() if "Tanks 2.dat" not in k},
+                         {k: v for k, v in before.items() if "Tanks 2.dat" not in k})
 
     def backup_with(self, game_id: str, folder: Path) -> Path:
         report = save_backup.copy_save_folder(folder)
@@ -161,17 +161,17 @@ class MoveDeleteTests(unittest.TestCase):
             self.root = Path(tempfile.mkdtemp(dir=self.temp.name))
             folder = self.make(game_id)
             backup = self.backup_with(game_id, folder)
-            (backup / f"{fmt.title} Fix Patcher Data" / "Picture 2.png").write_bytes(b"png")
+            (backup / "Patcher" / "Picture 2.png").write_bytes(b"png")
             sent: list[Path] = []
             first = save_tools.plan_delete(game_id, folder, 2)
             report = save_tools.delete_slot(game_id, folder, 2, NoGame(), confirmed_list=True,
                                             confirmed_final=True, expected=first.signature(),
                                             recycle=lambda paths: sent.extend(paths))
-            data = f"{fmt.title} Fix Patcher Data"
+            data = "Patcher"
             expected = {f"{fmt.title}{2 + e}.ldw" for e in fmt.slot_file_offsets}
-            expected |= {f"{data}\\Extra Tanks {2 + e}.dat" for e in fmt.slot_file_offsets}
-            expected |= {f"{data}\\{n}" for n in ("Tank Animals 2.previous.dat", "DS Fish 2.dat.tmp",
-                                                 "Tank Animals 2.unreadable-1.dat", "Names 2.dat")}
+            expected |= {f"{data}\\Tanks {2 + e}.dat" for e in fmt.slot_file_offsets}
+            expected |= {f"{data}\\{n}" for n in ("Animals 2.previous.dat", "DS Fish 2.dat.tmp",
+                                                 "Animals 2.unreadable-1.dat", "Names 2.dat")}
             expected |= {f"Backups\\{backup.name}\\{rel}" for rel in set(expected)}
             self.assertEqual({str(p.relative_to(folder)) for p in sent}, expected)
             self.assertEqual(len(report["recycled"]), len(expected))

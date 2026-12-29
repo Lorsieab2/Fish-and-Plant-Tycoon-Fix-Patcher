@@ -128,7 +128,7 @@ class SaveToolTests(unittest.TestCase):
         self.assertEqual(save_tools.read_slot_names("fish", folder)[0], "Ana")
 
     def test_latin1_names_only_where_the_copy_has_the_unicode_setting(self) -> None:
-        """Render Unicode with In-Game Fonts: its DLL leaves "<Game> Fix Patcher Data\\Unicode Text.ini"
+        """Render Unicode with In-Game Fonts: its DLL leaves "Patcher\\Unicode.ini"
         in the save folder; there, and only there, names may use Latin-1 (one byte a letter, as
         the game keeps them), and they are read back and copied as such."""
         for game_id in save_tools.FORMATS:
@@ -137,9 +137,9 @@ class SaveToolTests(unittest.TestCase):
             self.assertFalse(save_tools.unicode_names(game_id, folder))
             with self.assertRaisesRegex(save_tools.SaveToolError, "Render Unicode with In-Game Fonts"):
                 save_tools.rename_slot(game_id, folder, 1, "Renée", NoGame())
-            data = folder / f"{fmt.title} Fix Patcher Data"
+            data = folder / "Patcher"
             data.mkdir()
-            (data / "Unicode Text.ini").write_text("on")
+            (data / "Unicode.ini").write_text("on")
             self.assertTrue(save_tools.unicode_names(game_id, folder))
             report = save_tools.rename_slot(game_id, folder, 1, "Renée Ørsted", NoGame())
             self.assertEqual(report["new_name"], "Renée Ørsted")
@@ -160,7 +160,7 @@ class SaveToolTests(unittest.TestCase):
         """With Unicode Text.dll a name takes up to NAME_BOX_BYTES bytes as stored, no character cap
         (docs/UNICODE_SPEC.md section 2): the game's fields keep a name that fits as it is (the write
         rule: a Windows-1252 byte a letter, else UTF-8), a longer one as its short form (its start of
-        whole characters and "..."), and "<Game> Fix Patcher Data\\Names <slot>.dat" gets the shared
+        whole characters and "..."), and "Patcher\\Names <slot>.dat" gets the shared
         format's record, which the tools read back and Copy Player Slot carries."""
         long_name = "Bartholomew Montgomery Fitzgerald the Third of Ørsted"
         for game_id in save_tools.FORMATS:
@@ -169,9 +169,9 @@ class SaveToolTests(unittest.TestCase):
             self.assertEqual(save_tools.name_limit(game_id, folder), 31)
             with self.assertRaises(save_tools.SaveToolError):
                 save_tools.rename_slot(game_id, folder, 1, long_name, NoGame())
-            data = folder / f"{fmt.title} Fix Patcher Data"
+            data = folder / "Patcher"
             data.mkdir()
-            (data / "Unicode Text.ini").write_text("Render Unicode with In-Game Fonts: this copy types and draws "
+            (data / "Unicode.ini").write_text("Render Unicode with In-Game Fonts: this copy types and draws "
                                                    "Latin-1 names.")
             self.assertEqual(save_tools.unicode_level(game_id, folder), save_tools.LATIN1)
             self.assertEqual(save_tools.name_limit(game_id, folder), save_tools.NAME_BOX_BYTES)
@@ -201,7 +201,7 @@ class SaveToolTests(unittest.TestCase):
             (folder / f"{fmt.title}0.ldw").write_bytes(bytes(settings))
             self.assertEqual(dict(save_tools.players(game_id, folder))[1], "Zed")
             # once the copy draws UTF-8: any script; a name that fits is kept as it is, by the write rule
-            (data / "Unicode Text.ini").write_text("Render Unicode with In-Game Fonts: this copy types and draws "
+            (data / "Unicode.ini").write_text("Render Unicode with In-Game Fonts: this copy types and draws "
                                                    "names in any script (UTF-8).")
             self.assertEqual(save_tools.unicode_level(game_id, folder), save_tools.ANY_SCRIPT)
             save_tools.rename_slot(game_id, folder, 2, "山田 🐟 Ölçer", NoGame())
@@ -232,8 +232,8 @@ class SaveToolTests(unittest.TestCase):
         self.assertEqual((text, over), ("3 / 31 characters", False))
         # the tools' counter where the copy has Unicode Text.dll: bytes, characters, the short form
         folder = make_folder(self.root, "fish", ["Ana", "Bo", "Cy", "Di", "Ed"], "fish counter")
-        (folder / "Fish Tycoon Fix Patcher Data").mkdir()
-        (folder / "Fish Tycoon Fix Patcher Data" / "Unicode Text.ini").write_text("names in any script (UTF-8).")
+        (folder / "Patcher").mkdir()
+        (folder / "Patcher" / "Unicode.ini").write_text("names in any script (UTF-8).")
         self.assertEqual(save_tools.counter_text("fish", folder, "Zoë 🐟", 1),
                          (f"8 / {limit:,} bytes, 5 characters", False))
         text, over = save_tools.counter_text("fish", folder, "Bartholomew Montgomery Fitzgerald", 1)
@@ -265,9 +265,9 @@ class SaveToolTests(unittest.TestCase):
     def test_rename_twice_keeps_both_records_and_the_first_wins(self) -> None:
         fmt = save_tools.FORMATS["fish"]
         folder = make_folder(self.root, "fish", ["Ana", "Bo", "Cy", "Di", "Ed"])
-        data = folder / f"{fmt.title} Fix Patcher Data"
+        data = folder / "Patcher"
         data.mkdir()
-        (data / "Unicode Text.ini").write_text("names in any script (UTF-8).")
+        (data / "Unicode.ini").write_text("names in any script (UTF-8).")
         a = "Bartholomew Montgomery Fitzgerald Alpha"
         b = "Bartholomew Montgomery Fitzgerald Beta"
         save_tools.rename_slot("fish", folder, 1, a, NoGame())
@@ -318,18 +318,18 @@ class SaveToolTests(unittest.TestCase):
         settings = bytearray((folder / f"{fmt.title}0.ldw").read_bytes())
         settings[fmt.names_offset: fmt.names_offset + 32] = old.ljust(32, b"\0")
         (folder / f"{fmt.title}0.ldw").write_bytes(bytes(settings))
-        data = folder / f"{fmt.title} Fix Patcher Data"
+        data = folder / "Patcher"
         data.mkdir()
-        (data / "Unicode Text.ini").write_text("names in any script (UTF-8).")
+        (data / "Unicode.ini").write_text("names in any script (UTF-8).")
         (data / "Names 1.dat").write_bytes(old + b"\0" + legacy.encode("utf-8") + b"\0")
         self.assertEqual(save_tools.players("plant", folder)[0], (1, legacy))
 
     def test_a_failed_rename_puts_the_names_file_back(self) -> None:
         fmt = save_tools.FORMATS["fish"]
         folder = make_folder(self.root, "fish", ["Ana", "Bo", "Cy", "Di", "Ed"])
-        data = folder / f"{fmt.title} Fix Patcher Data"
+        data = folder / "Patcher"
         data.mkdir()
-        (data / "Unicode Text.ini").write_text("names in any script (UTF-8).")
+        (data / "Unicode.ini").write_text("names in any script (UTF-8).")
         before = {p.relative_to(folder): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
         real = Path.replace
         calls = []
@@ -375,10 +375,10 @@ class SaveToolTests(unittest.TestCase):
 
     def side_files(self, folder: Path, game_id: str, slot: int) -> dict[str, bytes]:
         fmt = save_tools.FORMATS[game_id]
-        data = folder / f"{fmt.title} Fix Patcher Data"
+        data = folder / "Patcher"
         data.mkdir(exist_ok=True)
-        made = {f"Extra Tanks {slot}.dat": b"tanks%d" % slot, f"Tank Animals {slot}.previous.dat": b"prev%d" % slot,
-                f"DS Fish {slot}.tmp": b"tmp", f"Tank Animals {slot}.unreadable-1.dat": b"aside"}
+        made = {f"Tanks {slot}.dat": b"tanks%d" % slot, f"Animals {slot}.previous.dat": b"prev%d" % slot,
+                f"DS Fish {slot}.tmp": b"tmp", f"Animals {slot}.unreadable-1.dat": b"aside"}
         for name, body in made.items():
             (data / name).write_bytes(body)
         return made
@@ -396,7 +396,7 @@ class SaveToolTests(unittest.TestCase):
             settings[fmt.started_offset + 1] = 1                  # Bo's game is started; slot 4's is not
             (folder / f"{fmt.title}0.ldw").write_bytes(bytes(settings))
             self.side_files(folder, game_id, 2)
-            data = folder / f"{fmt.title} Fix Patcher Data"
+            data = folder / "Patcher"
             before = {p.relative_to(folder): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
             report = save_tools.copy_slot(game_id, folder, 2, 4, "Bo Again", NoGame())
             self.assertEqual((report["old_name"], report["new_name"]), ("Bo", "Bo Again"))
@@ -412,10 +412,10 @@ class SaveToolTests(unittest.TestCase):
                 field = fmt.slot_name_offset + fmt.max_name + 1
                 self.assertEqual(copy[:fmt.slot_name_offset], source[:fmt.slot_name_offset])
                 self.assertEqual(copy[field:], source[field:], "everything but the name is the same")
-            self.assertEqual((data / "Extra Tanks 4.dat").read_bytes(), b"tanks2")
-            self.assertEqual((data / "Tank Animals 4.previous.dat").read_bytes(), b"prev2")
+            self.assertEqual((data / "Tanks 4.dat").read_bytes(), b"tanks2")
+            self.assertEqual((data / "Animals 4.previous.dat").read_bytes(), b"prev2")
             self.assertFalse((data / "DS Fish 4.tmp").exists(), "temporary files are not copied")
-            self.assertFalse((data / "Tank Animals 4.unreadable-1.dat").exists(), "set-aside files are not copied")
+            self.assertFalse((data / "Animals 4.unreadable-1.dat").exists(), "set-aside files are not copied")
             for rel, body in before.items():
                 if rel.name != f"{fmt.title}0.ldw":
                     self.assertEqual((folder / rel).read_bytes(), body, f"{rel} must not change")
@@ -430,24 +430,24 @@ class SaveToolTests(unittest.TestCase):
         (folder / f"{fmt.title}41.ldw").unlink()               # Ana has no third file
         old = self.side_files(folder, "plant", 3)                # an old player's files on slot 3
         self.side_files(folder, "plant", 1)
-        (folder / f"{fmt.title} Fix Patcher Data" / "Extra Tanks 1.dat").unlink()
+        (folder / "Patcher" / "Tanks 1.dat").unlink()
         report = save_tools.copy_slot("plant", folder, 1, 3, "Ana Two", NoGame())
-        data = folder / f"{fmt.title} Fix Patcher Data"
+        data = folder / "Patcher"
         self.assertFalse((folder / f"{fmt.title}43.ldw").exists(), "slot 3's old third file is gone")
-        self.assertFalse((data / "Extra Tanks 3.dat").exists(), "and its old patcher data")
-        self.assertEqual((data / "Tank Animals 3.previous.dat").read_bytes(), b"prev1")
+        self.assertFalse((data / "Tanks 3.dat").exists(), "and its old patcher data")
+        self.assertEqual((data / "Animals 3.previous.dat").read_bytes(), b"prev1")
         self.assertIn(f"{fmt.title}43.ldw", report["removed"])
         aside = Path(report["set_aside"])
         self.assertEqual(aside.parent, folder / "Backups")
-        self.assertRegex(aside.name, r"^Replaced by copy \d{4}-\d\d-\d\d \d\d-\d\d-\d\d - Player 3 - NEW PLAYER$")
-        self.assertEqual((aside / f"{fmt.title} Fix Patcher Data" / "Extra Tanks 3.dat").read_bytes(),
-                         old["Extra Tanks 3.dat"], "the leftovers are set aside, not deleted")
+        self.assertRegex(aside.name, r"^Replaced by copy \d{4}-\d\d-\d\d \d\d-\d\d-\d\d - Player 3$")
+        self.assertEqual((aside / "Patcher" / "Tanks 3.dat").read_bytes(),
+                         old["Tanks 3.dat"], "the leftovers are set aside, not deleted")
         self.assertTrue((aside / f"{fmt.title}43.ldw").is_file())
         self.assertEqual([b.folder.name for b in save_backup.list_backups("plant", folder)],
                          [Path(report["backup"]).name], "the set-aside folder is not a backup")
         backup = Path(report["backup"])
-        self.assertEqual((backup / f"{fmt.title} Fix Patcher Data" / "Extra Tanks 3.dat").read_bytes(),
-                         old["Extra Tanks 3.dat"], "the leftovers are in the backup")
+        self.assertEqual((backup / "Patcher" / "Tanks 3.dat").read_bytes(),
+                         old["Tanks 3.dat"], "the leftovers are in the backup")
 
     def test_copy_over_a_player_only_when_asked_and_keeps_theirs(self) -> None:
         for game_id in save_tools.FORMATS:
@@ -464,12 +464,12 @@ class SaveToolTests(unittest.TestCase):
             self.assertEqual(save_tools.players(game_id, folder),
                              [(1, "Ana"), (2, "Bo"), (3, "Ana Two"), (4, "Di"), (5, "Ed")])
             aside = Path(report["set_aside"])
-            self.assertTrue(aside.name.endswith(" - Player 3 - Cy"), aside.name)
+            self.assertTrue(aside.name.endswith(" - Player 3"), aside.name)
             for extra, body in cy.items():
                 self.assertEqual((aside / f"{fmt.title}{3 + extra}.ldw").read_bytes(), body)
-            self.assertEqual((aside / f"{fmt.title} Fix Patcher Data" / "Extra Tanks 3.dat").read_bytes(),
-                             old["Extra Tanks 3.dat"])
-            self.assertEqual((folder / f"{fmt.title} Fix Patcher Data" / "Extra Tanks 3.dat").read_bytes(),
+            self.assertEqual((aside / "Patcher" / "Tanks 3.dat").read_bytes(),
+                             old["Tanks 3.dat"])
+            self.assertEqual((folder / "Patcher" / "Tanks 3.dat").read_bytes(),
                              b"tanks1", "the copy's own patcher data is in place")
 
     def test_a_failed_copy_puts_the_replaced_files_back(self) -> None:

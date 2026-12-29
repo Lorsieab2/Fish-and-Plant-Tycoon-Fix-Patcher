@@ -137,6 +137,7 @@ class Emulator:
         self.imports = self._map(dll.read_bytes(), resolve=True) if dll is not None else {}
         self.code_hook = self.uc.hook_add(UC_HOOK_CODE, self._on_code)   # every instruction
         self.hook_import("VirtualQuery", Emulator._virtual_query, 12)
+        self.hook_import("RemoveDirectoryW", lambda e: 1, 4)   # an emptied folder (side_path.h)
 
     def _virtual_query(self) -> int:
         """Every page asked about is committed, readable code (the DLLs check the game's bytes)."""
