@@ -1810,11 +1810,14 @@ class SavesAndSidecar(unittest.TestCase):
         files.busy[self.OLD] = 1000
         rig.emu.call(rig.sym["@load_hook@12"], 3, ecx=rig.state)
         rig.emu.hook_import("MoveFileExW", files._move, 12)              # free again
-        for _ in range(2):
-            rig.emu.call(rig.sym["@save_slot_hook@12"], 3, ecx=rig.state)
+        rig.var("_owned", 2)                                             # bought since
+        rig.emu.call(rig.sym["@save_slot_hook@12"], 3, ecx=rig.state)
         self.assertEqual(files.files[self.OLD[:-4] + ".unreadable-1.dat"], data)
+        self.assertEqual(len(files.files), 2, "the first save is written whole, no .tmp left")
+        rig.var("_owned", 0)
+        rig.emu.call(rig.sym["@load_hook@12"], 3, ecx=rig.state)
+        self.assertEqual(rig.var("_owned"), 2, "and read back, under its new name")
         self.assertIn(self.PATH, files.files)
-        self.assertNotIn(self.OLD, files.files)
 
     def test_where_both_names_are_there_the_old_file_is_kept_aside(self) -> None:
         rig, files, block = self.old_named()

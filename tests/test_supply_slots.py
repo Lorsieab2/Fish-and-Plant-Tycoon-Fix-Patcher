@@ -1030,6 +1030,27 @@ class SavesAndSidecar(unittest.TestCase):
         self.assertEqual(rig.r("_page"), 0, "a loaded game opens on page 1")
         self.assertEqual(rig.r("_owner"), rig.state)
 
+    def test_the_first_save_after_a_busy_old_named_file_is_whole(self) -> None:
+        rig, files = self.rig()
+        old = self.PATH.replace("Patcher\\Supplies", "Fish Tycoon Fix Patcher Data\\Extra Supply Slots")
+        rig.emu.call(rig.sym["@save_slot_hook@12"], 3, ecx=rig.state)
+        data = files.files.pop(self.PATH)
+        files.files[old] = data
+        files.busy[old] = 1000
+        rig.emu.hook_import("MoveFileExW", lambda e: 0, 12)              # in use: not renamed either
+        rig.emu.call(rig.sym["@load_hook@12"], 3, ecx=rig.state)
+        rig.emu.hook_import("MoveFileExW", files._move, 12)
+        files.busy.clear()
+        rig.w("_owned", 1)
+        rig.put_extra(5, record(6, 2))
+        rig.emu.call(rig.sym["@save_slot_hook@12"], 3, ecx=rig.state)
+        self.assertEqual(files.files[old[:-4] + ".unreadable-1.dat"], data)
+        self.assertEqual(len(files.files), 2, "no .tmp is left")
+        rig.put_extra(5, EMPTY)
+        rig.emu.call(rig.sym["@load_hook@12"], 3, ecx=rig.state)
+        self.assertEqual(rig.extra(5), record(6, 2))
+        self.assertIn(self.PATH, files.files)
+
     def test_a_save_while_an_extra_slot_is_held(self) -> None:
         """Quitting with an extra slot's item in the hand: the save gets the stock slots in their own
         places, the file the held item in its extra slot, and the hand keeps holding it."""

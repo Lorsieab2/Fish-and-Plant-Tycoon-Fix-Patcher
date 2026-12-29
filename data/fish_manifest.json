@@ -70320,7 +70320,7 @@
             "path": "Extra Tanks.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Extra Tanks.dll",
             "size": 108544,
-            "sha256": "95939A584D76B77326152CAEE62E74513EB9BD0B53B64114E2B16EF4E5622F24"
+            "sha256": "7BC8DA1EC636C0C1A529FC27661EB786D5C56108249576E3045435CD7D8C481C"
           },
           {
             "path": "Images/ExtraTank1Button.png",
@@ -70478,7 +70478,7 @@
             "path": "Extra Supply Slots.dll",
             "destination": "Fish Tycoon Fix Patcher DLLs/Extra Supply Slots.dll",
             "size": 102912,
-            "sha256": "3CE8FE3DA9527829000E95CFAC90163E67FA9CA5D43578BF80AC73611859716F"
+            "sha256": "E533230E296AA2ACC6088EC2748E5FF2D7291621AC7FB2DCB9FDDB80BA78E82A"
           },
           {
             "path": "Images/ITEM_EXTRA_SUPPLY_SLOTS.png",

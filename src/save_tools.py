@@ -578,6 +578,7 @@ def rename_slot(game_id: str, folder: Path, slot: int, new_name: str,
         raise SaveToolError(f"Slot {slot} has no saved game to rename; only slots in use can be renamed.")
     if save_backup.game_running(folder, processes):
         raise SaveToolError(f"{save_backup.game_exe_name(folder)} is running. Quit the game first; nothing was changed.")
+    _refuse_linked_folder(folder)
     fields = _fields(game_id, folder)
     old_field = fields[slot]
     record = None
@@ -621,6 +622,14 @@ def rename_slot(game_id: str, folder: Path, slot: int, new_name: str,
 # The patcher's own per-slot files, "Patcher\<what> <n>.dat" (side_files.py) and the
 # ".previous" copy its DLLs keep; anything else there (".tmp", set-aside files) is not copied.
 _SIDE_FILE = re.compile(r"^(?P<what>.+) (?P<n>\d+)(?P<kind>\.previous)?\.dat$", re.I)
+
+
+def _refuse_linked_folder(folder: Path) -> None:
+    """The patcher's files are never written through a link: what is behind it is in no backup."""
+    import save_backup
+    data = folder / side_files.FOLDER
+    if os.path.lexists(data) and save_backup._is_link(data):
+        raise SaveToolError(f"{data} is a link to another folder; nothing was changed.")
 
 
 def _slot_side_files(game_id: str, folder: Path, slot: int) -> list[tuple[Path, str, int, str]]:
@@ -686,6 +695,7 @@ def copy_slot(game_id: str, folder: Path, source: int, target: int, new_name: st
                                                             replaced=target)
     else:
         new_field = new_name.encode("ascii")
+    _refuse_linked_folder(folder)
     copies: list[tuple[Path, bytes]] = []
     for extra in fmt.slot_file_offsets:
         path = folder / f"{fmt.title}{source + extra}.ldw"

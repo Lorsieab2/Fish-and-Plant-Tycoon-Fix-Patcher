@@ -368,6 +368,8 @@ static int unpack_sidecar(const unsigned char *bytes, DWORD size) {
    save is not written either (it fails as when its own file does not open) if anything here is
    the player's: what was moved between the stock places and the extra ones is never in neither
    file, and the next save tries again. */
+static wchar_t staged_path[1024];      /* the name staged under: the commit must not look it up again */
+
 static int stage_sidecar(int slot) {
     wchar_t path[1024], temp[1100];
     HANDLE file;
@@ -386,16 +388,16 @@ static int stage_sidecar(int slot) {
          && FlushFileBuffers(file);
     CloseHandle(file);
     if (!ok) DeleteFileW(temp);
+    wcscpy_s(staged_path, 1024, path);
     return ok;
 }
 
 /* The staged file moved into place, or (keep = 0: the game's save failed) deleted. */
-static int commit_sidecar(int slot, int keep) {
-    wchar_t path[1024], temp[1100];
-    if (!sidecar_path(slot, path, 1024, 0)) return 0;
-    wcscpy_s(temp, 1100, path);
+static int commit_sidecar(int keep) {
+    wchar_t temp[1100];
+    wcscpy_s(temp, 1100, staged_path);
     wcscat_s(temp, 1100, L".tmp");
-    if (keep && sc_replace(temp, path)) return 1;
+    if (keep && sc_replace(temp, staged_path)) return 1;
     DeleteFileW(temp);
     return 0;
 }
@@ -1269,7 +1271,7 @@ static int save_common(UINT_PTR prev, char *state, int slot) {
     __try {
         int staged = ours && stage_sidecar(slot);
         if (!ours || staged || owned == 0) result = CALL_PREV1(prev, state, slot);
-        if (staged) commit_sidecar(slot, (result & 0xFF) != 0);
+        if (staged) commit_sidecar((result & 0xFF) != 0);
     } __finally {
         if (ours && was >= 0) show(state, was);
     }
