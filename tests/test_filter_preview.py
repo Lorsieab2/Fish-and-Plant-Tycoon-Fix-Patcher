@@ -37,6 +37,15 @@ def worst(a: bytes, b: bytes) -> int:
     return max(abs(x - y) for x, y in zip(a, b)) if a else 0
 
 
+def window(test: unittest.TestCase):
+    """A Tk window, or the test skipped where there is no screen."""
+    import tkinter as tk
+    try:
+        return tk.Tk()
+    except tk.TclError as exc:
+        test.skipTest(f"no Tk: {exc}")
+
+
 class HandChecked(unittest.TestCase):
     def test_a_flat_picture_stays_flat(self) -> None:
         f = frame_of(40, 30, [(120, 60, 200)] * 1200)
@@ -111,7 +120,7 @@ class HandChecked(unittest.TestCase):
 
     def test_an_unreadable_game_shows_the_test_picture(self) -> None:
         import tkinter as tk
-        root = tk.Tk()
+        root = window(self)
         root.withdraw()
         try:
             def broken(folder):
@@ -137,7 +146,7 @@ class HandChecked(unittest.TestCase):
         def text(key, default):
             asked.append(key)
             return "{error} !!" if key == "error" else f"<{key}>"
-        root = tk.Tk()
+        root = window(self)
         root.withdraw()
         try:
             def broken(folder):
@@ -175,7 +184,7 @@ class HandChecked(unittest.TestCase):
             started.set()
             release.wait(30)
             return None
-        root = tk.Tk()
+        root = window(self)
         root.withdraw()
         pane = self._pane(root, slow, "X:/slow")
         pane.draw()
