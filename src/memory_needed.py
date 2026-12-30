@@ -1,9 +1,9 @@
 """How much memory the modded games need, shown before a copy is made and on the Upscaling tab (the owner, 2026-12-30:
 "put a prompt in the patcher saying how much memory is required").
 
-Measured on 2026-12-30 with the real games: every patch of Owner's Defaults on, a 3840x2160 window, a new save, two
-rounds of the main screens.  Memory: the most the game's process held (Fish Tycoon 208 / 183 / 349 MB and Plant Tycoon
-241 / 330 / 539 MB with HD art off / 2x / 4x).  Graphics memory: what the game used without HD art (276 and 260 MB)
+Measured on 2026-12-30 with the real games: every patch of Owner's Defaults on, a 3840x2160 window, new saves and
+full ones (30 fish a tank, six full greenhouses), rounds of the main screens.  Memory: the most the game's process held
+(Fish Tycoon 231 / 331 / 758 MB and Plant Tycoon 241 / 383 / 633 MB with HD art off / 2x / 4x).  Graphics memory: what the game used without HD art (276 and 260 MB)
 plus the whole HD art set (317 / 1240 and 379 / 1499 MB), the most the HD art may keep loaded.  Rounded up.
 """
 from __future__ import annotations
@@ -14,8 +14,8 @@ from collections.abc import Mapping
 
 #            HD art scale: (memory in MB, graphics memory in MB)
 NEEDED = {
-    "fish": {0: (300, 300), 2: (300, 600), 4: (400, 1600)},
-    "plant": {0: (300, 300), 2: (400, 700), 4: (600, 1800)},
+    "fish": {0: (300, 300), 2: (400, 600), 4: (800, 1600)},
+    "plant": {0: (300, 300), 2: (400, 700), 4: (700, 1800)},
 }
 TITLES = {"fish": "Fish Tycoon", "plant": "Plant Tycoon"}
 HD_NAMES = {0: "no HD art", 2: "2x HD art", 4: "4x HD art"}
@@ -26,7 +26,7 @@ def size(mb: int) -> str:
 
 
 def line(game: str, scale: int) -> str:
-    """One game's need, as "about 600 MB of memory and up to 1.8 GB of graphics memory"."""
+    """One game's need, as "about 700 MB of memory and up to 1.8 GB of graphics memory"."""
     memory, graphics = NEEDED[game][scale if scale in NEEDED[game] else 0]
     return f"about {size(memory)} of memory and up to {size(graphics)} of graphics memory"
 

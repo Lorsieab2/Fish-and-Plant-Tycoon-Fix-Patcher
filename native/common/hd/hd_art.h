@@ -18,6 +18,7 @@
 
 #include <wincodec.h>   /* WIC: the PNG decoder of the loading thread */
 #include "hd_index.h"   /* index.txt: hd_arts, hd_glyphs, hd_tile_files */
+#include "hd_room.h"    /* room in the address space for one more picture */
 
 #define hd_art_int hd_index_int
 
@@ -369,12 +370,11 @@ static hd_art_tiles *hd_art_file_tiles(const hd_art_entry *e, const char *name) 
 
    The game loading a picture (a scene's pictures, as it enters the scene) starts its decode at once, at the back of
    the queue (a draw's goes first), while the decoded pictures waiting stay under HD_PREFETCH_HELD_BYTES and, with the
-   textures, under the budget.  No load starts while the process's free address space would drop under
-   HD_ADDRESS_RESERVE_MB with it: the picture keeps the game's own art until there is room.  The budget's LRU
+   textures, under the budget.  No load starts without room for it and every other waiting one in the process's
+   address space (hd_room.h): the picture keeps the game's own art until there is room.  The budget's LRU
    (hd_reg_evict) releases the textures not drawn lately; a released picture loads again the same way. */
 
 #define HD_PREFETCH_HELD_BYTES (256ull << 20)
-#define HD_ADDRESS_RESERVE_MB 512u
 #define HD_TILES_AHEAD 2
 
 typedef struct {
@@ -583,15 +583,19 @@ static void hd_job_end(hd_art_entry *e) {
     if (j->done) hd_job_free(e);
 }
 
-/* The process's free address space, in MB (a 32-bit process has 2-4 GB in all). */
+/* The process's free address space, in MB (a 32-bit process has 2-4 GB in all: hd_address_total, in bytes). */
+static unsigned long long hd_address_total;
 static unsigned int hd_free_address_mb(void) {
     MEMORYSTATUSEX m;
     m.dwLength = sizeof m;
-    return GlobalMemoryStatusEx(&m) ? (unsigned int)(m.ullAvailVirtual >> 20) : 0;
+    m.ullTotalVirtual = 0;
+    if (!GlobalMemoryStatusEx(&m)) return 0;
+    hd_address_total = m.ullTotalVirtual;
+    return (unsigned int)(m.ullAvailVirtual >> 20);
 }
 
 /* hd_free_address_mb read once a frame (it asks the system for its memory counters, ~1 ms: a scene's first frame
-   starts or retries hundreds of loads), less what the loads started since then will hold. */
+   starts or retries hundreds of loads); hd_has_room counts the loads not done yet beside it. */
 static unsigned long long hd_free_address_now;
 static unsigned int hd_free_address_frame = 0xFFFFFFFFu;
 static unsigned long long hd_free_address_bytes(void) {
@@ -607,11 +611,13 @@ static void hd_job_start(int idx, const char *name, int drawn) {
     hd_art_entry *e = &hd_arts[idx];
     int n = e->ntiles > 0 ? e->ntiles : 1;
     unsigned long long held = (unsigned long long)e->tw * (unsigned long long)e->th * (hd_art_is_dds(e) ? 1 : 4);
+    unsigned long long room;
     hd_art_tiles *tiles = NULL;
     hd_job *j;
     if (e->job != NULL || hd_jobs_all == NULL || hd_jobs_count >= hd_narts) return;
     if (e->ntiles > 0) held = held / (unsigned long long)n * HD_TILES_AHEAD;   /* a few tiles at a time */
-    if (hd_free_address_bytes() < held + ((unsigned long long)HD_ADDRESS_RESERVE_MB << 20)) {
+    room = hd_free_address_bytes();   /* first: it reads hd_address_total too */
+    if (!hd_has_room(room, hd_address_total, hd_jobs_held, held)) {
         return;   /* no room in the address space now: the game's own art */
     }
     if (!drawn && (hd_jobs_held + held > HD_PREFETCH_HELD_BYTES ||
@@ -643,7 +649,6 @@ static void hd_job_start(int idx, const char *name, int drawn) {
     e->job = j;
     hd_jobs_all[hd_jobs_count++] = j;
     hd_jobs_held += held;
-    hd_free_address_now = hd_free_address_now > held ? hd_free_address_now - held : 0;
     hd_job_queue(j, drawn);
 }
 

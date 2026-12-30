@@ -1575,7 +1575,7 @@ static void hd_frame_end(void) {
         if (now - checked >= 1000) {
             unsigned int free_mb = hd_free_address_mb(), tex_mb = (unsigned int)(hd_reg.tex_bytes >> 20);
             checked = now;
-            if (free_mb < HD_ADDRESS_RESERVE_MB && tex_mb > 256 && tex_mb / 4 * 3 < hd_budget_mb) {
+            if (free_mb < hd_reserve_mb(hd_address_total) && tex_mb > 256 && tex_mb / 4 * 3 < hd_budget_mb) {
                 hd_budget_mb = tex_mb / 4 * 3;
                 hd_log("The game's address space is short (%u MB free): graphics memory budget lowered to %u MB.",
                        free_mb, hd_budget_mb);

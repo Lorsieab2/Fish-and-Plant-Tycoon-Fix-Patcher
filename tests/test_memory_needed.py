@@ -77,7 +77,7 @@ class TheMessage(unittest.TestCase):
     def test_what_it_says(self) -> None:
         text = memory_needed.message({"fish": 0, "plant": 4}, (32 * GIB, 16 * GIB))
         self.assertIn("Fish Tycoon (no HD art): about 300 MB of memory and up to 300 MB of graphics memory.", text)
-        self.assertIn("Plant Tycoon (4x HD art): about 600 MB of memory and up to 1.8 GB of graphics memory.", text)
+        self.assertIn("Plant Tycoon (4x HD art): about 700 MB of memory and up to 1.8 GB of graphics memory.", text)
         self.assertIn("This PC has 32 GB of memory, 16.0 GB free right now.", text)
         self.assertNotIn("may not be enough", text)
         self.assertIn("may not be enough", memory_needed.message({"plant": 4}, (4 * GIB, GIB // 4)))

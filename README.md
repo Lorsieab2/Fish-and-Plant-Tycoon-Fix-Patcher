@@ -971,13 +971,13 @@ The patcher says this before it makes a copy, and on the Upscaling tab:
 | Game | HD art | Memory | Graphics memory, up to |
 |---|---|---|---|
 | Fish Tycoon | none | 300 MB | 300 MB |
-| Fish Tycoon | 2x | 300 MB | 600 MB |
-| Fish Tycoon | 4x | 400 MB | 1.6 GB |
+| Fish Tycoon | 2x | 400 MB | 600 MB |
+| Fish Tycoon | 4x | 800 MB | 1.6 GB |
 | Plant Tycoon | none | 300 MB | 300 MB |
 | Plant Tycoon | 2x | 400 MB | 700 MB |
-| Plant Tycoon | 4x | 600 MB | 1.8 GB |
+| Plant Tycoon | 4x | 700 MB | 1.8 GB |
 
-Measured with a 3840x2160 window and a new save. On a PC without its own
+Measured with a 3840x2160 window, and new and full saves. On a PC without its own
 graphics card, graphics memory comes out of the normal memory too. Every
 modded copy may use up to 4 GB of memory on 64-bit Windows (the original
 games stop at 2 GB), and gives it all back when it closes.

@@ -184,8 +184,8 @@ def give_windows(w) -> None:
     def file_size(e) -> int:
         return len(w.handles[e.arg(0)]["data"])
 
-    def memory_status(e) -> int:   # GlobalMemoryStatusEx: 1.5 GB of the address space free (ullAvailVirtual)
-        e.uc.mem_write(e.arg(0) + 48, struct.pack("<Q", 1536 << 20))
+    def memory_status(e) -> int:   # GlobalMemoryStatusEx: a 4 GB address space, 3.5 GB of it free
+        e.uc.mem_write(e.arg(0) + 40, struct.pack("<QQ", 4096 << 20, 3584 << 20))   # ullTotalVirtual, ullAvailVirtual
         return 1
 
     def counter(e) -> int:         # QueryPerformanceCounter: 1 us a call (the upload's per-frame time stays tiny)

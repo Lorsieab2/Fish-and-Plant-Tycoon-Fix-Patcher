@@ -6,7 +6,8 @@ Fixes from a last check of every open review comment. Most are rare, but several
 
 Added on 2026-12-30:
 
-- **The modded games can use 4 GB of memory instead of 2 GB** (the owner, 2026-12-30: "make all patchers use the 4gb memory limit"), on 64-bit Windows. Patch your games again to get it. Neither game came near the old limit in testing (at most 808 MB, Plant Tycoon with 4x HD art), so this is extra room, not a fix for a crash.
+- **The modded games can use 4 GB of memory instead of 2 GB** (the owner, 2026-12-30: "make all patchers use the 4gb memory limit"), on 64-bit Windows. Patch your games again to get it. Neither game came near the old limit in testing (at most 835 MB, Plant Tycoon with 4x HD art), so this is extra room, not a fix for a crash.
+- **The HD art keeps more memory free while it loads.** Pictures still waiting to load now always count against the free memory; before, they were forgotten one frame later, so a scene with many big pictures could start more than fits (found in New Believers by the Virtual Villagers Fun Patcher; not seen in these games).
 - **New: the patcher says how much memory the games need** (the owner, 2026-12-30), before it makes a modded copy and beside the HD art choice on the Upscaling tab.
 
 In v1.0.39 from the start:
