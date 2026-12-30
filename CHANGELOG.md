@@ -4,6 +4,14 @@
 
 Fixes from a last check of every open review comment. Most are rare, but several could lose something from a save, so patch your games again to get them. The HD art is the same as v1.0.38's.
 
+Added on 2026-12-30:
+
+- **The modded games can use 4 GB of memory instead of 2 GB** (the owner, 2026-12-30: "make all patchers use the 4gb memory limit"), on 64-bit Windows. Patch your games again to get it. Neither game came near the old limit in testing (at most 835 MB, Plant Tycoon with 4x HD art), so this is extra room, not a fix for a crash.
+- **The HD art keeps more memory free while it loads.** Pictures still waiting to load now always count against the free memory; before, they were forgotten one frame later, so a scene with many big pictures could start more than fits (found in New Believers by the Virtual Villagers Fun Patcher; not seen in these games).
+- **New: the patcher says how much memory the games need** (the owner, 2026-12-30), before it makes a modded copy and beside the HD art choice on the Upscaling tab.
+
+In v1.0.39 from the start:
+
 - **Shorter names for the patcher's files in the save folder** (the owner, 2026-12-29: "use short filenames. I keep getting path too long errors"). They are now in one folder, `Patcher`, with short names: `Fish Tycoon Fix Patcher Data\Extra Supply Slots 1.dat` is now `Patcher\Supplies 1.dat`. The game renames each of your files the first time it needs it, so nothing is lost, and older backups can still be restored. The folder Copy and Move Player Slot keep a replaced player in no longer has the player's name in it. If you have several patched copies that share one save folder, patch them all again: an older one doesn't know the new names.
 - **Fixed: things the patcher keeps beside your save could be lost when another program had the file open** (a virus scanner or a backup, for a moment). The game took the file for a missing one, started empty, and wrote over it at the next save. It now waits for the file, and if it still can't be read, the old file is kept under another name ("... .unreadable-1.dat"). This covers the extra tanks, supply slots, chemical slots, greenhouses, nurseries, ornaments, tank animals, patcher fish and flowers, seed boxes, bought upgrades and long names.
 - **Fixed: a fish, plant or item moved to or from an extra place could be lost if the disk refused the patcher's file.** The game now saves both files or neither (Extra Tanks, Extra Supply Slots, Extra Greenhouses and Nurseries).

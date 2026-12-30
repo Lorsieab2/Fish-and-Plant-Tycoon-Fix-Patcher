@@ -18,6 +18,7 @@ import experimental
 from picture_kit import filter_preview
 from picture_kit import styles as picture_styles
 import fp_hd_art
+import memory_needed
 import picture_image
 import picture_preview
 import scroll_both
@@ -1249,6 +1250,14 @@ class App(tk.Tk):
                 ttk.Radiobutton(row, text=label, value=value, variable=self.picture_hd[gid],
                                 command=lambda g=gid: self._picture_changed(g)).pack(side="left", padx=(0, 8))
             ttk.Label(box, text=PICTURE_HD_HELP, wraplength=820, justify="left").pack(anchor="w")
+            memory = ttk.Label(box, wraplength=820, justify="left")
+            memory.pack(anchor="w")
+
+            def show_memory(*_a, g=gid, label=memory) -> None:
+                label.configure(text=f"Memory needed: {memory_needed.line(g, chosen_sharp_picture_hd(self, g))}.")
+
+            self.picture_hd[gid].trace_add("write", show_memory)      # Owner's Defaults and the like change it too
+            show_memory()
             missing = fp_hd_art.missing_note(gid)
             if missing:
                 ttk.Label(box, text=missing, wraplength=820, justify="left", foreground="#a05000").pack(anchor="w")
@@ -1532,6 +1541,11 @@ class App(tk.Tk):
             messagebox.showerror(APP_NAME, str(exc))
             return
         self._save_settings()
+        if not dry_run and not messagebox.askokcancel(
+            APP_NAME,
+            memory_needed.message({gid: chosen_sharp_picture_hd(self, gid) for gid in configs}, memory_needed.this_pc()),
+        ):
+            return
         label = (
             ("Both-games dry run" if dry_run else "Patch both games")
             if both

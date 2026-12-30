@@ -571,6 +571,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
             for item in assets
         ],
         "output_exe_sha256": patched_hash,
+        "memory_limit": "4 GB (large address aware)",
     }
     if args.dry_run:
         args.last_apply_summary = report

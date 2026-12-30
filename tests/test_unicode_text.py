@@ -31,6 +31,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from picture_image import Image  # noqa: E402
+import four_gb  # noqa: E402
 import text_maker as tm  # noqa: E402
 import unicode_data  # noqa: E402
 from ldw_paths import VANILLA_GAMES  # noqa: E402
@@ -804,14 +805,14 @@ class PatcherTests(unittest.TestCase):
                         patcher.expected_patched_hash, key)
                     self.assertEqual(pin, pin2)
                     if others:
-                        self.assertEqual(hashlib.sha256(plain).hexdigest().upper(), pin)    # the pinned build
+                        self.assertEqual(hashlib.sha256(four_gb.without(plain)).hexdigest().upper(), pin)    # the pinned build
                     tail = f"{tm.GAME_TITLES[game]} Fix Patcher DLLs\\Unicode Text.dll".encode("utf-16-le")
                     self.assertIn(tail, built)
                     self.assertNotIn(tail, plain)
                     profile = fish_patcher.loader_profile(manifest, enabled, game)
                     self.assertEqual(profile.dll_names[-1], "Unicode Text.dll")
                     pre, _ = patcher.apply_patch_bytes(original, patcher.active_patch_records(manifest, others))
-                    self.assertEqual(built, ds_fish_loader.append_startup_loader(pre, profile)[0])
+                    self.assertEqual(four_gb.without(built), ds_fish_loader.append_startup_loader(pre, profile)[0])
                     self.assertTrue(loader)
             # a damaged pin for the other settings refuses the build with the tail too
             broken = dict(manifest, patched_sha256_by_settings=dict(manifest["patched_sha256_by_settings"]))

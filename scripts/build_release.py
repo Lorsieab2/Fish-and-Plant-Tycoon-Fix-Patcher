@@ -127,6 +127,7 @@ FILES = [
     "src/picture_studio.py",
     "src/fast_repatch.py",
     "src/fp_hd_art.py",
+    "src/memory_needed.py",
     "src/package_hd_art.py",
     "src/waifu2x_upscale.py",
     "src/picture_kit/__init__.py",

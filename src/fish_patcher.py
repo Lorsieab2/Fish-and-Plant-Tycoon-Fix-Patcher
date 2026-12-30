@@ -355,7 +355,7 @@ def build_executable(
     The settings that are loader tails are left out first: the executable for the others is
     built exactly as before (patch records, then the startup loader the companions need) and
     must match their pin. Only then is the loader rebuilt over the same patched bytes with the
-    tail DLLs added after the others. Returns (executable, patch summary, loader summary,
+    tail DLLs added after the others. The 4 GB memory limit goes on last of all. Returns (executable, patch summary, loader summary,
     the pinned SHA-256 of the executable without the tails)."""
     profile_for = ds_fish_loader.plant_profile if game == "plant" else ds_fish_loader.fish_profile
     tails = loader_tail_dlls(manifest, enabled)
@@ -387,6 +387,11 @@ def build_executable(
             patched, loader_summary = ds_fish_loader.append_startup_loader(pre_loader, profile)
         except ds_fish_loader.LoaderError as exc:
             raise PatchError(f"Startup loader: {exc}.") from exc
+    # Last, for every copy whatever its settings, so no pin above changes: 4 GB of memory instead of 2 GB.
+    try:
+        patched = ds_fish_loader.use_4gb(patched)
+    except ds_fish_loader.LoaderError as exc:
+        raise PatchError(f"4 GB memory limit: {exc}.") from exc
     return patched, patch_summary, loader_summary, expected_hash
 
 
@@ -917,6 +922,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
             for item in companions
         ],
         "output_exe_sha256": patched_hash,
+        "memory_limit": "4 GB (large address aware)",
     }
     if args.dry_run:
         args.last_apply_summary = report

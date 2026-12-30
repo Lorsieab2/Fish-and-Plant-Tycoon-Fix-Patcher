@@ -65,6 +65,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 import cheat  # noqa: E402
 import ds_fish_loader  # noqa: E402
 import fish_patcher  # noqa: E402
+import four_gb  # noqa: E402
 import plant_patcher  # noqa: E402
 import translation_strings  # noqa: E402
 import tycoon_fix_patcher as combined  # noqa: E402
@@ -189,8 +190,9 @@ class Build:
                 m, original, self.enabled, game, patcher.active_patch_records, patcher.apply_patch_bytes,
                 patcher.expected_patched_hash, key)
             assert core_pin == self.pin
-            self.pin = hashlib.sha256(tailed).hexdigest().upper()
-        self.sha256 = hashlib.sha256(self.exe.read_bytes()).hexdigest().upper()
+            self.pin = hashlib.sha256(four_gb.without(tailed)).hexdigest().upper()
+        # the pins hold the executable before the 4 GB memory limit, which goes on last
+        self.sha256 = hashlib.sha256(four_gb.without(self.exe.read_bytes())).hexdigest().upper()
         self.profile = fish_patcher.loader_profile(m, self.enabled, game) or PROFILES[game](self.enabled)
         self.dll_folder = self.folder / self.profile.patcher_files_folder
         self.dlls = shipped_dlls(game, self.enabled)
