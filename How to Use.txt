@@ -39,7 +39,8 @@ FISH & PLANT TYCOON FIX PATCHER
    by hand. Your ticks are remembered in patcher_local_settings.json.
 6. Use Dry Run to validate without writing files.
 7. Choose where the modified game folders should be saved.
-8. Click Create Modded Copy or Patch Both.
+8. Click Create Modded Copy or Patch Both. The patcher first says how much
+   memory the game needs with the HD art you chose; press OK to go on.
 
 The patcher creates only "Fish Tycoon - Modded" and/or
 "Plant Tycoon - Modded" beneath the chosen location. Their executables use

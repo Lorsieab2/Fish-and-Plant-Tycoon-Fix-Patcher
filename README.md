@@ -964,6 +964,24 @@ Plant Tycoon Fix Patcher.bat`, so its files land in `assets\hd_art`. The
 Upscaling tab's **HD art** row names any scale that is not there yet; a
 scale without its art draws the game's own pictures.
 
+### Memory needed
+
+The patcher says this before it makes a copy, and on the Upscaling tab:
+
+| Game | HD art | Memory | Graphics memory, up to |
+|---|---|---|---|
+| Fish Tycoon | none | 300 MB | 300 MB |
+| Fish Tycoon | 2x | 300 MB | 600 MB |
+| Fish Tycoon | 4x | 400 MB | 1.6 GB |
+| Plant Tycoon | none | 300 MB | 300 MB |
+| Plant Tycoon | 2x | 400 MB | 700 MB |
+| Plant Tycoon | 4x | 600 MB | 1.8 GB |
+
+Measured with a 3840x2160 window and a new save. On a PC without its own
+graphics card, graphics memory comes out of the normal memory too. Every
+modded copy may use up to 4 GB of memory on 64-bit Windows (the original
+games stop at 2 GB), and gives it all back when it closes.
+
 ### Choosing patches
 
 Above the One Game / Both Games tabs, as in the Virtual Villagers Fun

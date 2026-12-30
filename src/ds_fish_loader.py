@@ -529,6 +529,23 @@ def pe_checksum(data: bytes | bytearray) -> int:
     return (total + len(data)) & 0xFFFFFFFF
 
 
+LARGE_ADDRESS_AWARE = 0x0020        # IMAGE_FILE_LARGE_ADDRESS_AWARE, in the file header's Characteristics
+
+
+def use_4gb(data: bytes) -> bytes:
+    """The executable allowed to use 4 GB of memory instead of 2 GB (on 64-bit Windows; 32-bit Windows still gives
+    2 GB): the large-address-aware flag, and the PE checksum made again.  The owner, 2026-12-30: "make all patchers
+    use the 4gb memory limit"."""
+    out = bytearray(data)
+    pe = struct.unpack_from("<I", out, 0x3C)[0] if len(out) >= 0x40 else len(out)
+    if out[pe:pe + 4] != b"PE\0\0" or len(out) < pe + 24 + 68:
+        raise LoaderError("not a PE executable")
+    flags = struct.unpack_from("<H", out, pe + 22)[0]
+    struct.pack_into("<H", out, pe + 22, flags | LARGE_ADDRESS_AWARE)
+    struct.pack_into("<I", out, pe + 24 + 64, pe_checksum(out))
+    return bytes(out)
+
+
 def append_startup_loader(data: bytes, profile: LoaderProfile = FISH) -> tuple[bytes, list[dict[str, str]]]:
     """The executable with the .ftfpst section and the WinMain call routed
     through it; refuses anything that is not the stock layout it expects."""
