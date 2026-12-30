@@ -17,24 +17,16 @@ import memory_needed  # noqa: E402
 import plant_patcher  # noqa: E402
 import tycoon_fix_patcher as combined  # noqa: E402
 import tycoon_fix_patcher_gui as gui  # noqa: E402
+from four_gb import small_exe  # noqa: E402
 from ldw_paths import VANILLA_GAMES  # noqa: E402
 
 GIB = 2 ** 30
 
 
-def small_pe(flags: int = 0x0103, extra: bytes = b"") -> bytes:
-    data = bytearray(0x200)
-    data[:2] = b"MZ"
-    struct.pack_into("<I", data, 0x3C, 0x80)
-    data[0x80:0x84] = b"PE\0\0"
-    struct.pack_into("<H", data, 0x80 + 22, flags)
-    return bytes(data) + extra
-
-
 class FourGigabytes(unittest.TestCase):
     def test_only_the_flag_and_the_checksum_change(self) -> None:
         for extra in (b"", b"odd"):
-            before = small_pe(extra=extra)
+            before = small_exe(extra=extra)
             after = ds_fish_loader.use_4gb(before)
             self.assertEqual(struct.unpack_from("<H", after, 0x80 + 22)[0], 0x0123)
             self.assertEqual(struct.unpack_from("<I", after, 0x80 + 88)[0], ds_fish_loader.pe_checksum(after))
@@ -43,7 +35,7 @@ class FourGigabytes(unittest.TestCase):
             self.assertEqual(ds_fish_loader.use_4gb(after), after)
 
     def test_something_else_than_a_program_is_refused(self) -> None:
-        for data in (b"", b"test executable", b"MZ" + bytes(0x100), small_pe()[:0x90]):
+        for data in (b"", b"test executable", b"MZ" + bytes(0x100), small_exe()[:0x90]):
             with self.assertRaises(ds_fish_loader.LoaderError):
                 ds_fish_loader.use_4gb(data)
 

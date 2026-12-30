@@ -16,11 +16,15 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
 
 import fish_patcher
+import four_gb
 import plant_patcher
 import tycoon_fix_patcher as combined
 import tycoon_fix_patcher_gui as gui
+
+SMALL_EXE = four_gb.small_exe()
 
 
 class CombinedPatcherTests(unittest.TestCase):
@@ -97,7 +101,7 @@ class CombinedPatcherTests(unittest.TestCase):
                 output = root / spec.modded_folder_name
                 vanilla.mkdir()
                 source = vanilla / spec.vanilla_exe_name
-                source.write_bytes(b"test executable")
+                source.write_bytes(SMALL_EXE)
                 (vanilla / "support.dat").write_bytes(b"support")
                 args = Namespace(
                     game_dir=str(vanilla),
@@ -716,7 +720,7 @@ class ExistingOutputFolderTests(unittest.TestCase):
         spec = combined.GAMES[game_id]
         vanilla = root / spec.title
         vanilla.mkdir()
-        (vanilla / spec.vanilla_exe_name).write_bytes(b"test executable")
+        (vanilla / spec.vanilla_exe_name).write_bytes(SMALL_EXE)
         return vanilla, root / "out" / spec.modded_folder_name
 
     def _identity(self, engine):
@@ -898,7 +902,7 @@ class AssetMergeTests(unittest.TestCase):
 
         vanilla = root / "Plant Tycoon"
         (vanilla / "images").mkdir(parents=True)
-        (vanilla / "Plant Tycoon.exe").write_bytes(b"test executable")
+        (vanilla / "Plant Tycoon.exe").write_bytes(SMALL_EXE)
         (vanilla / "images" / "have.png").write_bytes(b"ldw image")
         (vanilla / "images" / "same.png").write_bytes(b"shared image")
         output = root / "Plant Tycoon - Modded"
@@ -1133,7 +1137,7 @@ class ReadOnlyGameFilesTests(unittest.TestCase):
         root = Path(raw)
         vanilla = root / spec.title
         (vanilla / "Images").mkdir(parents=True)
-        (vanilla / spec.vanilla_exe_name).write_bytes(b"test executable")
+        (vanilla / spec.vanilla_exe_name).write_bytes(SMALL_EXE)
         (vanilla / "Images" / "art.png").write_bytes(b"art")
         for path in (vanilla / spec.vanilla_exe_name, vanilla / "Images" / "art.png"):
             self._read_only(path)
@@ -1251,7 +1255,7 @@ class ReadOnlyGameFilesTests(unittest.TestCase):
                     self._read_only(target)
                     restore = Namespace(backup_dir=str(backup), output_dir=str(output))
                     self.assertEqual(engine.restore_backup(restore), 0)
-                    self.assertEqual(target.read_bytes(), b"test executable")
+                    self.assertEqual(target.read_bytes(), SMALL_EXE)
             finally:
                 self._cleanup(raw)
 
